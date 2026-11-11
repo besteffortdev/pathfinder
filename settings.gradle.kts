@@ -26,6 +26,6 @@ dependencyResolutionManagement {
 rootProject.name = "pathfinder_vpn"
 include(":app")
 include(":core:model", ":core:database", ":core:datastore", ":core:designsystem", ":core:secrets")
-include(":config:parsers")
+include(":config:parsers", ":config:format", ":config:importer", ":config:watcher")
 include(":tunnel:api", ":tunnel:orchestrator", ":tunnel:service", ":tunnel:wireguard")
-include(":feature:home", ":feature:settings", ":feature:wizard")
+include(":feature:home", ":feature:settings", ":feature:wizard", ":feature:importing")

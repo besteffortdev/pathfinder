@@ -58,6 +58,7 @@ class DefaultConnectionManagerTest {
         override suspend fun get(id: String) = profile.takeIf { it.id == id }
         override suspend fun upsert(profile: Profile) = Unit
         override suspend fun delete(id: String) = Unit
+        override suspend fun applyImport(upsert: List<Profile>, delete: List<String>) = Unit
     }
 
     private val tun = object : TunFdProvider {

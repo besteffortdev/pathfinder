@@ -1,0 +1,118 @@
+package com.example.pathfinder_vpn.feature.importing
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.watcher.FolderAccess
+import com.example.pathfinder_vpn.config.watcher.ProvisioningFolder
+import com.example.pathfinder_vpn.config.watcher.ProvisioningWatcher
+import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
+import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.model.ImportRecord
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class ImportUiState(
+    val access: FolderAccess = FolderAccess.None,
+    val folderPath: String = "",
+    val deleteAfterImport: Boolean = true,
+    val history: List<ImportRecord> = emptyList(),
+    val busy: Boolean = false,
+    val message: String? = null,
+)
+
+@HiltViewModel
+class ImportViewModel @Inject constructor(
+    private val folder: ProvisioningFolder,
+    private val watcher: ProvisioningWatcher,
+    private val pipeline: ImportPipeline,
+    private val settings: SettingsRepository,
+    history: ImportHistoryRepository,
+) : ViewModel() {
+    private val access = MutableStateFlow<FolderAccess>(FolderAccess.None)
+    private val busy = MutableStateFlow(false)
+    private val message = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<ImportUiState> =
+        combine(access, settings.settings, history.observeRecent(), busy, message) { access, settings, history, busy, message ->
+            ImportUiState(access, folder.defaultDirectory.path, settings.deleteImportedFiles, history, busy, message)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState(folderPath = folder.defaultDirectory.path))
+
+    /** On every resume: the user may have just granted all files access in Settings. */
+    fun refresh() {
+        viewModelScope.launch {
+            access.value = folder.access()
+            watcher.refresh()
+        }
+    }
+
+    fun scanNow() = run {
+        val records = folder.scan()
+        message.value = if (records.isEmpty()) "No new files in the folder" else "Processed ${records.size} file(s)"
+    }
+
+    fun usePickedFolder(uri: Uri) = run {
+        folder.usePickedFolder(uri)
+        access.value = folder.access()
+        watcher.refresh()
+    }
+
+    /** A file picked by hand is left where it is: the user owns it. */
+    fun importFile(resolver: ContentResolver, uri: Uri) = run {
+        val (name, bytes) = withContext(Dispatchers.IO) { resolver.read(uri) }
+        val record = if (bytes == null) pipeline.reject(name, "The file is larger than 1 MB") else pipeline.import(name, bytes)
+        message.value = "${record.fileName}: ${record.status.label()}. It contains keys, so delete it once you are done."
+    }
+
+    fun setDeleteAfterImport(delete: Boolean) {
+        viewModelScope.launch { settings.setDeleteImportedFiles(delete) }
+    }
+
+    private fun run(block: suspend () -> Unit) {
+        if (busy.value) return
+        busy.value = true
+        message.value = null
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message.value = e.message ?: "Something went wrong"
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+}
+
+private const val MAX_BYTES = 1 shl 20
+
+/** Display name and contents, or null contents when the file is over the size limit. */
+private fun ContentResolver.read(uri: Uri): Pair<String, ByteArray?> {
+    val name = query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    } ?: "picked file"
+    val buffer = ByteArray(MAX_BYTES + 1)
+    var size = 0
+    (openInputStream(uri) ?: error("The file could not be opened")).use { input ->
+        while (size < buffer.size) {
+            val read = input.read(buffer, size, buffer.size - size)
+            if (read < 0) break
+            size += read
+        }
+    }
+    return name to buffer.copyOf(size).takeIf { size <= MAX_BYTES }
+}

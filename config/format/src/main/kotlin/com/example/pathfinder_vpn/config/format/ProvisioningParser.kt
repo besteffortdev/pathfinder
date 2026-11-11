@@ -1,0 +1,322 @@
+package com.example.pathfinder_vpn.config.format
+
+import com.example.pathfinder_vpn.config.parsers.IpLiterals
+import com.example.pathfinder_vpn.config.parsers.WireGuardConf
+import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
+import com.example.pathfinder_vpn.core.model.CertRef
+import com.example.pathfinder_vpn.core.model.NetworkOptions
+import com.example.pathfinder_vpn.core.model.Profile
+import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.ProtocolSettings
+import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
+import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
+import com.example.pathfinder_vpn.core.model.SecretRef
+import com.example.pathfinder_vpn.core.model.SplitTunnel
+import java.time.Instant
+import java.util.UUID
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+enum class ImportMode { MERGE, REPLACE }
+
+/** A validated profile. Its secrets are still in clear text, under the refs the profile points to. */
+data class ProfileDraft(val profile: Profile, val secrets: Map<SecretRef, String>)
+
+data class ParsedProvisioning(
+    val mode: ImportMode,
+    val profiles: List<ProfileDraft>,
+    /** Every profile id in the file, valid or not: replace mode never removes these. */
+    val mentionedIds: Set<String>,
+    val defaultProfileId: String?,
+    /** Per item: one bad profile does not block the others. */
+    val errors: List<String>,
+    val warnings: List<String>,
+)
+
+/** The whole file is unusable. The message is shown to the admin as is. */
+class ProvisioningException(message: String) : Exception(message)
+
+/** Reads version 1 provisioning files (design section 5). */
+object ProvisioningParser {
+    const val FORMAT = "vpn-provisioning"
+    const val VERSION = 1
+
+    fun isProvisioningFile(name: String) =
+        name.endsWith(".vpnconf.json", ignoreCase = true) || name.endsWith(".vpnconf", ignoreCase = true)
+
+    fun parse(
+        text: String,
+        source: ProfileSource,
+        now: Instant,
+        newRef: () -> SecretRef = { SecretRef(UUID.randomUUID().toString()) },
+    ): Result<ParsedProvisioning> = try {
+        Result.success(Reader(source, now, newRef).read(text))
+    } catch (e: ProvisioningException) {
+        Result.failure(e)
+    }
+}
+
+private val json = Json { ignoreUnknownKeys = false }
+
+private interface PayloadDecryptor {
+    val alg: String
+    fun decrypt(envelope: EnvelopeDto): JsonObject
+}
+
+/** v1 ships only clear-text payloads; HPKE arrives with encrypted provisioning (Phase 10). */
+private object NoneDecryptor : PayloadDecryptor {
+    override val alg = "none"
+    override fun decrypt(envelope: EnvelopeDto) =
+        envelope.payload as? JsonObject ?: fail("'payload' must be a JSON object when encryption.alg is \"none\"")
+}
+
+private val DECRYPTORS = listOf<PayloadDecryptor>(NoneDecryptor).associateBy { it.alg }
+
+private val ID = Regex("[A-Za-z0-9._-]{1,64}")
+private val DOMAIN = Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*")
+private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+
+private class Reader(val source: ProfileSource, val now: Instant, val newRef: () -> SecretRef) {
+    val errors = mutableListOf<String>()
+    val warnings = linkedSetOf<String>()
+
+    fun read(text: String): ParsedProvisioning {
+        val root = try {
+            json.parseToJsonElement(text.removePrefix("﻿"))
+        } catch (e: IllegalArgumentException) {
+            fail("Not valid JSON: ${e.message.orEmpty().lineSequence().first()}")
+        }
+        val envelope = decode(EnvelopeDto.serializer(), root, "Envelope")
+        if (envelope.format != ProvisioningParser.FORMAT) fail("Not a provisioning file: 'format' must be \"${ProvisioningParser.FORMAT}\"")
+        if (envelope.version != ProvisioningParser.VERSION) {
+            fail("Version ${envelope.version} files need a newer app; this one reads version ${ProvisioningParser.VERSION}")
+        }
+        val decryptor = DECRYPTORS[envelope.encryption.alg]
+            ?: fail("Encryption '${envelope.encryption.alg}' is not supported by this version of the app")
+        if (envelope.signature != null) warnings += "The file is signed, but this version does not check signatures yet"
+        val payload = decode(PayloadDto.serializer(), decryptor.decrypt(envelope), "payload")
+
+        val drafts = mutableListOf<ProfileDraft>()
+        val seen = mutableSetOf<String>()
+        val mentioned = mutableSetOf<String>()
+        payload.profiles.forEachIndexed { index, element ->
+            val id = ((element as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
+            id?.let(mentioned::add)
+            try {
+                val dto = decode(ProfileDto.serializer(), element, null)
+                if (!seen.add(dto.id)) fail("an earlier profile in this file has the same id")
+                drafts += profile(dto)
+            } catch (e: ProvisioningException) {
+                errors += "${if (id != null) "Profile '$id'" else "profiles[$index]"}: ${e.message}"
+            }
+        }
+
+        listOf("failoverGroups" to payload.failoverGroups, "firewallRules" to payload.firewallRules, "dnsFilter" to payload.dnsFilter)
+            .filter { (_, value) -> value != null && value !is JsonNull }
+            .forEach { (key, _) -> warnings += "'$key' is not supported yet and was ignored" }
+        payload.settings?.killSwitch?.let { warnings += "settings.killSwitch is not supported yet and was ignored" }
+        payload.settings?.autoConnectOnBoot?.let { warnings += "settings.autoConnectOnBoot is not supported yet and was ignored" }
+
+        return ParsedProvisioning(
+            mode = if (payload.mode == ModeDto.REPLACE) ImportMode.REPLACE else ImportMode.MERGE,
+            profiles = drafts,
+            mentionedIds = mentioned,
+            defaultProfileId = defaultProfile(payload.settings?.defaultConnectTarget),
+            errors = errors,
+            warnings = warnings.toList(),
+        )
+    }
+
+    private fun defaultProfile(target: String?): String? = when {
+        target == null -> null
+        target.startsWith("profile:") && target.length > "profile:".length -> target.removePrefix("profile:")
+        target.startsWith("group:") -> null.also {
+            warnings += "Failover groups are not supported yet, so settings.defaultConnectTarget was ignored"
+        }
+        else -> null.also { errors += "settings.defaultConnectTarget must be \"profile:<id>\" or \"group:<id>\"" }
+    }
+
+    private fun profile(dto: ProfileDto): ProfileDraft {
+        if (!ID.matches(dto.id)) fail("'id' may only use letters, digits, '.', '_' and '-' (at most 64)")
+        if (dto.name.isBlank() || dto.name.length > 100) fail("'name' must be 1 to 100 characters")
+        val blocks = listOfNotNull(
+            "wireguard".takeIf { dto.wireguard != null || dto.wireguardConf != null },
+            "openvpn".takeIf { dto.openvpn != null },
+            "ikev2".takeIf { dto.ikev2 != null },
+            "sslvpn".takeIf { dto.sslvpn != null },
+        )
+        blocks.firstOrNull { it != dto.protocol.key }?.let { fail("has '$it' settings but 'protocol' is \"${dto.protocol.key}\"") }
+
+        val secrets = LinkedHashMap<SecretRef, String>()
+        val secret = { value: String -> newRef().also { secrets[it] = value } }
+        var network = network(dto.network)
+        val settings = when (dto.protocol) {
+            ProtocolDto.WIREGUARD -> {
+                val conf = wireGuardConf(dto)
+                // The profile's own network block wins over the .conf's DNS and MTU.
+                network = network.copy(
+                    dnsServers = network.dnsServers.ifEmpty { conf.dnsServers },
+                    searchDomains = network.searchDomains.ifEmpty { conf.searchDomains },
+                    mtu = network.mtu ?: conf.mtu,
+                )
+                ProtocolSettings.WireGuard(
+                    privateKeyRef = secret(conf.privateKey),
+                    addresses = conf.addresses,
+                    listenPort = conf.listenPort,
+                    peers = conf.peers.map {
+                        ProtocolSettings.WireGuard.Peer(it.publicKey, it.presharedKey?.let(secret), it.endpoint, it.allowedIps, it.persistentKeepalive)
+                    },
+                )
+            }
+            ProtocolDto.OPENVPN -> openVpn(dto.openvpn ?: fail("an openvpn profile needs an 'openvpn' block"), secret)
+            ProtocolDto.IKEV2 -> ikev2(dto.ikev2 ?: fail("an ikev2 profile needs an 'ikev2' block"), secret)
+            ProtocolDto.SSL_VPN -> sslVpn(dto.sslvpn ?: fail("an sslvpn profile needs an 'sslvpn' block"), secret)
+        }
+        val profile = Profile(dto.id, dto.name.trim(), dto.protocol.model, source, dto.locked, network, settings, now)
+        return ProfileDraft(profile, secrets)
+    }
+
+    private fun wireGuardConf(dto: ProfileDto): WireGuardConf {
+        val text = when {
+            dto.wireguardConf != null && dto.wireguard != null -> fail("use 'wireguardConf' or 'wireguard', not both")
+            dto.wireguardConf != null -> dto.wireguardConf
+            dto.wireguard != null -> dto.wireguard.toConfText()
+            else -> fail("a wireguard profile needs 'wireguardConf' or 'wireguard'")
+        }
+        return WireGuardConfParser.parse(text).getOrElse { fail("WireGuard settings: ${it.message}") }
+    }
+
+    /** Structured fields go through the .conf parser too, so there is one set of rules. */
+    private fun WireGuardDto.toConfText() = buildString {
+        fun line(key: String, value: Any?) {
+            val text = value?.toString() ?: return
+            if (text.any { it == '\n' || it == '\r' || it == '#' }) fail("wireguard: '$key' must be a single line")
+            appendLine("$key = $text")
+        }
+        appendLine("[Interface]")
+        line("PrivateKey", privateKey)
+        line("Address", addresses.joinToString())
+        line("ListenPort", listenPort)
+        for (peer in peers) {
+            appendLine("[Peer]")
+            line("PublicKey", peer.publicKey)
+            line("PresharedKey", peer.presharedKey)
+            line("Endpoint", peer.endpoint)
+            line("AllowedIPs", peer.allowedIps.joinToString())
+            line("PersistentKeepalive", peer.persistentKeepalive)
+        }
+    }
+
+    private fun network(dto: NetworkDto?): NetworkOptions {
+        dto ?: return NetworkOptions()
+        dto.dns.forEach { if (!IpLiterals.isIp(it)) fail("network.dns: '$it' is not an IP address") }
+        dto.searchDomains.forEach { if (!DOMAIN.matches(it)) fail("network.searchDomains: '$it' is not a domain name") }
+        dto.mtu?.let { if (it !in 576..65535) fail("network.mtu must be from 576 to 65535") }
+        val split = dto.splitTunnel?.let { st ->
+            st.packages.forEach { if (!PACKAGE.matches(it)) fail("network.splitTunnel.packages: '$it' is not a package name") }
+            (st.includedRoutes + st.excludedRoutes).forEach { if (!IpLiterals.isCidr(it)) fail("network.splitTunnel: '$it' is not a CIDR route") }
+            SplitTunnel(SplitTunnel.AppMode.valueOf(st.appMode.name), st.packages, st.includedRoutes, st.excludedRoutes, st.allowLan)
+        } ?: SplitTunnel()
+        if (split != SplitTunnel()) warnings += "Split tunneling settings were saved but are not applied yet"
+        return NetworkOptions(dto.dns, dto.searchDomains, dto.mtu, split)
+    }
+
+    private fun openVpn(dto: OpenVpnDto, secret: (String) -> SecretRef): ProtocolSettings.OpenVpn {
+        if (dto.config.isBlank()) fail("openvpn.config is empty")
+        credentials(dto.username, dto.password, "openvpn")
+        return ProtocolSettings.OpenVpn(
+            ovpnConfig = dto.config,
+            usernameRef = dto.username?.let(secret),
+            passwordRef = dto.password?.let(secret),
+            clientCert = dto.keyChainAlias?.let { CertRef(required(it, "openvpn.keyChainAlias")) },
+        )
+    }
+
+    private fun ikev2(dto: Ikev2Dto, secret: (String) -> SecretRef): ProtocolSettings.Ikev2 {
+        host(dto.server, "ikev2.server")
+        if (dto.port !in 1..65535) fail("ikev2.port must be from 1 to 65535")
+        val caDto = dto.serverCa
+        val ca = if (caDto == null) ServerCa.SystemStore else when (caDto.type) {
+            CaTypeDto.SYSTEM -> ServerCa.SystemStore
+            CaTypeDto.PEM -> ServerCa.Pem(
+                caDto.pem?.takeIf { "-----BEGIN CERTIFICATE-----" in it } ?: fail("ikev2.serverCa.pem must hold a PEM certificate"),
+            )
+            CaTypeDto.KEYCHAIN -> ServerCa.KeyChainCa(required(caDto.keyChainAlias, "ikev2.serverCa.keyChainAlias"))
+        }
+        val a = dto.auth
+        fun need(value: String?, field: String) = required(value, "ikev2.auth.$field (for \"${a.type.key}\")")
+        val auth = when (a.type) {
+            AuthTypeDto.PSK -> Auth.Psk(secret(need(a.psk, "psk")))
+            AuthTypeDto.EAP_MSCHAPV2 -> Auth.EapMschapv2(need(a.username, "username"), secret(need(a.password, "password")))
+            AuthTypeDto.EAP_MD5 -> Auth.EapMd5(need(a.username, "username"), secret(need(a.password, "password")))
+            AuthTypeDto.EAP_TLS -> Auth.EapTls(CertRef(need(a.keyChainAlias, "keyChainAlias")))
+            AuthTypeDto.CERTIFICATE -> Auth.Certificate(CertRef(need(a.keyChainAlias, "keyChainAlias")))
+            AuthTypeDto.CERTIFICATE_EAP -> Auth.CertificateAndEap(
+                CertRef(need(a.keyChainAlias, "keyChainAlias")),
+                need(a.username, "username"),
+                secret(need(a.password, "password")),
+            )
+        }
+        return ProtocolSettings.Ikev2(
+            server = dto.server.trim(),
+            port = dto.port,
+            remoteId = dto.remoteId,
+            localId = dto.localId,
+            serverCa = ca,
+            auth = auth,
+            ikeProposal = dto.ikeProposal,
+            espProposal = dto.espProposal,
+            mobike = dto.mobike,
+        )
+    }
+
+    private fun sslVpn(dto: SslVpnDto, secret: (String) -> SecretRef): ProtocolSettings.SslVpn {
+        host(dto.server, "sslvpn.server")
+        credentials(dto.username, dto.password, "sslvpn")
+        dto.serverCertPin?.let { if (!it.startsWith("pin-sha256:")) fail("sslvpn.serverCertPin must start with \"pin-sha256:\"") }
+        return ProtocolSettings.SslVpn(
+            flavor = ProtocolSettings.SslVpn.Flavor.valueOf(dto.flavor.name),
+            server = dto.server.trim(),
+            usernameRef = dto.username?.let(secret),
+            passwordRef = dto.password?.let(secret),
+            group = dto.group,
+            clientCert = dto.keyChainAlias?.let { CertRef(required(it, "sslvpn.keyChainAlias")) },
+            serverCertPin = dto.serverCertPin,
+        )
+    }
+}
+
+private fun credentials(username: String?, password: String?, where: String) {
+    if ((username == null) != (password == null)) fail("$where: give both 'username' and 'password', or neither")
+    if (username?.isBlank() == true) fail("$where.username is empty")
+}
+
+private fun host(value: String, where: String) {
+    if (value.isBlank() || value.trim().any(Char::isWhitespace)) fail("$where must be a host name, address or URL")
+}
+
+private fun required(value: String?, where: String): String = value?.trim()?.takeIf { it.isNotEmpty() } ?: fail("$where is required")
+
+private fun <T> decode(serializer: KSerializer<T>, element: JsonElement, what: String?): T = try {
+    json.decodeFromJsonElement(serializer, element)
+} catch (e: IllegalArgumentException) { // includes SerializationException
+    fail(listOfNotNull(what, describe(e)).joinToString(": "))
+}
+
+/** kotlinx.serialization messages name internal classes: keep only what an admin can act on. */
+private fun describe(e: Exception): String {
+    val message = e.message.orEmpty()
+    val first = message.lineSequence().first()
+    val path = Regex("""at path: \$\.?(\S*)""").find(message)?.groupValues?.get(1)?.trimEnd('.')?.takeIf { it.isNotEmpty() }
+    val text = Regex("""Fields? \[?'?([^\]']+)'?]? (is|are) required""").find(first)?.let { "'${it.groupValues[1]}' is required" }
+        ?: Regex("""unknown key '([^']+)'""").find(first)?.let { "unknown setting '${it.groupValues[1]}'" }
+        ?: Regex("""does not contain element with name '([^']*)'""").find(first)?.let { "'${it.groupValues[1]}' is not an allowed value" }
+        ?: first.substringBefore(" at path").substringBefore(" at offset")
+    return if (path != null) "$text (in $path)" else text
+}
+
+private fun fail(message: String): Nothing = throw ProvisioningException(message)

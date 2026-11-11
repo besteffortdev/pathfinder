@@ -16,6 +16,9 @@ internal abstract class DatabaseModule {
     @Binds
     abstract fun profileRepository(impl: RoomProfileRepository): ProfileRepository
 
+    @Binds
+    abstract fun importHistoryRepository(impl: RoomImportHistoryRepository): ImportHistoryRepository
+
     companion object {
         @Provides
         @Singleton
@@ -27,5 +30,8 @@ internal abstract class DatabaseModule {
 
         @Provides
         fun profileDao(db: AppDatabase): ProfileDao = db.profileDao()
+
+        @Provides
+        fun importHistoryDao(db: AppDatabase): ImportHistoryDao = db.importHistoryDao()
     }
 }

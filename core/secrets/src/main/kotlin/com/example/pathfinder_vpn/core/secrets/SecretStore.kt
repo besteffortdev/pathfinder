@@ -23,7 +23,10 @@ import kotlinx.coroutines.withContext
 
 /** Keys and passwords at rest. Profiles only ever hold the [SecretRef]. */
 interface SecretStore {
-    suspend fun put(value: String): SecretRef
+    suspend fun put(value: String): SecretRef = SecretRef(UUID.randomUUID().toString()).also { put(it, value) }
+
+    /** Stores [value] under a ref chosen by the caller (the importer picks refs before saving). */
+    suspend fun put(ref: SecretRef, value: String)
     suspend fun get(ref: SecretRef): String?
     suspend fun delete(ref: SecretRef)
 }
@@ -36,12 +39,11 @@ interface SecretStore {
 internal class KeystoreSecretStore @Inject constructor(@ApplicationContext context: Context) : SecretStore {
     private val dir = File(context.noBackupFilesDir, "secrets")
 
-    override suspend fun put(value: String): SecretRef = withContext(Dispatchers.IO) {
-        val ref = SecretRef(UUID.randomUUID().toString())
+    override suspend fun put(ref: SecretRef, value: String) = withContext(Dispatchers.IO) {
+        val file = requireNotNull(file(ref)) { "Invalid secret reference" }
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         dir.mkdirs()
-        File(dir, ref.id).writeBytes(cipher.iv + cipher.doFinal(value.toByteArray()))
-        ref
+        file.writeBytes(cipher.iv + cipher.doFinal(value.toByteArray()))
     }
 
     override suspend fun get(ref: SecretRef): String? = withContext(Dispatchers.IO) {

@@ -1,0 +1,142 @@
+package com.example.pathfinder_vpn.config.format
+
+import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.Protocol
+import com.example.pathfinder_vpn.core.model.ProtocolSettings
+import com.example.pathfinder_vpn.core.model.SecretRef
+import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.networknt.schema.JsonSchemaFactory
+import com.networknt.schema.SpecVersion
+import java.io.File
+import java.time.Instant
+import java.util.Base64
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class ProvisioningParserTest {
+    private val example = File("schema/example.vpnconf.json").readText()
+    private val key1 = key(1)
+    private val key2 = key(2)
+
+    private fun key(fill: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { fill.toByte() })
+
+    private fun parse(text: String): Result<ParsedProvisioning> {
+        var n = 0
+        return ProvisioningParser.parse(text, ProfileSource.FILE_IMPORT, Instant.EPOCH) { SecretRef("s${++n}") }
+    }
+
+    private fun file(vararg profiles: String, mode: String = "merge") =
+        """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"mode":"$mode","profiles":[${profiles.joinToString()}]}}"""
+
+    private fun wireGuard(id: String, extra: String = "") =
+        """{"id":"$id","name":"$id","protocol":"wireguard"$extra,"wireguard":{"privateKey":"$key1","addresses":["10.0.0.2/32"],"peers":[{"publicKey":"$key2","endpoint":"vpn.example.com:51820","allowedIps":["0.0.0.0/0"]}]}}"""
+
+    @Test
+    fun `the example file imports every profile and flags what this version ignores`() {
+        val parsed = parse(example).getOrThrow()
+        assertEquals(emptyList<String>(), parsed.errors)
+        assertEquals(
+            listOf(Protocol.WIREGUARD, Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.IKEV2, Protocol.SSL_VPN),
+            parsed.profiles.map { it.profile.protocol },
+        )
+        assertEquals("wg-montreal-1", parsed.defaultProfileId)
+        assertEquals(
+            setOf(
+                "Split tunneling settings were saved but are not applied yet",
+                "'failoverGroups' is not supported yet and was ignored",
+                "'firewallRules' is not supported yet and was ignored",
+                "'dnsFilter' is not supported yet and was ignored",
+                "settings.killSwitch is not supported yet and was ignored",
+                "settings.autoConnectOnBoot is not supported yet and was ignored",
+            ),
+            parsed.warnings.toSet(),
+        )
+
+        val first = parsed.profiles[0]
+        assertEquals(true, first.profile.locked)
+        assertEquals(listOf("10.0.0.1"), first.profile.network.dnsServers)
+        assertEquals(1420, first.profile.network.mtu)
+        assertEquals(SplitTunnel.AppMode.EXCLUDE, first.profile.network.splitTunnel.appMode)
+        val wg = first.profile.settings as ProtocolSettings.WireGuard
+        assertEquals(key1, first.secrets[wg.privateKeyRef])
+
+        // Structured WireGuard fields: preshared key goes to the secret store too.
+        val second = parsed.profiles[1]
+        val peer = (second.profile.settings as ProtocolSettings.WireGuard).peers.single()
+        assertEquals(key(3), second.secrets[peer.presharedKeyRef])
+        assertEquals(25, peer.persistentKeepalive)
+
+        // Passwords and PSKs never stay in the profile itself.
+        val ovpn = parsed.profiles[2]
+        assertEquals(setOf("jdoe", "secret"), ovpn.secrets.values.toSet())
+        assertEquals(setOf("secret"), parsed.profiles[4].secrets.values.toSet())
+    }
+
+    @Test
+    fun `one bad profile does not block the others`() {
+        val parsed = parse(
+            file(
+                wireGuard("good"),
+                wireGuard("good"),
+                """{"id":"bad id","name":"x","protocol":"wireguard","wireguardConf":""}""",
+                """{"id":"mixed","name":"x","protocol":"openvpn","openvpn":{"config":"client"},"ikev2":{"server":"h","auth":{"type":"psk","psk":"p"}}}""",
+                """{"id":"psk","name":"x","protocol":"ikev2","ikev2":{"server":"h","auth":{"type":"psk"}}}""",
+                """{"id":"typo","name":"x","protocol":"openvpn","openvpn":{"config":"client","usrname":"u"}}""",
+                """{"name":"no id","protocol":"sslvpn","sslvpn":{"flavor":"anyconnect","server":"h"}}""",
+                """{"id":"conf","name":"x","protocol":"wireguard","wireguardConf":"[Interface]\nPrivateKey = short"}""",
+            ),
+        ).getOrThrow()
+
+        assertEquals(listOf("good"), parsed.profiles.map { it.profile.id })
+        assertEquals(setOf("good", "bad id", "mixed", "psk", "typo", "conf"), parsed.mentionedIds)
+        val expected = listOf(
+            "Profile 'good': an earlier profile in this file has the same id",
+            "Profile 'bad id': 'id' may only use letters, digits, '.', '_' and '-' (at most 64)",
+            "Profile 'mixed': has 'ikev2' settings but 'protocol' is \"openvpn\"",
+            "Profile 'psk': ikev2.auth.psk (for \"psk\") is required",
+            "Profile 'typo': unknown setting 'usrname'",
+            "profiles[6]: 'id' is required",
+            "Profile 'conf': WireGuard settings: At least one [Peer] section is required",
+        )
+        expected.zip(parsed.errors).forEach { (want, got) -> assertTrue(got.startsWith(want), "expected '$want', got '$got'") }
+        assertEquals(expected.size, parsed.errors.size)
+    }
+
+    @Test
+    fun `whole-file problems fail the import`() {
+        fun error(text: String) = parse(text).exceptionOrNull()?.message.orEmpty()
+        assertTrue(error("{not json").startsWith("Not valid JSON"))
+        assertEquals("Not a provisioning file: 'format' must be \"vpn-provisioning\"", error(file().replace("vpn-provisioning", "other")))
+        assertEquals("Version 2 files need a newer app; this one reads version 1", error(file().replace("\"version\":1", "\"version\":2")))
+        assertEquals(
+            "Encryption 'HPKE' is not supported by this version of the app",
+            error(file().replace("\"alg\":\"none\"", "\"alg\":\"HPKE\"")),
+        )
+        assertTrue(error(file().replace("\"profiles\"", "\"profile\"")).startsWith("payload: unknown setting 'profile'"))
+    }
+
+    @Test
+    fun `replace mode, defaults and secret refs`() {
+        val parsed = parse(file(wireGuard("a", ""","locked":false"""), mode = "replace")).getOrThrow()
+        assertEquals(ImportMode.REPLACE, parsed.mode)
+        assertEquals(false, parsed.profiles.single().profile.locked)
+        assertEquals(setOf(SecretRef("s1")), parsed.profiles.single().secrets.keys)
+        assertEquals(ProfileSource.FILE_IMPORT, parsed.profiles.single().profile.source)
+    }
+
+    @Test
+    fun `the published schema accepts the example and rejects what the parser rejects`() {
+        val schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+            .getSchema(File("schema/vpn-provisioning.schema.json").readText())
+        val mapper = ObjectMapper()
+        fun violations(text: String) = schema.validate(mapper.readTree(text))
+
+        assertEquals(emptySet<Any>(), violations(example))
+        assertEquals(emptySet<Any>(), violations(file(wireGuard("a"))))
+        assertTrue(violations(file("""{"id":"x","name":"x","protocol":"ikev2","ikev2":{"server":"h","auth":{"type":"psk"}}}""")).isNotEmpty())
+        assertTrue(violations(file("""{"id":"x","name":"x","protocol":"openvpn","openvpn":{"config":"c","usrname":"u"}}""")).isNotEmpty())
+        assertTrue(violations(file("""{"id":"x","name":"x","protocol":"wireguard"}""")).isNotEmpty())
+    }
+}

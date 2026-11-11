@@ -1,6 +1,5 @@
 package com.example.pathfinder_vpn.config.parsers
 
-import java.net.InetAddress
 import java.util.Base64
 
 /** A wg-quick configuration (file or QR code) with the key material still inline. */
@@ -49,7 +48,7 @@ object WireGuardConfParser {
         val addresses = iface.list("address").onEach { cidr(it, "Address") }
         if (addresses.isEmpty()) fail("[Interface] needs an Address")
         // wg-quick: a DNS entry that is not an IP address is a search domain.
-        val (dnsServers, searchDomains) = iface.list("dns").partition(::isIpLiteral)
+        val (dnsServers, searchDomains) = iface.list("dns").partition(IpLiterals::isIp)
 
         return WireGuardConf(
             privateKey = key(iface.scalar("privatekey") ?: fail("[Interface] needs a PrivateKey"), "PrivateKey"),
@@ -89,7 +88,7 @@ object WireGuardConfParser {
         val endpoint = section.scalar("endpoint") ?: fail("[Peer] needs an Endpoint")
         val host = if (endpoint.startsWith('[')) endpoint.substringBefore("]:").drop(1) else endpoint.substringBeforeLast(':')
         val port = endpoint.substringAfterLast(':', "").toIntOrNull()
-        if (host.isEmpty() || ' ' in host || port == null || port !in 1..65535 || (endpoint.startsWith('[') && !isIpv6(host))) {
+        if (host.isEmpty() || ' ' in host || port == null || port !in 1..65535 || (endpoint.startsWith('[') && !IpLiterals.isIpv6(host))) {
             fail("Endpoint '$endpoint' must be host:port")
         }
         val keepalive = section.scalar("persistentkeepalive")?.takeUnless { it.equals("off", ignoreCase = true) }
@@ -113,27 +112,14 @@ object WireGuardConfParser {
 
     private fun cidr(value: String, what: String) {
         val address = value.substringBefore('/')
-        val max = if (isIpv4(address)) 32 else if (isIpv6(address)) 128 else fail("$what: '$value' is not an IP address")
-        if ('/' in value && value.substringAfter('/').toIntOrNull()?.takeIf { it in 0..max } == null) {
-            fail("$what: '$value' has an invalid prefix length")
-        }
+        IpLiterals.maxPrefix(address) ?: fail("$what: '$value' is not an IP address")
+        if (!IpLiterals.isCidr(value)) fail("$what: '$value' has an invalid prefix length")
     }
-
-    private fun isIpLiteral(value: String) = isIpv4(value) || isIpv6(value)
-
-    private fun isIpv4(value: String) =
-        IPV4.matchEntire(value)?.groupValues?.drop(1)?.all { it.toInt() <= 255 } == true
-
-    /** The character filter guarantees getByName only parses and never does a DNS lookup. */
-    private fun isIpv6(value: String) = ':' in value &&
-        value.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' || it == ':' || it == '.' } &&
-        runCatching { InetAddress.getByName(value) }.isSuccess
 
     private fun fail(message: String): Nothing = throw ConfParseException(message)
 
     private const val INTERFACE = "interface"
     private const val PEER = "peer"
-    private val IPV4 = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})""")
 
     // wg-quick host settings (routing table, hooks) have no meaning on Android and are skipped.
     // TODO(Phase 4): map IncludedApplications / ExcludedApplications to SplitTunnel.

@@ -1,0 +1,75 @@
+{
+  "format": "vpn-provisioning",
+  "version": 1,
+  "encryption": { "alg": "none" },
+  "payload": {
+    "mode": "merge",
+    "profiles": [
+      {
+        "id": "wg-montreal-1",
+        "name": "WG Montreal 1",
+        "protocol": "wireguard",
+        "locked": true,
+        "network": {
+          "dns": ["10.0.0.1"],
+          "mtu": 1420,
+          "splitTunnel": { "appMode": "exclude", "packages": ["com.example.bank"], "excludedRoutes": ["192.168.0.0/16"] }
+        },
+        "wireguardConf": "[Interface]\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nAddress = 10.8.0.2/32\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nEndpoint = vpn1.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0"
+      },
+      {
+        "id": "wg-montreal-2",
+        "name": "WG Montreal 2",
+        "protocol": "wireguard",
+        "wireguard": {
+          "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "addresses": ["10.8.0.3/32"],
+          "peers": [
+            { "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=", "presharedKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=", "endpoint": "vpn2.example.com:51820", "allowedIps": ["10.0.0.0/8"], "persistentKeepalive": 25 }
+          ]
+        }
+      },
+      {
+        "id": "ovpn-toronto",
+        "name": "OpenVPN Toronto (TCP 443)",
+        "protocol": "openvpn",
+        "openvpn": { "config": "client\ndev tun\nproto tcp\nremote ovpn.example.com 443\n<ca>...</ca>", "username": "jdoe", "password": "secret" }
+      },
+      {
+        "id": "ikev2-hq-cert",
+        "name": "IKEv2 HQ (cert)",
+        "protocol": "ikev2",
+        "ikev2": {
+          "server": "ikev2.example.com",
+          "remoteId": "ikev2.example.com",
+          "auth": { "type": "certificate", "keyChainAlias": "corp-device-cert" }
+        }
+      },
+      {
+        "id": "ikev2-hq-psk",
+        "name": "IKEv2 HQ (PSK)",
+        "protocol": "ikev2",
+        "ikev2": { "server": "ikev2.example.com", "localId": "device@example.com", "auth": { "type": "psk", "psk": "secret" } }
+      },
+      {
+        "id": "ssl-anyconnect",
+        "name": "Corp SSL VPN",
+        "protocol": "sslvpn",
+        "sslvpn": { "flavor": "anyconnect", "server": "https://ssl.example.com", "group": "Employees", "username": "jdoe", "password": "secret" }
+      }
+    ],
+    "failoverGroups": [
+      {
+        "id": "default",
+        "name": "Auto",
+        "profiles": ["wg-montreal-1", "ovpn-toronto", "ikev2-hq-cert", "ssl-anyconnect"],
+        "policy": { "connectTimeoutSec": 15, "healthCheck": { "type": "http", "url": "https://connectivity.example.com/204" }, "failBack": true }
+      }
+    ],
+    "firewallRules": [
+      { "id": "block-telemetry", "action": "block", "destination": "telemetry.example.com", "priority": 10 }
+    ],
+    "dnsFilter": { "enabled": true, "mode": "upstream_filtering_dns", "upstream": ["https://dns.adguard-dns.com/dns-query"] },
+    "settings": { "killSwitch": true, "defaultConnectTarget": "profile:wg-montreal-1", "autoConnectOnBoot": true }
+  }
+}

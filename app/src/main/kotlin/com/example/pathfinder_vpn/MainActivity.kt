@@ -15,6 +15,7 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderTheme
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import com.example.pathfinder_vpn.feature.home.HomeScreen
+import com.example.pathfinder_vpn.feature.importing.ImportScreen
 import com.example.pathfinder_vpn.feature.settings.SettingsScreen
 import com.example.pathfinder_vpn.feature.wizard.WizardScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -41,8 +42,10 @@ class MainActivity : ComponentActivity() {
                         HomeScreen(
                             onOpenSettings = { navController.navigate("settings") },
                             onAddProfile = { navController.navigate("wizard") },
+                            onOpenImport = { navController.navigate("import") },
                         )
                     }
+                    composable("import") { ImportScreen(onBack = { navController.popBackStack() }) }
                     composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
                     composable("wizard") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
                 }

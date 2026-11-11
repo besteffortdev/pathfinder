@@ -41,4 +41,24 @@ data class AppSettings(
     val dynamicColor: Boolean = true,
     /** What Home, the QS tile and always-on connect to; null = the first profile. */
     val defaultProfileId: String? = null,
+    /** Provisioning files hold clear-text keys: delete after import, or move to processed/. */
+    val deleteImportedFiles: Boolean = true,
+    /** SAF tree for the provisioning folder, used when all files access is not granted. */
+    val provisioningTreeUri: String? = null,
+)
+
+enum class ImportStatus { SUCCESS, PARTIAL, FAILED, DUPLICATE }
+
+/** One processed provisioning file, for the import history screen. */
+data class ImportRecord(
+    val id: Long = 0,
+    val fileName: String,
+    val sha256: String,
+    val importedAt: java.time.Instant,
+    val status: ImportStatus,
+    val profilesImported: Int = 0,
+    val profilesUnchanged: Int = 0,
+    val profilesRemoved: Int = 0,
+    val errors: List<String> = emptyList(),
+    val warnings: List<String> = emptyList(),
 )

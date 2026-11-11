@@ -17,6 +17,9 @@ junit = "5.13.4"
 junitPlatform = "1.13.4"
 wireguardTunnel = "1.0.20260102"
 zxingEmbedded = "4.3.0"
+work = "2.11.2"
+documentfile = "1.1.0"
+jsonSchemaValidator = "1.5.9"
 
 [libraries]
 # Gradle plugins, consumed by build-logic only
@@ -50,3 +53,6 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "jun
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
 wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguardTunnel" }
 zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingEmbedded" }
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }

@@ -44,7 +44,7 @@ class AppVpnService : VpnService(), TunFdProvider {
     @Inject internal lateinit var host: VpnServiceHost
 
     private val scope = MainScope()
-    private var sessionJob: Job? = null
+    @Volatile private var sessionJob: Job? = null // written on the main thread only
     private var tun: ParcelFileDescriptor? = null // guarded by this
     private var stopped = false                   // guarded by this
     @Volatile private var foreground = false
@@ -76,11 +76,23 @@ class AppVpnService : VpnService(), TunFdProvider {
             connectionManager.disconnect()
         } else {
             // Also the always-on entry point: the system starts us with action android.net.VpnService.
-            synchronized(this) { stopped = false }
+            host.service = this
+            startSession()
+        }
+        return START_NOT_STICKY
+    }
+
+    /**
+     * (Re)brings up the pending target on this service. VpnServiceHost calls it directly when the
+     * service is already running, e.g. an import changed the active profile from the background,
+     * where starting a foreground service again could be refused.
+     */
+    internal fun startSession() {
+        scope.launch {
+            synchronized(this@AppVpnService) { stopped = false }
             sessionJob?.cancel()
             sessionJob = scope.launch { session.start(this@AppVpnService) }
         }
-        return START_NOT_STICKY
     }
 
     /**
@@ -202,9 +214,17 @@ internal class VpnServiceHost @Inject constructor(
     @Volatile var service: AppVpnService? = null
 
     private val intent get() = Intent(context, AppVpnService::class.java)
-    override fun start() = ContextCompat.startForegroundService(context, intent)
+
+    override fun start() {
+        val running = service
+        if (running != null) running.startSession() else ContextCompat.startForegroundService(context, intent)
+    }
+
     override fun stop() {
-        service?.shutdown()
+        // Cleared first: a stopping service must not be reused by the next start().
+        val running = service
+        service = null
+        running?.shutdown()
         context.stopService(intent)
     }
 }

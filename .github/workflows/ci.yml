@@ -17,4 +17,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
       - name: Lint, unit tests, debug APK
-        run: ./gradlew lintDebug testDebugUnitTest :core:model:test :config:parsers:test assembleDebug
+        run: ./gradlew lintDebug testDebugUnitTest :core:model:test :config:parsers:test :config:format:test assembleDebug

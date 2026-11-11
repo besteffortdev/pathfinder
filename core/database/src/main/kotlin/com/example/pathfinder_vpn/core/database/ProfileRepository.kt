@@ -16,6 +16,9 @@ interface ProfileRepository {
     suspend fun get(id: String): Profile?
     suspend fun upsert(profile: Profile)
     suspend fun delete(id: String)
+
+    /** Upserts and deletes in one transaction. */
+    suspend fun applyImport(upsert: List<Profile>, delete: List<String>)
 }
 
 internal class RoomProfileRepository @Inject constructor(private val dao: ProfileDao) : ProfileRepository {
@@ -23,6 +26,8 @@ internal class RoomProfileRepository @Inject constructor(private val dao: Profil
     override suspend fun get(id: String): Profile? = dao.get(id)?.toModel()
     override suspend fun upsert(profile: Profile) = dao.upsert(profile.toEntity())
     override suspend fun delete(id: String) = dao.delete(id)
+    override suspend fun applyImport(upsert: List<Profile>, delete: List<String>) =
+        dao.applyImport(upsert.map { it.toEntity() }, delete)
 }
 
 private val json = Json { ignoreUnknownKeys = true }

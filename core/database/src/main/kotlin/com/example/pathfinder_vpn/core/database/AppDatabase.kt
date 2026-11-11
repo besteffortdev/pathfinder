@@ -1,12 +1,16 @@
 package com.example.pathfinder_vpn.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
@@ -35,11 +39,59 @@ internal interface ProfileDao {
 
     @Query("DELETE FROM profiles WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Upsert
+    suspend fun upsertAll(profiles: List<ProfileEntity>)
+
+    @Query("DELETE FROM profiles WHERE id IN (:ids)")
+    suspend fun deleteAll(ids: List<String>)
+
+    @Transaction
+    suspend fun applyImport(upsert: List<ProfileEntity>, delete: List<String>) {
+        if (delete.isNotEmpty()) deleteAll(delete)
+        if (upsert.isNotEmpty()) upsertAll(upsert)
+    }
 }
 
+@Entity(tableName = "import_history", indices = [Index("sha256")])
+internal data class ImportHistoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "file_name") val fileName: String,
+    val sha256: String,
+    @ColumnInfo(name = "imported_at") val importedAt: Long,
+    val status: String,
+    @ColumnInfo(name = "profiles_imported") val profilesImported: Int,
+    @ColumnInfo(name = "profiles_unchanged") val profilesUnchanged: Int,
+    @ColumnInfo(name = "profiles_removed") val profilesRemoved: Int,
+    @ColumnInfo(name = "errors_json") val errorsJson: String,
+    @ColumnInfo(name = "warnings_json") val warningsJson: String,
+)
+
+@Dao
+internal interface ImportHistoryDao {
+    @Query("SELECT * FROM import_history ORDER BY imported_at DESC, id DESC LIMIT $HISTORY_LIMIT")
+    fun observeRecent(): Flow<List<ImportHistoryEntity>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM import_history WHERE sha256 = :sha256 AND status IN ('SUCCESS', 'PARTIAL'))")
+    suspend fun hasImported(sha256: String): Boolean
+
+    @Insert
+    suspend fun insert(entry: ImportHistoryEntity): Long
+
+    @Query("DELETE FROM import_history WHERE id NOT IN (SELECT id FROM import_history ORDER BY imported_at DESC, id DESC LIMIT $HISTORY_LIMIT)")
+    suspend fun trim()
+}
+
+internal const val HISTORY_LIMIT = 100
+
 // Tables still to come with their phases: failover_groups, failover_group_members,
-// firewall_rules, import_history, secrets.
-@Database(entities = [ProfileEntity::class], version = 1)
+// firewall_rules. Secrets live in core/secrets, not here.
+@Database(
+    entities = [ProfileEntity::class, ImportHistoryEntity::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 internal abstract class AppDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
+    abstract fun importHistoryDao(): ImportHistoryDao
 }

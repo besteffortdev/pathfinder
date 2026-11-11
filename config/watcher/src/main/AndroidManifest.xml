@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Files pushed by the MDM into Documents/VpnProvisioning belong to another app, so reading
+        them needs all files access (design section 8). Sideloaded app: no Play policy applies.
+        Without it, the user picks the folder through the system picker instead.
+    -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+</manifest>

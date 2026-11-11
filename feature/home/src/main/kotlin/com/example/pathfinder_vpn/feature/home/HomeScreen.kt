@@ -43,7 +43,12 @@ import com.example.pathfinder_vpn.core.model.TunnelState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpenSettings: () -> Unit, onAddProfile: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(
+    onOpenSettings: () -> Unit,
+    onAddProfile: () -> Unit,
+    onOpenImport: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Profile?>(null) }
@@ -63,7 +68,10 @@ fun HomeScreen(onOpenSettings: () -> Unit, onAddProfile: () -> Unit, viewModel: 
         topBar = {
             TopAppBar(
                 title = { Text("Pathfinder VPN") },
-                actions = { TextButton(onClick = onOpenSettings) { Text("Settings") } },
+                actions = {
+                    TextButton(onClick = onOpenImport) { Text("Import") }
+                    TextButton(onClick = onOpenSettings) { Text("Settings") }
+                },
             )
         },
         // TODO(Phase 3): hide when the allow_user_profiles policy is false.
