@@ -1,0 +1,36 @@
+package com.example.pathfinder_vpn.core.datastore
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.pathfinder_vpn.core.model.AppSettings
+import com.example.pathfinder_vpn.core.model.ThemeMode
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore by preferencesDataStore("settings")
+private val THEME = stringPreferencesKey("theme")
+private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+
+@Singleton
+class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
+    val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
+        AppSettings(
+            theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.SYSTEM,
+            dynamicColor = prefs[DYNAMIC_COLOR] ?: true,
+        )
+    }
+
+    suspend fun setTheme(mode: ThemeMode) {
+        context.dataStore.edit { it[THEME] = mode.name }
+    }
+
+    suspend fun setDynamicColor(enabled: Boolean) {
+        context.dataStore.edit { it[DYNAMIC_COLOR] = enabled }
+    }
+}

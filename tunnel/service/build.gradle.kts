@@ -1,0 +1,12 @@
+plugins {
+    id("pathfinder.android.library")
+    id("pathfinder.hilt")
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":tunnel:api"))
+    implementation(project(":tunnel:orchestrator"))
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.coroutines.android)
+}

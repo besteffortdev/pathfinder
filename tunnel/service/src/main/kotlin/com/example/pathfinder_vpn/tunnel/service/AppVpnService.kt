@@ -1,0 +1,160 @@
+package com.example.pathfinder_vpn.tunnel.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.tunnel.api.TunConfig
+import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
+import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
+import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelHost
+import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelSession
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.android.AndroidEntryPoint
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Inject
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/** The only VpnService. Owns the tun, the foreground notification and (later) the QS tile. */
+@AndroidEntryPoint
+class AppVpnService : VpnService(), TunFdProvider {
+    @Inject lateinit var session: TunnelSession
+    @Inject lateinit var connectionManager: ConnectionManager
+
+    private val scope = MainScope()
+    private var tun: ParcelFileDescriptor? = null
+    private var foreground = false
+
+    override fun onCreate() {
+        super.onCreate()
+        notificationManager.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW),
+        )
+        scope.launch {
+            connectionManager.state.collect { state ->
+                if (foreground) notificationManager.notify(NOTIFICATION_ID, buildNotification(state))
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Android 14+ requires the VPN service in the foreground with type systemExempted.
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(connectionManager.state.value), type)
+        foreground = true
+
+        if (intent?.action == ACTION_DISCONNECT) {
+            connectionManager.disconnect()
+        } else {
+            // Also the always-on entry point: the system starts us with action android.net.VpnService.
+            scope.launch { session.start(this@AppVpnService) }
+        }
+        return START_NOT_STICKY
+    }
+
+    override fun establish(config: TunConfig): ParcelFileDescriptor {
+        // TODO(Phase 4): merge NetworkOptions, split tunnel and managed policy into the builder.
+        val builder = Builder().setSession(config.sessionName)
+        config.addresses.forEach { val (address, prefix) = it.toCidr(); builder.addAddress(address, prefix) }
+        config.routes.forEach { val (address, prefix) = it.toCidr(); builder.addRoute(address, prefix) }
+        config.dnsServers.forEach { builder.addDnsServer(it) }
+        config.searchDomains.forEach { builder.addSearchDomain(it) }
+        config.mtu?.let { builder.setMtu(it) }
+        val fd = builder.establish() ?: error("VPN permission not granted")
+        tun?.close()
+        tun = fd
+        return fd
+    }
+
+    override fun onRevoke() {
+        connectionManager.disconnect()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        tun?.close()
+        tun = null
+        session.hostDestroyed()
+        super.onDestroy()
+    }
+
+    private val notificationManager: NotificationManager
+        get() = getSystemService(NotificationManager::class.java)
+
+    private fun buildNotification(state: TunnelState): Notification {
+        val openApp = packageManager.getLaunchIntentForPackage(packageName)?.let {
+            PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
+        }
+        val disconnect = PendingIntent.getService(
+            this,
+            0,
+            Intent(this, AppVpnService::class.java).setAction(ACTION_DISCONNECT),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_vpn_key)
+            .setContentTitle(state.label())
+            .setContentIntent(openApp)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(0, "Disconnect", disconnect)
+            .build()
+    }
+
+    private companion object {
+        const val CHANNEL_ID = "vpn_status"
+        const val NOTIFICATION_ID = 1
+        const val ACTION_DISCONNECT = "com.example.pathfinder_vpn.action.DISCONNECT"
+    }
+}
+
+private fun TunnelState.label(): String = when (this) {
+    TunnelState.Disconnected -> "Disconnected"
+    is TunnelState.Connecting -> "Connecting…"
+    is TunnelState.Connected -> "Connected"
+    is TunnelState.FailingOver -> "Failing over…"
+    is TunnelState.Blocking -> "Traffic blocked by kill switch"
+    is TunnelState.Error -> "Error: $reason"
+}
+
+/** "10.0.0.2/32" -> ("10.0.0.2", 32); a bare address is a host route. */
+private fun String.toCidr(): Pair<String, Int> {
+    val address = substringBefore('/')
+    val prefix = substringAfter('/', "").toIntOrNull() ?: if (':' in address) 128 else 32
+    return address to prefix
+}
+
+internal class VpnServiceHost @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : TunnelHost {
+    private val intent get() = Intent(context, AppVpnService::class.java)
+    override fun start() = ContextCompat.startForegroundService(context, intent)
+    override fun stop() { context.stopService(intent) }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class ServiceModule {
+    @Binds
+    abstract fun tunnelHost(impl: VpnServiceHost): TunnelHost
+}

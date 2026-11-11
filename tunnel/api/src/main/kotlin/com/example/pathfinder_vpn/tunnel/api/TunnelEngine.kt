@@ -1,0 +1,48 @@
+package com.example.pathfinder_vpn.tunnel.api
+
+import android.os.ParcelFileDescriptor
+import com.example.pathfinder_vpn.core.model.Profile
+import com.example.pathfinder_vpn.core.model.Protocol
+import java.time.Instant
+import kotlinx.coroutines.flow.StateFlow
+
+interface TunnelEngine {
+    val protocol: Protocol
+    val state: StateFlow<EngineState>
+
+    /** Must stay cancellable: never swallow CancellationException into the Result. */
+    suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit>
+    suspend fun stop()
+
+    /** rx/tx and last handshake, for health checks. */
+    suspend fun statistics(): EngineStats?
+}
+
+sealed interface EngineState {
+    data object Idle : EngineState
+    data object Connecting : EngineState
+    data class Connected(val serverConfig: TunConfig) : EngineState
+    data class Failed(val reason: String) : EngineState
+}
+
+data class EngineStats(val rxBytes: Long, val txBytes: Long, val lastHandshake: Instant?)
+
+/** What an engine negotiated; the service merges NetworkOptions + policy on top before establishing. */
+data class TunConfig(
+    val sessionName: String,
+    val addresses: List<String>,                 // CIDR
+    val routes: List<String> = emptyList(),      // CIDR
+    val dnsServers: List<String> = emptyList(),
+    val searchDomains: List<String> = emptyList(),
+    val mtu: Int? = null,
+)
+
+/**
+ * Implemented by the one VpnService. Engines call [establish] after negotiating with the server
+ * (callback style), not before.
+ */
+interface TunFdProvider {
+    /** The provider keeps ownership of the returned descriptor and closes it on teardown. */
+    fun establish(config: TunConfig): ParcelFileDescriptor
+    fun protect(socketFd: Int): Boolean
+}

@@ -1,0 +1,135 @@
+package com.example.pathfinder_vpn.core.model
+
+import java.time.Instant
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN }
+
+enum class ProfileSource { USER, FILE_IMPORT, MANAGED_CONFIG }
+
+data class Profile(
+    val id: String,
+    val name: String,
+    val protocol: Protocol,
+    val source: ProfileSource,
+    val locked: Boolean,            // admin-provisioned: user cannot edit/delete
+    val network: NetworkOptions,
+    val settings: ProtocolSettings,
+    val updatedAt: Instant,
+)
+
+@Serializable
+data class NetworkOptions(
+    val dnsServers: List<String> = emptyList(),
+    val searchDomains: List<String> = emptyList(),
+    val mtu: Int? = null,
+    val splitTunnel: SplitTunnel = SplitTunnel(),
+)
+
+@Serializable
+data class SplitTunnel(
+    val appMode: AppMode = AppMode.ALL,
+    val packages: List<String> = emptyList(),
+    val includedRoutes: List<String> = emptyList(),  // CIDR; empty = full tunnel / server-pushed
+    val excludedRoutes: List<String> = emptyList(),  // e.g. LAN 192.168.0.0/16
+    val allowLan: Boolean = false,
+) {
+    enum class AppMode { ALL, INCLUDE_ONLY, EXCLUDE }
+}
+
+/** Reference to a secret held by core/secrets (Keystore-wrapped). Never the secret itself. */
+@Serializable
+@JvmInline
+value class SecretRef(val id: String)
+
+/** Reference to a client certificate in the Android user credential store. */
+@Serializable
+data class CertRef(val keyChainAlias: String)
+
+/** Stored as JSON in `profiles.settings_json`; the @SerialName values are a persistence contract. */
+@Serializable
+sealed interface ProtocolSettings {
+    @Serializable
+    @SerialName("wireguard")
+    data class WireGuard(
+        val privateKeyRef: SecretRef,
+        val addresses: List<String>,
+        val listenPort: Int? = null,
+        val peers: List<Peer>,
+    ) : ProtocolSettings {
+        @Serializable
+        data class Peer(
+            val publicKey: String,
+            val presharedKeyRef: SecretRef? = null,
+            val endpoint: String,
+            val allowedIps: List<String>,
+            val persistentKeepalive: Int? = null,
+        )
+    }
+
+    @Serializable
+    @SerialName("openvpn")
+    data class OpenVpn(
+        val ovpnConfig: String,             // full .ovpn text, inline certs allowed
+        val usernameRef: SecretRef? = null,
+        val passwordRef: SecretRef? = null,
+        val clientCert: CertRef? = null,    // instead of inline <cert>/<key>
+    ) : ProtocolSettings
+
+    @Serializable
+    @SerialName("ikev2")
+    data class Ikev2(
+        val server: String,
+        val port: Int = 500,
+        val remoteId: String? = null,
+        val localId: String? = null,
+        val serverCa: ServerCa = ServerCa.SystemStore,
+        val auth: Auth,
+        val ikeProposal: String? = null,    // strongSwan syntax, e.g. "aes256-sha256-modp2048"; null = defaults
+        val espProposal: String? = null,
+        val mobike: Boolean = true,
+    ) : ProtocolSettings {
+        @Serializable
+        sealed interface ServerCa {
+            @Serializable @SerialName("system") data object SystemStore : ServerCa
+            @Serializable @SerialName("pem") data class Pem(val pem: String) : ServerCa
+            @Serializable @SerialName("keychain") data class KeyChainCa(val alias: String) : ServerCa
+        }
+
+        @Serializable
+        sealed interface Auth {
+            @Serializable @SerialName("psk")
+            data class Psk(val pskRef: SecretRef) : Auth
+
+            @Serializable @SerialName("eap-mschapv2")
+            data class EapMschapv2(val username: String, val passwordRef: SecretRef) : Auth
+
+            @Serializable @SerialName("eap-md5")
+            data class EapMd5(val username: String, val passwordRef: SecretRef) : Auth
+
+            @Serializable @SerialName("eap-tls")
+            data class EapTls(val clientCert: CertRef) : Auth
+
+            @Serializable @SerialName("certificate")
+            data class Certificate(val clientCert: CertRef) : Auth        // IKEv2 pubkey (RSA/ECDSA)
+
+            @Serializable @SerialName("certificate+eap")
+            data class CertificateAndEap(val clientCert: CertRef, val username: String, val passwordRef: SecretRef) : Auth
+        }
+    }
+
+    @Serializable
+    @SerialName("sslvpn")
+    data class SslVpn(
+        val flavor: Flavor,
+        val server: String,                 // URL or host[:port]
+        val usernameRef: SecretRef? = null,
+        val passwordRef: SecretRef? = null,
+        val group: String? = null,          // AnyConnect auth group / GP gateway
+        val clientCert: CertRef? = null,
+        val serverCertPin: String? = null,  // "pin-sha256:..."
+    ) : ProtocolSettings {
+        enum class Flavor { ANYCONNECT, FORTINET, GLOBALPROTECT, PULSE, F5, ARRAY }
+    }
+}

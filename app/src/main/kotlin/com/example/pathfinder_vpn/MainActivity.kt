@@ -1,0 +1,45 @@
+package com.example.pathfinder_vpn
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTheme
+import com.example.pathfinder_vpn.core.model.AppSettings
+import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.feature.home.HomeScreen
+import com.example.pathfinder_vpn.feature.settings.SettingsScreen
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    @Inject lateinit var settingsRepository: SettingsRepository
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+            val darkTheme = when (settings.theme) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            PathfinderTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
+                val navController = rememberNavController()
+                NavHost(navController, startDestination = "home") {
+                    composable("home") { HomeScreen(onOpenSettings = { navController.navigate("settings") }) }
+                    composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+                }
+            }
+        }
+    }
+}

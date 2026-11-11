@@ -1,0 +1,41 @@
+plugins {
+    id("pathfinder.android.application")
+    id("pathfinder.hilt")
+}
+
+android {
+    namespace = "com.example.pathfinder_vpn"
+
+    defaultConfig {
+        applicationId = "com.example.pathfinder_vpn"
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = true
+                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:database"))
+    implementation(project(":core:datastore"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":tunnel:api"))
+    implementation(project(":tunnel:orchestrator"))
+    implementation(project(":tunnel:service"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:settings"))
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.lifecycle.runtime.compose)
+}
