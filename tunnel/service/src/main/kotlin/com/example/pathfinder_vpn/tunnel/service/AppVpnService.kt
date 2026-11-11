@@ -7,9 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.InetAddresses
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -25,7 +27,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.net.InetAddress
 import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -36,12 +41,17 @@ class AppVpnService : VpnService(), TunFdProvider {
     @Inject lateinit var session: TunnelSession
     @Inject lateinit var connectionManager: ConnectionManager
 
+    @Inject internal lateinit var host: VpnServiceHost
+
     private val scope = MainScope()
-    private var tun: ParcelFileDescriptor? = null
-    private var foreground = false
+    private var sessionJob: Job? = null
+    private var tun: ParcelFileDescriptor? = null // guarded by this
+    private var stopped = false                   // guarded by this
+    @Volatile private var foreground = false
 
     override fun onCreate() {
         super.onCreate()
+        host.service = this
         notificationManager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW),
         )
@@ -66,23 +76,49 @@ class AppVpnService : VpnService(), TunFdProvider {
             connectionManager.disconnect()
         } else {
             // Also the always-on entry point: the system starts us with action android.net.VpnService.
-            scope.launch { session.start(this@AppVpnService) }
+            synchronized(this) { stopped = false }
+            sessionJob?.cancel()
+            sessionJob = scope.launch { session.start(this@AppVpnService) }
         }
         return START_NOT_STICKY
     }
 
+    /**
+     * Tears the tunnel down now. stopService() alone is not enough: the system stays bound to a
+     * VpnService for as long as its tun is open, so onDestroy() would never run.
+     */
+    internal fun shutdown() {
+        foreground = false
+        sessionJob?.cancel()
+        synchronized(this) {
+            stopped = true
+            tun?.close()
+            tun = null
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
     override fun establish(config: TunConfig): ParcelFileDescriptor {
-        // TODO(Phase 4): merge NetworkOptions, split tunnel and managed policy into the builder.
-        val builder = Builder().setSession(config.sessionName)
+        // Called on the engine's thread. The orchestrator has already merged the profile's DNS and MTU.
+        // TODO(Phase 4): merge split tunnel and managed policy into the builder.
+        val builder = Builder().setSession(config.sessionName).setMetered(false)
         config.addresses.forEach { val (address, prefix) = it.toCidr(); builder.addAddress(address, prefix) }
-        config.routes.forEach { val (address, prefix) = it.toCidr(); builder.addRoute(address, prefix) }
+        config.routes.forEach { val (address, prefix) = it.toRoute(); builder.addRoute(address, prefix) }
         config.dnsServers.forEach { builder.addDnsServer(it) }
         config.searchDomains.forEach { builder.addSearchDomain(it) }
         config.mtu?.let { builder.setMtu(it) }
-        val fd = builder.establish() ?: error("VPN permission not granted")
-        tun?.close()
-        tun = fd
-        return fd
+        if (config.allowUnroutedFamilies) {
+            builder.allowFamily(OsConstants.AF_INET)
+            builder.allowFamily(OsConstants.AF_INET6)
+        }
+        synchronized(this) {
+            check(!stopped) { "The VPN service is stopping" }
+            val fd = builder.establish() ?: error("VPN permission not granted")
+            tun?.close()
+            tun = fd
+            return fd
+        }
     }
 
     override fun onRevoke() {
@@ -92,8 +128,11 @@ class AppVpnService : VpnService(), TunFdProvider {
 
     override fun onDestroy() {
         scope.cancel()
-        tun?.close()
-        tun = null
+        synchronized(this) {
+            tun?.close()
+            tun = null
+        }
+        if (host.service === this) host.service = null
         session.hostDestroyed()
         super.onDestroy()
     }
@@ -128,7 +167,7 @@ class AppVpnService : VpnService(), TunFdProvider {
     }
 }
 
-private fun TunnelState.label(): String = when (this) {
+internal fun TunnelState.label(): String = when (this) {
     TunnelState.Disconnected -> "Disconnected"
     is TunnelState.Connecting -> "Connecting…"
     is TunnelState.Connected -> "Connected"
@@ -144,12 +183,30 @@ private fun String.toCidr(): Pair<String, Int> {
     return address to prefix
 }
 
+/** "10.0.0.1/24" -> (10.0.0.0, 24): Builder.addRoute rejects a route with host bits set. */
+private fun String.toRoute(): Pair<InetAddress, Int> {
+    val bytes = InetAddresses.parseNumericAddress(substringBefore('/')).address
+    val prefix = (substringAfter('/', "").toIntOrNull() ?: (bytes.size * 8)).coerceIn(0, bytes.size * 8)
+    for (i in bytes.indices) {
+        val keep = (prefix - i * 8).coerceIn(0, 8)
+        bytes[i] = (bytes[i].toInt() and (0xFF shl (8 - keep))).toByte()
+    }
+    return InetAddress.getByAddress(bytes) to prefix
+}
+
+@Singleton
 internal class VpnServiceHost @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : TunnelHost {
+    /** The running service, so [stop] can close its tun: see [AppVpnService.shutdown]. */
+    @Volatile var service: AppVpnService? = null
+
     private val intent get() = Intent(context, AppVpnService::class.java)
     override fun start() = ContextCompat.startForegroundService(context, intent)
-    override fun stop() { context.stopService(intent) }
+    override fun stop() {
+        service?.shutdown()
+        context.stopService(intent)
+    }
 }
 
 @Module

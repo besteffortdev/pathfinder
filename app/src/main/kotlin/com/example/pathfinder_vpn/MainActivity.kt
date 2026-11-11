@@ -16,6 +16,7 @@ import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import com.example.pathfinder_vpn.feature.home.HomeScreen
 import com.example.pathfinder_vpn.feature.settings.SettingsScreen
+import com.example.pathfinder_vpn.feature.wizard.WizardScreen
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -36,8 +37,14 @@ class MainActivity : ComponentActivity() {
             PathfinderTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
                 val navController = rememberNavController()
                 NavHost(navController, startDestination = "home") {
-                    composable("home") { HomeScreen(onOpenSettings = { navController.navigate("settings") }) }
+                    composable("home") {
+                        HomeScreen(
+                            onOpenSettings = { navController.navigate("settings") },
+                            onAddProfile = { navController.navigate("wizard") },
+                        )
+                    }
                     composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+                    composable("wizard") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
                 }
             }
         }

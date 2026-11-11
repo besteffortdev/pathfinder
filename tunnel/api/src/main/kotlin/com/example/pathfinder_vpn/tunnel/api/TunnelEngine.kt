@@ -35,6 +35,11 @@ data class TunConfig(
     val dnsServers: List<String> = emptyList(),
     val searchDomains: List<String> = emptyList(),
     val mtu: Int? = null,
+    /**
+     * The platform blocks an address family (IPv4/IPv6) that has no address, route or DNS on the
+     * tun. True lets that family bypass the tunnel instead, which is what a split tunnel wants.
+     */
+    val allowUnroutedFamilies: Boolean = false,
 )
 
 /**

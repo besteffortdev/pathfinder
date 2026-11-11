@@ -66,9 +66,10 @@ class DefaultConnectionManagerTest {
     }
 
     private val host = RecordingHost()
+    private var defaultTarget: ConnectTarget? = null
 
     private fun manager(engine: TunnelEngine) =
-        DefaultConnectionManager(EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, host)
+        DefaultConnectionManager(EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, host) { defaultTarget }
 
     @Test
     fun `connect starts the host and the engine brings the profile up`() = runTest {
@@ -104,6 +105,24 @@ class DefaultConnectionManagerTest {
         manager.start(tun)
 
         assertEquals(TunnelState.Error("missing", "Profile not found"), manager.state.value)
+    }
+
+    @Test
+    fun `always-on or tile start connects to the default profile`() = runTest {
+        defaultTarget = ConnectTarget.Single("p1")
+        val manager = manager(StubEngine(Result.success(Unit)))
+        manager.connectDefault()
+        manager.start(tun)
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+    }
+
+    @Test
+    fun `profile network options win over what the engine negotiated`() {
+        val negotiated = TunConfig("s", listOf("10.0.0.2/32"), dnsServers = listOf("10.0.0.1"), mtu = 1280)
+        assertEquals(negotiated, negotiated.merge(NetworkOptions()))
+        val merged = negotiated.merge(NetworkOptions(dnsServers = listOf("1.1.1.1"), mtu = 1400))
+        assertEquals(listOf("1.1.1.1"), merged.dnsServers)
+        assertEquals(1400, merged.mtu)
     }
 
     @Test

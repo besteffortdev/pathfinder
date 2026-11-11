@@ -11,6 +11,9 @@ interface ConnectionManager {
 
     /** Caller must already hold VPN consent (VpnService.prepare() == null). */
     fun connect(target: ConnectTarget)
+
+    /** Connects to the profile selected on Home. Same consent requirement as [connect]. */
+    fun connectDefault()
     fun disconnect()
 }
 

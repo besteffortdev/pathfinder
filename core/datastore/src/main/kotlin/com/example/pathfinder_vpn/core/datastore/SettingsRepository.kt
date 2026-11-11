@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore("settings")
 private val THEME = stringPreferencesKey("theme")
 private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+private val DEFAULT_PROFILE = stringPreferencesKey("default_profile")
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -23,7 +24,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         AppSettings(
             theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.SYSTEM,
             dynamicColor = prefs[DYNAMIC_COLOR] ?: true,
+            defaultProfileId = prefs[DEFAULT_PROFILE],
         )
+    }
+
+    suspend fun setDefaultProfile(profileId: String) {
+        context.dataStore.edit { it[DEFAULT_PROFILE] = profileId }
     }
 
     suspend fun setTheme(mode: ThemeMode) {

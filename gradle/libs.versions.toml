@@ -15,6 +15,8 @@ coroutines = "1.11.0"
 serialization = "1.12.0"
 junit = "5.13.4"
 junitPlatform = "1.13.4"
+wireguardTunnel = "1.0.20260102"
+zxingEmbedded = "4.3.0"
 
 [libraries]
 # Gradle plugins, consumed by build-logic only
@@ -46,3 +48,5 @@ coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", ve
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junitPlatform" }
+wireguard-tunnel = { module = "com.wireguard.android:tunnel", version.ref = "wireguardTunnel" }
+zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingEmbedded" }

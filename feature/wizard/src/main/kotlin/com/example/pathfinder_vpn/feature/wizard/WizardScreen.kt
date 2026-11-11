@@ -1,0 +1,205 @@
+package com.example.pathfinder_vpn.feature.wizard
+
+import android.app.Activity
+import android.net.VpnService
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.config.parsers.WireGuardConf
+import com.example.pathfinder_vpn.core.model.Protocol
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+
+/** The "+" flow: pick a protocol, bring a configuration (file, QR or form), name it, save. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel()) {
+    val state = viewModel.uiState
+    val canConnectNow by viewModel.canConnectNow.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val goBack = { if (!viewModel.back()) onDone() }
+    BackHandler(onBack = goBack)
+
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importFile(context.contentResolver, uri)
+    }
+    val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        result.contents?.let(viewModel::importQr)
+    }
+    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) state.saved?.let { viewModel.connect(it.profileId) }
+        onDone()
+    }
+    LaunchedEffect(state.saved) {
+        val saved = state.saved ?: return@LaunchedEffect
+        val consentIntent = if (saved.connect) VpnService.prepare(context) else null
+        if (consentIntent != null) {
+            consent.launch(consentIntent)
+        } else {
+            if (saved.connect) viewModel.connect(saved.profileId)
+            onDone()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(state.step.title()) },
+                navigationIcon = { TextButton(onClick = goBack) { Text("Back") } },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            when (state.step) {
+                WizardStep.PROTOCOL -> ProtocolStep(viewModel::pickProtocol)
+                WizardStep.SOURCE -> SourceStep(
+                    // .conf has no registered MIME type, so the picker cannot be filtered.
+                    onFile = { filePicker.launch(arrayOf("*/*")) },
+                    onScan = { scanner.launch(scanOptions()) },
+                    onManual = viewModel::openManual,
+                )
+                WizardStep.MANUAL -> ManualStep(state.manual, viewModel::updateManual, viewModel::generateKeyPair, viewModel::submitManual)
+                WizardStep.NAME -> NameStep(state, canConnectNow, viewModel)
+            }
+        }
+    }
+}
+
+private fun scanOptions() = ScanOptions()
+    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+    .setPrompt("Scan a WireGuard QR code")
+    .setBeepEnabled(false)
+    .setOrientationLocked(false)
+
+private fun WizardStep.title() = when (this) {
+    WizardStep.PROTOCOL -> "New profile"
+    WizardStep.SOURCE -> "WireGuard"
+    WizardStep.MANUAL -> "WireGuard settings"
+    WizardStep.NAME -> "Name the profile"
+}
+
+@Composable
+private fun ProtocolStep(onPick: (Protocol) -> Unit) {
+    Text("Which kind of VPN?")
+    Button(onClick = { onPick(Protocol.WIREGUARD) }, modifier = Modifier.fillMaxWidth()) { Text("WireGuard") }
+    for (later in listOf("OpenVPN", "IPsec / IKEv2", "SSL VPN")) {
+        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("$later (not available yet)") }
+    }
+}
+
+@Composable
+private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> Unit) {
+    Text("Where is the configuration?")
+    Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text("Import a .conf file") }
+    Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text("Scan a QR code") }
+    OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text("Enter it manually") }
+}
+
+@Composable
+private fun ManualStep(
+    form: ManualForm,
+    onChange: ((ManualForm) -> ManualForm) -> Unit,
+    onGenerate: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Text("This device", style = MaterialTheme.typography.titleMedium)
+    Field("Private key", form.privateKey, { v -> onChange { it.copy(privateKey = v) } }, KeyboardType.Password)
+    OutlinedButton(onClick = onGenerate) { Text("Generate key pair") }
+    form.publicKey?.let { Text("Public key (give it to the server admin): $it", style = MaterialTheme.typography.bodySmall) }
+    Field("Addresses, e.g. 10.0.0.2/32", form.addresses, { v -> onChange { it.copy(addresses = v) } })
+    Field("DNS servers (optional)", form.dns, { v -> onChange { it.copy(dns = v) } })
+
+    Text("Server", style = MaterialTheme.typography.titleMedium)
+    Field("Public key", form.peerPublicKey, { v -> onChange { it.copy(peerPublicKey = v) } })
+    Field("Preshared key (optional)", form.presharedKey, { v -> onChange { it.copy(presharedKey = v) } }, KeyboardType.Password)
+    Field("Endpoint, e.g. vpn.example.com:51820", form.endpoint, { v -> onChange { it.copy(endpoint = v) } })
+    Field("Allowed IPs", form.allowedIps, { v -> onChange { it.copy(allowedIps = v) } })
+    Field("Persistent keepalive, seconds (optional)", form.keepalive, { v -> onChange { it.copy(keepalive = v) } }, KeyboardType.Number)
+    Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Next") }
+}
+
+@Composable
+private fun NameStep(state: WizardUiState, canConnectNow: Boolean, viewModel: WizardViewModel) {
+    state.conf?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall) }
+    Field("Profile name", state.name, viewModel::setName, KeyboardType.Text)
+    if (canConnectNow) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(state.connectAfterSave, role = Role.Checkbox, onValueChange = viewModel::setConnectAfterSave)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Checkbox(checked = state.connectAfterSave, onCheckedChange = null)
+            Text("Connect after saving")
+        }
+    }
+    Button(
+        onClick = viewModel::save,
+        enabled = state.name.isNotBlank() && !state.saving,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text("Save")
+    }
+}
+
+private fun WireGuardConf.summary(): String = buildString {
+    append("Address: ").append(addresses.joinToString())
+    peers.forEach { append("\nServer: ").append(it.endpoint) }
+    if (dnsServers.isNotEmpty()) append("\nDNS: ").append(dnsServers.joinToString())
+}
+
+/** Ascii and Password both keep the keyboard from autocorrecting (or learning) keys and addresses. */
+@Composable
+private fun Field(label: String, value: String, onChange: (String) -> Unit, keyboardType: KeyboardType = KeyboardType.Ascii) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboardType),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}

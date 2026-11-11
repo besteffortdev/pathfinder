@@ -1,0 +1,14 @@
+plugins {
+    id("pathfinder.android.feature")
+}
+
+dependencies {
+    implementation(project(":core:database"))
+    implementation(project(":core:datastore"))
+    implementation(project(":core:secrets"))
+    implementation(project(":config:parsers"))
+    implementation(project(":tunnel:api"))
+    implementation(project(":tunnel:orchestrator"))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.zxing.embedded)
+}

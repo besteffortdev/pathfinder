@@ -133,3 +133,17 @@ sealed interface ProtocolSettings {
         enum class Flavor { ANYCONNECT, FORTINET, GLOBALPROTECT, PULSE, F5, ARRAY }
     }
 }
+
+/** Every secret a profile owns in core/secrets, so they can be deleted with it. */
+fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
+    is ProtocolSettings.WireGuard -> listOf(privateKeyRef) + peers.mapNotNull { it.presharedKeyRef }
+    is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef)
+    is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef)
+    is ProtocolSettings.Ikev2 -> when (val auth = auth) {
+        is ProtocolSettings.Ikev2.Auth.Psk -> listOf(auth.pskRef)
+        is ProtocolSettings.Ikev2.Auth.EapMschapv2 -> listOf(auth.passwordRef)
+        is ProtocolSettings.Ikev2.Auth.EapMd5 -> listOf(auth.passwordRef)
+        is ProtocolSettings.Ikev2.Auth.CertificateAndEap -> listOf(auth.passwordRef)
+        is ProtocolSettings.Ikev2.Auth.EapTls, is ProtocolSettings.Ikev2.Auth.Certificate -> emptyList()
+    }
+}

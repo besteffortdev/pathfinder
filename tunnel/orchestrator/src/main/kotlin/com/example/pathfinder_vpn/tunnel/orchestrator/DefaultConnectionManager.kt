@@ -24,7 +24,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Phase 0: single profile, single attempt. All transitions go through [mutex].
+ * Single profile, single attempt. All transitions go through [mutex].
  * FailoverController, HealthMonitor and KillSwitch plug in here in Phase 4.
  */
 @Singleton
@@ -32,6 +32,7 @@ internal class DefaultConnectionManager @Inject constructor(
     private val engines: EngineRegistry,
     private val profiles: ProfileRepository,
     private val host: TunnelHost,
+    private val defaults: DefaultTargetSource,
 ) : ConnectionManager, TunnelSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
@@ -43,6 +44,11 @@ internal class DefaultConnectionManager @Inject constructor(
 
     override fun connect(target: ConnectTarget) {
         pending = target
+        host.start()
+    }
+
+    override fun connectDefault() {
+        pending = null
         host.start()
     }
 
@@ -64,8 +70,9 @@ internal class DefaultConnectionManager @Inject constructor(
     }
 
     private suspend fun startEngine(tun: TunFdProvider): TunnelState.Error? {
-        // TODO(Phase 1): fall back to the default connect target when always-on starts the service.
-        val target = pending ?: return TunnelState.Error(null, "No connect target")
+        // Nothing pending: always-on or the QS tile started the service.
+        val target = pending.also { pending = null } ?: defaults.defaultTarget()
+            ?: return TunnelState.Error(null, "No connect target")
         val profileId = when (target) {
             is ConnectTarget.Single -> target.profileId
             is ConnectTarget.Group -> return TunnelState.Error(null, "Failover groups arrive in Phase 4")
@@ -76,7 +83,7 @@ internal class DefaultConnectionManager @Inject constructor(
 
         _state.value = TunnelState.Connecting(profileId, attempt = 1, groupId = null)
         this.engine = engine
-        engine.start(profile, tun).onFailure {
+        engine.start(profile, ProfileTun(tun, profile.network)).onFailure {
             stopEngine()
             return TunnelState.Error(profileId, it.message ?: "Engine failed to start")
         }
@@ -104,4 +111,7 @@ internal abstract class OrchestratorModule {
 
     @Binds
     abstract fun tunnelSession(impl: DefaultConnectionManager): TunnelSession
+
+    @Binds
+    abstract fun defaultTarget(impl: StoredDefaultTarget): DefaultTargetSource
 }

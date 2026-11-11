@@ -39,4 +39,6 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    /** What Home, the QS tile and always-on connect to; null = the first profile. */
+    val defaultProfileId: String? = null,
 )
