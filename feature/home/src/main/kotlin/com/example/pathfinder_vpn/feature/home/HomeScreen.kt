@@ -2,6 +2,8 @@ package com.example.pathfinder_vpn.feature.home
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.VpnService
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -23,6 +26,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,22 +37,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.certs.chooseAlias
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.label
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +73,14 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Any?>(null) }
+    var signIn by remember { mutableStateOf<Profile?>(null) }
+    val scope = rememberCoroutineScope()
+    // The system picker also grants the app the alias, which a provisioned profile needs once.
+    val chooseCertificate = { profile: Profile ->
+        val activity = context.findActivity()
+        val current = (profile.settings as? ProtocolSettings.OpenVpn)?.clientCert?.keyChainAlias
+        if (activity != null) scope.launch { chooseAlias(activity, current)?.let { viewModel.setCertificate(profile, it) } }
+    }
 
     // One-time VPN consent (skipped when the MDM sets the app as always-on VPN).
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -140,6 +158,8 @@ fun HomeScreen(
                     onSelect = { viewModel.select(ConnectTarget.Single(profile.id)) },
                     actions = listOfNotNull(
                         "Split tunneling" to { onOpenSplitTunnel(profile.id) },
+                        ("Sign-in details" to { signIn = profile }).takeIf { profile.asksSignIn },
+                        ("Certificate" to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
                         ("Delete" to { pendingDelete = profile }).takeUnless { profile.locked || state.active },
                     ),
                 )
@@ -151,6 +171,53 @@ fun HomeScreen(
         is Profile -> ConfirmDelete(item.name, "The profile and its keys are removed from this device.", { viewModel.delete(item) }) { pendingDelete = null }
         is FailoverGroup -> ConfirmDelete(item.name, "Its profiles stay.", { viewModel.delete(item) }) { pendingDelete = null }
     }
+    signIn?.let { profile ->
+        SignInDialog(profile.name, onSave = { user, password -> viewModel.setSignIn(profile, user, password) }) { signIn = null }
+    }
+}
+
+@Composable
+private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var username by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign in to $name") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Saved on this device and used at each connection.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    label = { Text("Username") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(username, password); onDismiss() }, enabled = username.isNotBlank()) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** A KeyChain certificate, or none inline that one could replace. */
+private val Profile.usesKeyChain: Boolean
+    get() = (settings as? ProtocolSettings.OpenVpn)?.let { it.clientCert != null || "<cert>" !in it.ovpnConfig } == true
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

@@ -6,10 +6,12 @@ import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
+import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
 import com.example.pathfinder_vpn.core.model.isActive
@@ -17,6 +19,7 @@ import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,4 +81,28 @@ class HomeViewModel @Inject constructor(
         if (group.locked) return
         viewModelScope.launch { groups.delete(group.id) }
     }
+
+    /** The user's own OpenVPN sign-in, also on admin-provisioned profiles, which often come without it. */
+    fun setSignIn(profile: Profile, username: String, password: String) {
+        val settings = profile.settings as? ProtocolSettings.OpenVpn ?: return
+        if (username.isBlank()) return
+        viewModelScope.launch {
+            val updated = settings.copy(usernameRef = secrets.put(username.trim()), passwordRef = secrets.put(password))
+            profiles.upsert(profile.copy(settings = updated, updatedAt = Instant.now()))
+            listOfNotNull(settings.usernameRef, settings.passwordRef).forEach { secrets.delete(it) }
+        }
+    }
+
+    /** Picking an alias in the system dialog also grants it to the app; a locked profile keeps its alias. */
+    fun setCertificate(profile: Profile, alias: String) {
+        val settings = profile.settings as? ProtocolSettings.OpenVpn ?: return
+        if (profile.locked || settings.clientCert?.keyChainAlias == alias) return
+        viewModelScope.launch {
+            profiles.upsert(profile.copy(settings = settings.copy(clientCert = CertRef(alias)), updatedAt = Instant.now()))
+        }
+    }
 }
+
+/** The .ovpn asks for a username and password (see OvpnParser, which normalises the line). */
+internal val Profile.asksSignIn: Boolean
+    get() = (settings as? ProtocolSettings.OpenVpn)?.ovpnConfig?.lineSequence()?.any { it.trim() == "auth-user-pass" } == true

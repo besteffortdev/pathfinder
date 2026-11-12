@@ -185,10 +185,11 @@
       "additionalProperties": false,
       "dependentRequired": { "username": ["password"], "password": ["username"] },
       "properties": {
-        "config": { "$ref": "#/$defs/nonEmpty", "description": "Full .ovpn text; inline <ca>, <cert>, <key> allowed." },
-        "username": { "$ref": "#/$defs/nonEmpty" },
+        "config": { "$ref": "#/$defs/nonEmpty", "description": "Full .ovpn text (TUN client). Certificates and keys must be inline (<ca>, <cert>, <key>, <tls-crypt>, <pkcs12>); file references are rejected." },
+        "username": { "$ref": "#/$defs/nonEmpty", "description": "Overrides an inline <auth-user-pass>. When the .ovpn has auth-user-pass and no credentials are given, the user is asked." },
         "password": { "type": "string" },
-        "keyChainAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate installed in the Android credential store." }
+        "keyChainAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate installed in the Android credential store, instead of an inline <cert>/<key>." },
+        "keyPassword": { "type": "string", "description": "Passphrase of an encrypted inline <key>." }
       }
     },
     "ikev2": {

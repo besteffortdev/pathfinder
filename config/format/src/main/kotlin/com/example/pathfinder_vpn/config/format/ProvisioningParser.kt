@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.config.format
 
 import com.example.pathfinder_vpn.config.parsers.IpLiterals
+import com.example.pathfinder_vpn.config.parsers.OvpnParser
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
 import com.example.pathfinder_vpn.core.model.CertRef
@@ -228,7 +229,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
                     },
                 )
             }
-            ProtocolDto.OPENVPN -> openVpn(dto.openvpn ?: fail("an openvpn profile needs an 'openvpn' block"), secret)
+            ProtocolDto.OPENVPN -> openVpn(dto.id, dto.openvpn ?: fail("an openvpn profile needs an 'openvpn' block"), secret)
             ProtocolDto.IKEV2 -> ikev2(dto.ikev2 ?: fail("an ikev2 profile needs an 'ikev2' block"), secret)
             ProtocolDto.SSL_VPN -> sslVpn(dto.sslvpn ?: fail("an sslvpn profile needs an 'sslvpn' block"), secret)
         }
@@ -280,14 +281,28 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         return NetworkOptions(dto.dns, dto.searchDomains, dto.mtu, split)
     }
 
-    private fun openVpn(dto: OpenVpnDto, secret: (String) -> SecretRef): ProtocolSettings.OpenVpn {
+    /** The .ovpn goes through the wizard's parser; its secret blocks and inline credentials go to the secret store. */
+    private fun openVpn(id: String, dto: OpenVpnDto, secret: (String) -> SecretRef): ProtocolSettings.OpenVpn {
         if (dto.config.isBlank()) fail("openvpn.config is empty")
         credentials(dto.username, dto.password, "openvpn")
+        val ovpn = OvpnParser.parse(dto.config).getOrElse { fail("openvpn.config: ${it.message}") }
+        val username = dto.username ?: ovpn.username
+        val password = dto.password ?: ovpn.password
+        // Per-user credentials are often unknown to the admin: the user enters them in the app.
+        if (!ovpn.needsCredentials && dto.username != null) fail("openvpn: 'username' and 'password' need an 'auth-user-pass' line in the configuration")
+        if (ovpn.keyEncrypted && dto.keyPassword == null) fail("openvpn: the private key is encrypted, add 'keyPassword'")
+        val alias = dto.keyChainAlias?.let { required(it, "openvpn.keyChainAlias") }
+        if (alias != null && ovpn.hasClientCert) fail("openvpn: use 'keyChainAlias' or an inline certificate and key, not both")
+        if (alias == null && ovpn.needsCertificate) fail("openvpn: the configuration has no client certificate, add 'keyChainAlias' or credentials")
+        ovpn.warnings.forEach { warnings += "Profile '$id': $it" }
+        if (ovpn.needsCredentials && username == null) warnings += "Profile '$id': the user will be asked for a username and password"
         return ProtocolSettings.OpenVpn(
-            ovpnConfig = dto.config,
-            usernameRef = dto.username?.let(secret),
-            passwordRef = dto.password?.let(secret),
-            clientCert = dto.keyChainAlias?.let { CertRef(required(it, "openvpn.keyChainAlias")) },
+            ovpnConfig = ovpn.config,
+            usernameRef = username?.let(secret),
+            passwordRef = password?.let(secret),
+            clientCert = alias?.let(::CertRef),
+            keyMaterialRef = ovpn.keyMaterial?.let(secret),
+            keyPasswordRef = dto.keyPassword?.let(secret),
         )
     }
 

@@ -12,6 +12,11 @@ android {
         versionName = "0.1.0"
     }
 
+    // OpenVPN runs as a process (libovpnexec.so), which needs the native libraries extracted to disk.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             optimization {
@@ -32,6 +37,8 @@ dependencies {
     implementation(project(":tunnel:orchestrator"))
     implementation(project(":tunnel:service"))
     implementation(project(":tunnel:wireguard"))
+    implementation(project(":tunnel:openvpn"))
+    implementation(project(":core:certs"))
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:wizard"))

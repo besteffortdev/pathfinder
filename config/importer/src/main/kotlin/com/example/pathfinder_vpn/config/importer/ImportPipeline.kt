@@ -132,6 +132,7 @@ class ImportPipeline @Inject internal constructor(
 
         val accepted = parsed.profiles
             .map { if (managed) it.copy(profile = it.profile.copy(locked = true)) else it }
+            .map { keepUserCredentials(existing[it.profile.id], it) }
             .filter { draft ->
                 val id = draft.profile.id
                 val problem = conflict(existing[id]?.source, source, "profile")
@@ -160,8 +161,11 @@ class ImportPipeline @Inject internal constructor(
             written.forEach { secrets.delete(it) }
             return base.copy(errors = errors + "The profiles could not be saved: ${e.message}", warnings = warnings)
         }
-        // The replaced and removed profiles' old secrets are no longer referenced.
-        (changed.mapNotNull { existing[it.profile.id] } + removed).flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
+        // The replaced and removed profiles' old secrets are no longer referenced (except kept credentials).
+        val stillUsed = changed.flatMap { it.profile.settings.secretRefs() }.toSet()
+        (changed.mapNotNull { existing[it.profile.id] } + removed).flatMap { it.settings.secretRefs() }
+            .filter { it !in stillUsed }
+            .forEach { secrets.delete(it) }
 
         // Groups: same precedence rules. A member may come from another source, now or later.
         val profileIds = (existing.keys - removed.map { it.id }.toSet()) + accepted.map { it.profile.id }
@@ -228,7 +232,20 @@ class ImportPipeline @Inject internal constructor(
         val new = draft.profile
         if (old.copy(settings = new.settings, updatedAt = new.updatedAt) != new) return false
         val oldValues = old.settings.secretRefs().associateWith { secrets.get(it) ?: return false }
-        return old.settings.withSecrets(oldValues) == new.settings.withSecrets(draft.secrets)
+        // Kept credentials (keepUserCredentials) carry the old refs.
+        return old.settings.withSecrets(oldValues) == new.settings.withSecrets(oldValues + draft.secrets)
+    }
+
+    /**
+     * An admin often provisions OpenVPN profiles without the user's own username and password,
+     * which the user then enters in the app. Importing the profile again must not drop them.
+     */
+    private fun keepUserCredentials(old: Profile?, draft: ProfileDraft): ProfileDraft {
+        val new = draft.profile.settings as? ProtocolSettings.OpenVpn ?: return draft
+        val previous = old?.settings as? ProtocolSettings.OpenVpn ?: return draft
+        if (new.usernameRef != null || previous.usernameRef == null) return draft
+        val kept = new.copy(usernameRef = previous.usernameRef, passwordRef = previous.passwordRef)
+        return draft.copy(profile = draft.profile.copy(settings = kept))
     }
 
     /** A session on a removed profile or group ends; one on a changed profile or group restarts. */

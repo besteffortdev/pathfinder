@@ -136,6 +136,44 @@ class ProvisioningParserTest {
     }
 
     @Test
+    fun `openvpn key material and inline credentials go to the secret store`() {
+        fun ovpn(id: String, config: String, extra: String = "") =
+            """{"id":"$id","name":"$id","protocol":"openvpn","openvpn":{"config":"$config"$extra}}"""
+        val base = "client\\ndev tun\\nremote h 443 tcp\\n"
+        val parsed = parse(
+            file(
+                ovpn("inline", base + "up x.sh\\n<auth-user-pass>\\njdoe\\npw\\n</auth-user-pass>\\n<cert>\\nC\\n</cert>\\n<key>\\nK\\n</key>"),
+                ovpn("ask", base + "auth-user-pass", ""","keyChainAlias":"corp""""),
+                ovpn("file", base + "ca ca.crt"),
+                ovpn("nocert", base),
+                ovpn("unused", base + "<cert>\\nC\\n</cert>\\n<key>\\nK\\n</key>", ""","username":"u","password":"p""""),
+            ),
+        ).getOrThrow()
+        assertEquals(listOf("inline", "ask"), parsed.profiles.map { it.profile.id })
+        val inline = parsed.profiles[0]
+        val settings = inline.profile.settings as ProtocolSettings.OpenVpn
+        assertEquals("client\ndev tun\nremote h 443 tcp\n<cert>\nC\n</cert>\nauth-user-pass\n", settings.ovpnConfig)
+        assertEquals("jdoe", inline.secrets[settings.usernameRef])
+        assertEquals("pw", inline.secrets[settings.passwordRef])
+        assertEquals("<key>\nK\n</key>\n", inline.secrets[settings.keyMaterialRef])
+        val ask = parsed.profiles[1].profile.settings as ProtocolSettings.OpenVpn
+        assertEquals(null, ask.usernameRef)
+        assertEquals("corp", ask.clientCert?.keyChainAlias)
+        assertEquals(
+            listOf("Profile 'inline': Ignored 'up': scripts cannot run on Android", "Profile 'ask': the user will be asked for a username and password"),
+            parsed.warnings,
+        )
+        assertEquals(
+            listOf(
+                "Profile 'file': openvpn.config: 'ca ca.crt' points to a separate file: paste the file into the .ovpn as <ca>...</ca>",
+                "Profile 'nocert': openvpn: the configuration has no client certificate, add 'keyChainAlias' or credentials",
+                "Profile 'unused': openvpn: 'username' and 'password' need an 'auth-user-pass' line in the configuration",
+            ),
+            parsed.errors,
+        )
+    }
+
+    @Test
     fun `the published schema accepts the example and rejects what the parser rejects`() {
         val schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
             .getSchema(File("schema/vpn-provisioning.schema.json").readText())

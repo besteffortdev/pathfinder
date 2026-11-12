@@ -33,7 +33,7 @@
         "id": "ovpn-toronto",
         "name": "OpenVPN Toronto (TCP 443)",
         "protocol": "openvpn",
-        "openvpn": { "config": "client\ndev tun\nproto tcp\nremote ovpn.example.com 443\n<ca>...</ca>", "username": "jdoe", "password": "secret" }
+        "openvpn": { "config": "client\ndev tun\nproto tcp\nremote ovpn.example.com 443\nauth-user-pass\n<ca>\n-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n</ca>", "username": "jdoe", "password": "secret" }
       },
       {
         "id": "ikev2-hq-cert",

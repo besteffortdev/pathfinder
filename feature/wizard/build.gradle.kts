@@ -7,6 +7,7 @@ dependencies {
     implementation(project(":core:database"))
     implementation(project(":core:datastore"))
     implementation(project(":core:secrets"))
+    implementation(project(":core:certs"))
     implementation(project(":config:parsers"))
     implementation(project(":tunnel:api"))
     implementation(project(":tunnel:orchestrator"))

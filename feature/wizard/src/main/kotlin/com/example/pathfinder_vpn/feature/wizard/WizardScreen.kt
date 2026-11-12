@@ -1,6 +1,8 @@
 package com.example.pathfinder_vpn.feature.wizard
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.VpnService
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,19 +31,25 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import com.example.pathfinder_vpn.core.certs.chooseAlias
 import com.example.pathfinder_vpn.core.model.Protocol
+import com.example.pathfinder_vpn.core.model.label
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.launch
 
 /** The "+" flow: pick a protocol, bring a configuration (file, QR or form), name it, save. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +59,7 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     val canConnectNow by viewModel.canConnectNow.collectAsStateWithLifecycle()
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val goBack = { if (!viewModel.back()) onDone() }
     BackHandler(onBack = goBack)
 
@@ -78,7 +87,7 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(state.step.title()) },
+                title = { Text(state.step.title(state.protocol)) },
                 navigationIcon = { TextButton(onClick = goBack) { Text("Back") } },
             )
         },
@@ -95,14 +104,27 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when (state.step) {
                 WizardStep.PROTOCOL -> ProtocolStep(policy, viewModel::pickProtocol)
-                WizardStep.SOURCE -> SourceStep(
-                    // .conf has no registered MIME type, so the picker cannot be filtered.
-                    onFile = { filePicker.launch(arrayOf("*/*")) },
-                    onScan = { scanner.launch(scanOptions()) },
-                    onManual = viewModel::openManual,
-                )
+                // .conf and .ovpn have no registered MIME type, so the picker cannot be filtered.
+                WizardStep.SOURCE -> if (state.protocol == Protocol.OPENVPN) {
+                    Text("OpenVPN profiles come from a .ovpn file, from your VPN provider or administrator.")
+                    Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a .ovpn file") }
+                } else {
+                    SourceStep(
+                        onFile = { filePicker.launch(arrayOf("*/*")) },
+                        onScan = { scanner.launch(scanOptions()) },
+                        onManual = viewModel::openManual,
+                    )
+                }
                 WizardStep.MANUAL -> ManualStep(state.manual, viewModel::updateManual, viewModel::generateKeyPair, viewModel::submitManual)
-                WizardStep.NAME -> NameStep(state, canConnectNow, viewModel)
+                WizardStep.NAME -> {
+                    state.ovpn?.takeIf { state.protocol == Protocol.OPENVPN }?.let { form ->
+                        OvpnSection(form, viewModel::updateOvpn) {
+                            val activity = context.findActivity() ?: return@OvpnSection
+                            scope.launch { chooseAlias(activity, form.certAlias)?.let { alias -> viewModel.updateOvpn { it.copy(certAlias = alias) } } }
+                        }
+                    }
+                    NameStep(state, canConnectNow, viewModel)
+                }
             }
         }
     }
@@ -114,9 +136,9 @@ private fun scanOptions() = ScanOptions()
     .setBeepEnabled(false)
     .setOrientationLocked(false)
 
-private fun WizardStep.title() = when (this) {
+private fun WizardStep.title(protocol: Protocol) = when (this) {
     WizardStep.PROTOCOL -> "New profile"
-    WizardStep.SOURCE -> "WireGuard"
+    WizardStep.SOURCE -> protocol.label()
     WizardStep.MANUAL -> "WireGuard settings"
     WizardStep.NAME -> "Name the profile"
 }
@@ -128,13 +150,44 @@ private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
         return
     }
     Text("Which kind of VPN?")
-    val wireGuard = policy.allows(Protocol.WIREGUARD)
-    Button(onClick = { onPick(Protocol.WIREGUARD) }, enabled = wireGuard, modifier = Modifier.fillMaxWidth()) {
-        Text(if (wireGuard) "WireGuard" else "WireGuard (not allowed by your organization)")
+    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN)) {
+        val allowed = policy.allows(protocol)
+        Button(onClick = { onPick(protocol) }, enabled = allowed, modifier = Modifier.fillMaxWidth()) {
+            Text(if (allowed) protocol.label() else "${protocol.label()} (not allowed by your organization)")
+        }
     }
-    for (later in listOf("OpenVPN", "IPsec / IKEv2", "SSL VPN")) {
+    for (later in listOf("IPsec / IKEv2", "SSL VPN")) {
         OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("$later (not available yet)") }
     }
+}
+
+/** Servers, then only the fields this .ovpn needs: credentials, key passphrase, device certificate. */
+@Composable
+private fun OvpnSection(form: OvpnForm, onChange: ((OvpnForm) -> OvpnForm) -> Unit, onChooseCert: () -> Unit) {
+    val config = form.config
+    Text(
+        config.remotes.joinToString("\n") { "Server: ${it.host}:${it.port} (${it.proto.uppercase()})" },
+        style = MaterialTheme.typography.bodySmall,
+    )
+    config.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
+    if (config.needsCredentials) {
+        Field("Username", form.username, { v -> onChange { it.copy(username = v) } }, KeyboardType.Text)
+        Field("Password", form.password, { v -> onChange { it.copy(password = v) } }, KeyboardType.Password, secret = true)
+    }
+    if (config.keyEncrypted) {
+        Field("Private key passphrase", form.keyPassword, { v -> onChange { it.copy(keyPassword = v) } }, KeyboardType.Password, secret = true)
+    }
+    if (!config.hasClientCert) {
+        val label = if (config.needsCertificate) "Client certificate" else "Client certificate (optional)"
+        Text("$label: ${form.certAlias ?: "none"}", style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = onChooseCert) { Text(if (form.certAlias == null) "Choose a certificate" else "Choose another") }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
@@ -170,7 +223,7 @@ private fun ManualStep(
 
 @Composable
 private fun NameStep(state: WizardUiState, canConnectNow: Boolean, viewModel: WizardViewModel) {
-    state.conf?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall) }
+    state.conf?.takeIf { state.protocol == Protocol.WIREGUARD }?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall) }
     Field("Profile name", state.name, viewModel::setName, KeyboardType.Text)
     if (canConnectNow) {
         Row(
@@ -202,12 +255,19 @@ private fun WireGuardConf.summary(): String = buildString {
 
 /** Ascii and Password both keep the keyboard from autocorrecting (or learning) keys and addresses. */
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, keyboardType: KeyboardType = KeyboardType.Ascii) {
+private fun Field(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    keyboardType: KeyboardType = KeyboardType.Ascii,
+    secret: Boolean = false,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth(),
     )

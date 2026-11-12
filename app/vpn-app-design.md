@@ -144,10 +144,12 @@ sealed interface ProtocolSettings {
     }
 
     data class OpenVpn(
-        val ovpnConfig: String,             // full .ovpn text, inline certs allowed
+        val ovpnConfig: String,             // .ovpn text with inline certs, without its secret blocks
         val usernameRef: SecretRef? = null,
         val passwordRef: SecretRef? = null,
         val clientCert: CertRef? = null,    // instead of inline <cert>/<key>
+        val keyMaterialRef: SecretRef? = null, // <key>, <tls-auth>, <tls-crypt>, <pkcs12>, ...
+        val keyPasswordRef: SecretRef? = null, // passphrase of an encrypted inline key
     ) : ProtocolSettings
 
     data class Ikev2(

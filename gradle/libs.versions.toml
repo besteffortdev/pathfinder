@@ -20,6 +20,9 @@ zxingEmbedded = "4.3.0"
 work = "2.11.2"
 documentfile = "1.1.0"
 jsonSchemaValidator = "1.5.9"
+# Native build of OpenVPN 2 (tunnel/openvpn)
+ndk = "28.2.13676358"
+cmake = "3.31.6"
 
 [libraries]
 # Gradle plugins, consumed by build-logic only

@@ -79,10 +79,12 @@ sealed interface ProtocolSettings {
     @Serializable
     @SerialName("openvpn")
     data class OpenVpn(
-        val ovpnConfig: String,             // full .ovpn text, inline certs allowed
+        val ovpnConfig: String,             // .ovpn text with inline certs, without its secret blocks
         val usernameRef: SecretRef? = null,
         val passwordRef: SecretRef? = null,
         val clientCert: CertRef? = null,    // instead of inline <cert>/<key>
+        val keyMaterialRef: SecretRef? = null, // the secret inline blocks: <key>, <tls-crypt>, <pkcs12>, ...
+        val keyPasswordRef: SecretRef? = null, // passphrase of an encrypted inline key
     ) : ProtocolSettings
 
     @Serializable
@@ -145,7 +147,7 @@ sealed interface ProtocolSettings {
 /** Every secret a profile owns in core/secrets, so they can be deleted with it. */
 fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
     is ProtocolSettings.WireGuard -> listOf(privateKeyRef) + peers.mapNotNull { it.presharedKeyRef }
-    is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef)
+    is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef, keyMaterialRef, keyPasswordRef)
     is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef)
     is ProtocolSettings.Ikev2 -> when (val auth = auth) {
         is ProtocolSettings.Ikev2.Auth.Psk -> listOf(auth.pskRef)

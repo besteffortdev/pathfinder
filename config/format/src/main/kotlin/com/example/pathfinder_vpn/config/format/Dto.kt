@@ -133,6 +133,7 @@ internal class OpenVpnDto(
     val username: String? = null,
     val password: String? = null,
     val keyChainAlias: String? = null,
+    val keyPassword: String? = null,
 )
 
 @Serializable

@@ -8,7 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pathfinder_vpn.config.parsers.OvpnConfig
+import com.example.pathfinder_vpn.config.parsers.OvpnParser
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
+import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
@@ -52,10 +55,30 @@ data class ManualForm(
     val keepalive: String = "",
 )
 
+/** What an OpenVPN profile needs besides its .ovpn file. */
+data class OvpnForm(
+    val config: OvpnConfig,
+    val username: String = config.username.orEmpty(),
+    val password: String = config.password.orEmpty(),
+    val keyPassword: String = "",
+    val certAlias: String? = null,
+) {
+    /** Why Save is not possible yet, or null. */
+    val missing: String?
+        get() = when {
+            config.needsCredentials && username.isBlank() -> "Enter the username"
+            config.keyEncrypted && keyPassword.isEmpty() -> "Enter the private key passphrase"
+            config.needsCertificate && certAlias == null -> "Choose the client certificate"
+            else -> null
+        }
+}
+
 data class WizardUiState(
     val step: WizardStep = WizardStep.PROTOCOL,
+    val protocol: Protocol = Protocol.WIREGUARD,
     val manual: ManualForm = ManualForm(),
     val conf: WireGuardConf? = null,
+    val ovpn: OvpnForm? = null,
     val name: String = "",
     val connectAfterSave: Boolean = false,
     val saving: Boolean = false,
@@ -94,14 +117,20 @@ class WizardViewModel @Inject constructor(
             WizardStep.PROTOCOL -> return false
             WizardStep.SOURCE -> WizardStep.PROTOCOL
             WizardStep.MANUAL -> WizardStep.SOURCE
-            WizardStep.NAME -> if (confFromManual) WizardStep.MANUAL else WizardStep.SOURCE
+            WizardStep.NAME -> if (confFromManual && uiState.protocol == Protocol.WIREGUARD) WizardStep.MANUAL else WizardStep.SOURCE
         }
         uiState = uiState.copy(step = previous, error = null)
         return true
     }
 
     fun pickProtocol(protocol: Protocol) {
-        if (protocol == Protocol.WIREGUARD && policy.value.allows(protocol)) uiState = uiState.copy(step = WizardStep.SOURCE, error = null)
+        if (protocol in SUPPORTED && policy.value.allows(protocol)) {
+            uiState = uiState.copy(step = WizardStep.SOURCE, protocol = protocol, error = null)
+        }
+    }
+
+    fun updateOvpn(transform: (OvpnForm) -> OvpnForm) {
+        uiState.ovpn?.let { uiState = uiState.copy(ovpn = transform(it)) }
     }
 
     fun openManual() {
@@ -112,7 +141,10 @@ class WizardViewModel @Inject constructor(
         viewModelScope.launch {
             val file = withContext(Dispatchers.IO) { runCatching { resolver.read(uri) } }
             file.fold(
-                onSuccess = { (name, text) -> accept(text, name?.substringBeforeLast('.'), fromManual = false) },
+                onSuccess = { (name, text) ->
+                    val suggested = name?.substringBeforeLast('.')
+                    if (uiState.protocol == Protocol.OPENVPN) acceptOvpn(text, suggested) else accept(text, suggested, fromManual = false)
+                },
                 onFailure = { uiState = uiState.copy(error = "Could not read the file: ${it.message}") },
             )
         }
@@ -157,17 +189,24 @@ class WizardViewModel @Inject constructor(
 
     fun save() {
         val state = uiState
-        val conf = state.conf ?: return
         if (state.saving || state.name.isBlank()) return
+        val form = state.ovpn.takeIf { state.protocol == Protocol.OPENVPN }
+        val conf = state.conf.takeIf { state.protocol == Protocol.WIREGUARD }
+        if (form == null && conf == null) return
+        form?.missing?.let {
+            uiState = state.copy(error = it)
+            return
+        }
         // The MDM can change the policy while the wizard is open.
-        if (!policy.value.allowUserProfiles || !policy.value.allows(Protocol.WIREGUARD)) {
+        if (!policy.value.allowUserProfiles || !policy.value.allows(state.protocol)) {
             uiState = state.copy(error = "Your organization does not allow adding this profile")
             return
         }
         uiState = state.copy(saving = true, error = null)
         viewModelScope.launch {
             try {
-                val profile = conf.toProfile(state.name.trim())
+                val name = state.name.trim()
+                val profile = form?.toProfile(name) ?: conf!!.toProfile(name)
                 profiles.upsert(profile)
                 settings.setDefaultTarget(ConnectTarget.Single(profile.id))
                 uiState = uiState.copy(saved = WizardUiState.Saved(profile.id, state.connectAfterSave && canConnectNow.value))
@@ -195,6 +234,33 @@ class WizardViewModel @Inject constructor(
             onFailure = { uiState = uiState.copy(error = it.message) },
         )
     }
+
+    private fun acceptOvpn(text: String, suggestedName: String?) {
+        OvpnParser.parse(text).fold(
+            onSuccess = { config ->
+                uiState = uiState.copy(step = WizardStep.NAME, ovpn = OvpnForm(config), name = suggestedName ?: uiState.name, error = null)
+            },
+            onFailure = { uiState = uiState.copy(error = it.message) },
+        )
+    }
+
+    private suspend fun OvpnForm.toProfile(name: String) = Profile(
+        id = UUID.randomUUID().toString(),
+        name = name,
+        protocol = Protocol.OPENVPN,
+        source = ProfileSource.USER,
+        locked = false,
+        network = NetworkOptions(),
+        settings = ProtocolSettings.OpenVpn(
+            ovpnConfig = config.config,
+            usernameRef = if (config.needsCredentials) secrets.put(username.trim()) else null,
+            passwordRef = if (config.needsCredentials) secrets.put(password) else null,
+            clientCert = certAlias?.let(::CertRef),
+            keyMaterialRef = config.keyMaterial?.let { secrets.put(it) },
+            keyPasswordRef = keyPassword.takeIf { config.keyEncrypted }?.let { secrets.put(it) },
+        ),
+        updatedAt = Instant.now(),
+    )
 
     /** Key material goes to the secret store; the profile keeps only the references. */
     private suspend fun WireGuardConf.toProfile(name: String) = Profile(
@@ -224,7 +290,10 @@ class WizardViewModel @Inject constructor(
 
 private fun TunnelState.isIdle() = this is TunnelState.Disconnected || this is TunnelState.Error
 
-private const val MAX_CONF_BYTES = 64 * 1024
+private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN)
+
+/** A .ovpn with inline certificates and a PKCS#12 bundle stays well below this. */
+private const val MAX_CONF_BYTES = 256 * 1024
 
 /** Display name and text of a picked document. The picker is unfiltered, so the size is capped. */
 private fun ContentResolver.read(uri: Uri): Pair<String?, String> {
@@ -240,6 +309,6 @@ private fun ContentResolver.read(uri: Uri): Pair<String?, String> {
             size += read
         }
     }
-    check(size <= MAX_CONF_BYTES) { "it is too large to be a WireGuard configuration" }
+    check(size <= MAX_CONF_BYTES) { "it is too large to be a VPN configuration" }
     return name to String(buffer, 0, size)
 }
