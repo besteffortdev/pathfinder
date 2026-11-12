@@ -1,0 +1,122 @@
+# Settings and features
+
+Open **Settings** from the top of Home. Anything your organization sets shows *Set by your
+organization* and can't be changed. **Managed by your organization**, at the bottom of Settings,
+lists every rule in force and any setting the app ignored.
+
+## Home screen
+
+- **The round button** connects to the default profile or group. While connecting it shows a
+  sweeping ring and a moving needle (tap to cancel). Once connected it turns amber and says
+  *Protected* (tap to disconnect).
+- The text under it says what is happening: *Connecting to…*, *Switching to…* when a group fails
+  over, *Traffic blocked by the kill switch*, or the last error.
+- **Throughput graph** (while connected): download and upload over the last minute, current
+  speed and totals since connecting. It counts the VPN's encrypted traffic, overhead included.
+- The **notification** shows the state and a **Disconnect** button. Your organization can hide
+  **Disconnect** with `allow_user_disconnect`.
+
+## Kill switch
+
+**Settings → Kill switch**
+
+- **Block traffic while reconnecting or failing over**: traffic is blocked instead of going
+  out unprotected.
+- **Stay blocked when no profile works, until you disconnect**: when every attempt fails, keep
+  blocking until you tap Disconnect.
+
+The strongest protection is Android's own setting: **Settings → System VPN settings → Open Android
+VPN settings**, then on Pathfinder VPN turn on **Always-on VPN** and **Block connections without
+VPN**. It blocks traffic even when the app isn't running. An MDM can set both remotely. The
+Settings screen shows whether they are on (known only while the VPN is running).
+
+## Split tunneling
+
+**Home → ⋮ on a profile → Split tunneling**
+
+**Which apps use the VPN**
+
+- All apps (default).
+- Only the selected apps.
+- All apps except the selected ones.
+
+Search the list and tick apps. **Show system apps** adds preinstalled ones.
+
+**Which addresses use the VPN**
+
+- **Allow LAN access**: printers, casting and local servers stay reachable outside the VPN.
+- **Only these addresses**: send only these ranges through the VPN. Leave empty to use what the
+  server sends.
+- **Never these addresses**: ranges that always bypass the VPN.
+
+Use one address or prefix per line, e.g. `192.168.1.0/24` or `fd00::/8`. Changes apply at the next
+connection, and an active connection restarts. Your organization's app list, excluded addresses
+and LAN access apply on top of each profile's settings.
+
+## Ad blocking
+
+**Settings → Filtering → Ad blocking.** Turn on **Block ads and trackers**, then choose a mode:
+
+- **Filtering DNS**: a resolver that refuses ad domains (presets such as AdGuard DNS, or your own
+  AdGuard Home / Pi-hole). Enter IP addresses, which replace the profile's DNS servers, or one
+  `https://` DNS-over-HTTPS URL, which the app reaches through the VPN.
+- **Local blocklists**: the device itself answers blocked names with nothing. Pick presets or add
+  `https://` URLs of hosts files or AdBlock-style domain lists. Lists download when saved and then
+  daily. **Update now** forces a download; each list shows its domain count and last update.
+
+**Always block** and **Never block** lists work in both modes and include subdomains.
+
+While filtering is on, DNS-over-TLS (port 853) is refused, so apps fall back to DNS the app can
+filter. Changes apply live; a new DNS server makes the connection restart.
+
+## Firewall
+
+**Settings → Filtering → Firewall → Add rule**
+
+| Field | Values |
+|---|---|
+| Action | Block or allow. |
+| Direction | Outgoing (default) or incoming. |
+| App | One app, or all apps. |
+| Protocol | Any, TCP, UDP or ICMP. |
+| Destination | An IP address, a range (`10.0.0.0/8`) or a host name (subdomains included). Empty: anywhere. |
+| Ports | `443`, `8000-8100`, or a comma-separated list. |
+
+The **first matching rule** decides; traffic that matches no rule is allowed. Your organization's
+rules come first, then a provisioning file's, then yours. Those from your organization or a
+file are shown but locked. Blocked TCP connections are refused at once, so apps fail fast.
+
+Ad blocking and the firewall run the VPN's traffic through the app's packet filter. With both
+off, traffic goes straight to the VPN engine.
+
+## Appearance
+
+- **Theme**: Dark (default), Light, or follow the system. Your organization can force one.
+- **App icon**: the normal icon or a discreet one (Calculator, Notes, Weather, Utilities). A
+  discreet icon also makes the notification neutral, with your own **Notification text** and a
+  **Stop** button. The icon changes when you leave the app, and the launcher may take a few
+  seconds. Android's VPN dialogs, the status-bar key and the widget picker still show the real
+  app name.
+
+## Widgets
+
+Long-press the launcher, choose **Widgets → Pathfinder VPN**:
+
+| Widget | Shows | Tap |
+|---|---|---|
+| Small (1×1, 2×1) | Status dot and label | Connect / disconnect |
+| Medium (2×2, 4×1) | Status, profile, error | **Connect / Disconnect**, **Reconnect** |
+| Large (4×2 and up) | Status and every profile and group | A row makes it the default and connects |
+
+The large widget lists nothing when switching profiles isn't allowed. Before the first
+connection has been approved in the app, a tap opens the app instead.
+
+## Quick Settings tile
+
+Edit the Quick Settings panel and drag **Pathfinder VPN** in. A tap connects to or disconnects from the
+default profile or group.
+
+## Import
+
+**Home → Import**: provisioning folder access, **Scan now**, **Import a file**, **Delete files
+after import**, and the import history. See [Importing configurations](importing.md).

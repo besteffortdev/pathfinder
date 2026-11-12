@@ -179,7 +179,7 @@
         "splitTunnel": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Saved but not applied by this version.",
+          "description": "Which apps and addresses use the VPN for this profile. The managed configuration's split tunnel keys apply on top.",
           "properties": {
             "appMode": { "enum": ["all", "include_only", "exclude"] },
             "packages": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$" } },

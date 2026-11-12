@@ -1,0 +1,74 @@
+# Managed configuration (MDM)
+
+Pathfinder VPN reads Android **managed configurations** (app restrictions). Any EMM that
+supports them can configure it remotely: SOTI MobiControl, Samsung Knox Manage / Knox Service
+Plugin, Microsoft Intune, VMware Workspace ONE, and others. Changes apply live, without
+restarting the app.
+
+Precedence: **managed configuration > provisioning file > user setting**.
+
+## Keys
+
+Keys whose default is `user` leave the choice to the user (or to a provisioning file).
+
+| Key | Type | Values / default | Effect |
+|---|---|---|---|
+| `provisioning_payload` | hidden string | a complete `*.vpnconf.json` document | Desired state: its profiles and groups are imported **locked**, replacing the previous payload's. Clearing it removes them. See [Provisioning file reference](provisioning-file.md). |
+| `provisioning_directory` | string | default `Documents/VpnProvisioning` | Absolute path of the watched folder. |
+| `delete_after_import` | bool | `true` | Delete provisioning files after import (else move to `processed/`). |
+| `default_connect_target` | string | `profile:<id>` or `group:<id>` | Default connection, used by Home, the tile, always-on VPN and auto-connect. Pushed once; combine with `allow_profile_switch = false` to keep it. |
+| `auto_connect_on_boot` | bool | `false` | Connect the default target after the device starts. Always-on VPN is more reliable. |
+| `allow_user_profiles` | bool | `true` | Let the user add, clone and edit profiles. |
+| `allow_profile_switch` | bool | `true` | Let the user choose another profile or group (app and large widget). |
+| `allow_user_disconnect` | bool | `true` | Let the user disconnect from the app, notification, widgets and tile. |
+| `allowed_protocols` | multi-select | `wireguard`, `openvpn`, `ikev2`, `sslvpn`; none = all | Profiles of other protocols can't be used or added. |
+| `theme` | choice | `user`, `system`, `light`, `dark` | Force the theme. |
+| `kill_switch` | choice | `user`, `off`, `on`, `on_locked` | `off`/`on` set the user's switch once; `on_locked` forces it on. |
+| `split_tunnel_app_mode` | choice | `user`, `all`, `include_only`, `exclude` | Replaces every profile's app selection. |
+| `split_tunnel_packages` | string | package names, comma or newline separated | Apps for the mode above. |
+| `excluded_routes` | string | CIDRs, comma separated | Ranges that bypass the VPN for every profile. |
+| `allow_lan` | bool | `false` | `true`: local networks bypass the VPN for every profile. |
+| `health_check_url` | string | URL answering `204` | Replaces every group's health check. |
+| `failover_connect_timeout_sec` | integer | `0` = keep each group's | Seconds per connection attempt. |
+| `app_icon` | choice | `user`, `default`, `calculator`, `notes`, `weather`, `plain` | Force the launcher icon; a discreet one also neutralizes the notification. |
+| `dns_filter_mode` | choice | `user`, `off`, `upstream`, `local` | Force ad blocking off, through a filtering DNS, or with local blocklists. |
+| `dns_filter_upstream` | string | IPs, or one `https://` DoH URL | Filtering resolver for `upstream`. |
+| `dns_blocklist_urls` | string | `https://` URLs, comma or space separated | Blocklists for `local`. |
+| `firewall_rules` | string | JSON array of [firewall rules](provisioning-file.md#firewall-rules) | Evaluated before all other rules; the user can't change them. |
+
+The user sees what is in force in **Settings → Managed by your organization**. Values the app
+couldn't use (a bad CIDR, invalid JSON…) are listed there as *Ignored*.
+
+## Recommended device policies
+
+- **Always-on VPN with lockdown** for Pathfinder VPN (`setAlwaysOnVpnPackage(…, lockdown = true)`;
+  SOTI and Knox expose it). No traffic leaves the device without the VPN, even before the app
+  starts.
+- **Pre-grant VPN consent** by making it the always-on VPN, so the user never sees Android's
+  VPN request.
+- **Install client certificates** into the credential store and reference them by alias
+  (`keyChainAlias`). On managed devices, grant the alias to the app
+  (`DevicePolicyManager.grantKeyPairToApp`) to skip the certificate prompt.
+- **All files access** (`MANAGE_EXTERNAL_STORAGE`) if you use the provisioning folder instead of
+  `provisioning_payload`.
+
+## Example: SOTI or any EMM with a JSON field
+
+Paste the provisioning document into `provisioning_payload`. Some consoles don't show hidden
+keys. In that case, use the provisioning folder with a file-sync policy.
+
+## Testing without an MDM
+
+`tools/testdpc` is a minimal device-owner app for testing on an emulator or a spare device
+**without accounts**:
+
+```sh
+adb install tools/testdpc/build/outputs/apk/debug/testdpc-debug.apk
+adb shell dpm set-device-owner com.example.pathfinder_vpn.testdpc/.AdminReceiver
+# The JSON object replaces the whole configuration; {} clears it.
+adb shell am broadcast -a com.example.pathfinder_vpn.testdpc.SET \
+  -n com.example.pathfinder_vpn.testdpc/.SetRestrictionsReceiver \
+  --es json "$(printf '%s' '{"allow_user_disconnect":false,"theme":"dark"}' | base64 -w0)"
+```
+
+It is a test tool only, never ship it.

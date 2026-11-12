@@ -469,7 +469,12 @@ private fun HomeUiState.detail(): String? = when (val t = tunnel) {
 
 private fun FailoverGroup.subtitle(state: HomeUiState): String = listOfNotNull(
     profileIds.joinToString(" → ") { state.name(it) },
-    if (source == ProfileSource.USER) null else "managed",
+    // Same words as the profiles' subtitles.
+    when (source) {
+        ProfileSource.MANAGED_CONFIG -> "managed"
+        ProfileSource.FILE_IMPORT -> "provisioned"
+        ProfileSource.USER -> null
+    },
 ).joinToString(" · ")
 
 private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(

@@ -1,0 +1,210 @@
+# Provisioning file reference
+
+A provisioning file is a JSON document named `*.vpnconf.json`. The same document can be placed in
+the provisioning folder ([Importing](importing.md#provisioning-folder)) or pushed by an MDM in
+`provisioning_payload` ([Managed configuration](managed-configuration.md)).
+
+- Formal definition: [`config/format/schema/vpn-provisioning.schema.json`](../config/format/schema/vpn-provisioning.schema.json)
+- Complete example: [`config/format/schema/example.vpnconf.json`](../config/format/schema/example.vpnconf.json)
+
+## Envelope
+
+```json
+{
+  "format": "vpn-provisioning",
+  "version": 1,
+  "encryption": { "alg": "none" },
+  "payload": { }
+}
+```
+
+Only `"alg": "none"` is supported in this version, so the file holds clear-text keys. It is
+deleted after import by default. Encrypted and signed envelopes are reserved for later.
+
+## Payload
+
+| Field | Type | Meaning |
+|---|---|---|
+| `mode` | `"merge"` (default) or `"replace"` | `merge` adds and updates by `id`. `replace` also removes profiles and groups that earlier imports from the same source created and this file doesn't list. Profiles created on the device are never touched. |
+| `profiles` | array | [Profiles](#profiles). |
+| `failoverGroups` | array | [Failover groups](#failover-groups). |
+| `firewallRules` | array | [Firewall rules](#firewall-rules). Replaces the rules earlier files imported; `[]` removes them, and leaving the field out keeps them. |
+| `dnsFilter` | object | [Ad blocking](#dnsfilter). |
+| `settings` | object | [Settings](#settings). |
+
+## Profiles
+
+Common fields:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters. Importing again with the same id updates the profile. |
+| `name` | yes | Shown in the app, up to 100 characters. |
+| `protocol` | yes | `wireguard`, `openvpn`, `ikev2` or `sslvpn`. |
+| `locked` | no, default `true` | The user can't delete the profile. |
+| `network` | no | DNS, MTU and split tunnel, below. |
+
+Then exactly one protocol section matching `protocol`.
+
+### `network`
+
+```json
+"network": {
+  "dns": ["10.0.0.1"],
+  "searchDomains": ["corp.example.com"],
+  "mtu": 1420,
+  "splitTunnel": {
+    "appMode": "exclude",
+    "packages": ["com.example.bank"],
+    "includedRoutes": [],
+    "excludedRoutes": ["192.168.0.0/16"],
+    "allowLan": true
+  }
+}
+```
+
+`appMode` is `all`, `include_only` (only `packages` use the VPN) or `exclude` (`packages` bypass it).
+
+### WireGuard
+
+Either a whole wg-quick file in `wireguardConf`:
+
+```json
+{ "id": "wg-1", "name": "WG Montreal", "protocol": "wireguard",
+  "wireguardConf": "[Interface]\nPrivateKey = …\nAddress = 10.8.0.2/32\n[Peer]\nPublicKey = …\nEndpoint = vpn1.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0" }
+```
+
+or structured fields in `wireguard`:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `privateKey` | yes | Base64, 32 bytes. |
+| `addresses` | yes | This device's tunnel addresses, CIDR. |
+| `listenPort` | no | Local UDP port. |
+| `peers[].publicKey` | yes | Base64, 32 bytes. |
+| `peers[].endpoint` | yes | `host:port` or `[ipv6]:port`. |
+| `peers[].allowedIps` | yes | CIDR list routed to this peer. |
+| `peers[].presharedKey` | no | Base64, 32 bytes. |
+| `peers[].persistentKeepalive` | no | Seconds; 25 is typical behind NAT. |
+
+### OpenVPN
+
+| Field | Required | Meaning |
+|---|---|---|
+| `openvpn.config` | yes | The full `.ovpn` text for a `tun` client, certificates and keys inline (`<ca>`, `<cert>`, `<key>`, `<tls-crypt>`, `<pkcs12>`…). File references are rejected. |
+| `openvpn.username`, `openvpn.password` | together | For `auth-user-pass`. Without them, the user is asked. |
+| `openvpn.keyChainAlias` | no | Client certificate installed in Android's credential store, instead of inline `<cert>`/`<key>`. |
+| `openvpn.keyPassword` | no | Passphrase of an encrypted inline `<key>`. |
+
+### IKEv2
+
+| Field | Required | Meaning |
+|---|---|---|
+| `ikev2.server` | yes | Host name or IP. |
+| `ikev2.port` | no, 500 | |
+| `ikev2.remoteId`, `ikev2.localId` | no | IKE identities. |
+| `ikev2.serverCa` | no | `{"type": "system"}` (default, includes installed CAs), `{"type": "pem", "pem": "-----BEGIN CERTIFICATE-----…"}`, or `{"type": "keychain", "keyChainAlias": "user:1a2b3c4d.0"}`. |
+| `ikev2.auth.type` | yes | `psk`, `eap-mschapv2`, `eap-md5`, `eap-tls`, `certificate`, `certificate+eap`. |
+| `ikev2.auth.psk` | for `psk` | |
+| `ikev2.auth.username`, `password` | for the EAP types and `certificate+eap` | |
+| `ikev2.auth.keyChainAlias` | for `eap-tls`, `certificate`, `certificate+eap` | Client certificate in Android's credential store (the MDM installs it). |
+| `ikev2.ikeProposal`, `espProposal` | no | strongSwan proposal strings. |
+| `ikev2.mobike` | no, `true` | |
+
+### SSL VPN
+
+| Field | Required | Meaning |
+|---|---|---|
+| `sslvpn.flavor` | yes | `anyconnect`, `fortinet`, `globalprotect`, `pulse`, `f5`, `array`. |
+| `sslvpn.server` | yes | Host, `host:port` or URL with a path. |
+| `sslvpn.group` | no | AnyConnect group, GlobalProtect gateway or realm. |
+| `sslvpn.username`, `password` | together | |
+| `sslvpn.serverCertPin` | no | Trust only this certificate: `pin-sha256:<base64>`, `sha256:<hex>` or `sha1:<hex>`. |
+| `sslvpn.keyChainAlias` | no | Client certificate. Not supported by the engine yet: the connection fails. |
+
+## Failover groups
+
+```json
+{
+  "id": "default",
+  "name": "Auto",
+  "profiles": ["wg-1", "ovpn-toronto", "ikev2-hq"],
+  "locked": true,
+  "policy": {
+    "connectTimeoutSec": 15,
+    "healthCheck": { "type": "http", "url": "https://connectivity.example.com/204", "expectStatus": 204 },
+    "retriesPerProfile": 1,
+    "onRuntimeFailure": "next",
+    "failBack": true,
+    "failBackIntervalSec": 300,
+    "loop": true
+  }
+}
+```
+
+| Policy field | Default | Meaning |
+|---|---|---|
+| `connectTimeoutSec` | 15 | Per attempt, health check included (1–300). |
+| `healthCheck.type` | `handshake` | `handshake` (protocol liveness), `http` (`url` must answer `expectStatus`), `dns` (`hostname` must resolve through the VPN). |
+| `retriesPerProfile` | 1 | Attempts per profile before moving on (1–10). |
+| `onRuntimeFailure` | `next` | When a connected profile stops working: `next`, `retry_same` or `stop`. |
+| `failBack` | `false` | Periodically try higher profiles again (traffic pauses briefly). |
+| `failBackIntervalSec` | 300 | 30–86400. |
+| `loop` | `true` | Start over, with a growing pause, when every profile failed. |
+
+Profiles in `profiles` that don't exist, are disabled or aren't allowed are skipped when connecting.
+
+## Firewall rules
+
+```json
+{ "id": "browser-no-quic", "action": "block", "appPackage": "com.android.chrome",
+  "protocol": "udp", "ports": "443", "priority": 20 }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `id` | required | Unique id. |
+| `action` | required | `allow` or `block`. |
+| `enabled` | `true` | |
+| `direction` | `outbound` | or `inbound`. |
+| `appPackage` | every app | Package name of one app. |
+| `protocol` | `any` | `tcp`, `udp`, `icmp`. |
+| `destination` | anywhere | IP, CIDR or host name (subdomains included). |
+| `ports` | all | `443`, `8000-8100`, or a comma list. Not with `icmp`. |
+| `priority` | 100 | Lower runs first, within one source's rules (0–10000). |
+
+The first matching rule decides; unmatched traffic is allowed. Managed rules come first, then the
+file's (locked), then the user's.
+
+## `dnsFilter`
+
+```json
+"dnsFilter": {
+  "enabled": true,
+  "mode": "upstream_filtering_dns",
+  "upstream": ["https://dns.adguard-dns.com/dns-query"],
+  "blocklistUrls": [],
+  "allowlist": ["intranet.example.com"],
+  "denylist": ["ads.example.net"]
+}
+```
+
+- `mode`: `upstream_filtering_dns` uses `upstream`, which is IP addresses or one `https://` DoH URL.
+- `local_blocklist` downloads `blocklistUrls` (hosts files or domain lists) and blocks on the device.
+
+This sets the device's ad blocking. The user can change it unless the MDM sets `dns_filter_mode`.
+
+## `settings`
+
+| Field | Meaning |
+|---|---|
+| `defaultConnectTarget` | `profile:<id>` or `group:<id>`: what Home, the tile and always-on connect to. |
+| `killSwitch` | Turns the kill switch on or off; the user can change it unless the MDM locks it. |
+| `autoConnectOnBoot` | Reserved: ignored with a warning. Use the managed `auto_connect_on_boot` key or Android's always-on VPN instead. |
+
+## Errors and warnings
+
+Each import is listed in **Home → Import → History** as success, partial, failed or duplicate,
+with one line per problem naming the profile or group and the field at fault. A profile with an
+error is skipped; the rest of the file is still imported. Warnings flag settings that were
+accepted but ignored, such as `autoConnectOnBoot`.

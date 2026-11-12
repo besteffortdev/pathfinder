@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("pathfinder.android.application")
     id("pathfinder.hilt")
@@ -8,8 +10,26 @@ android {
 
     defaultConfig {
         applicationId = "com.example.pathfinder_vpn"
-        versionCode = 1
-        versionName = "0.1.0"
+        // major * 10000 + minor * 100 + patch
+        versionCode = 10000
+        versionName = "1.0.0"
+        // The VPN engines are built for these only; libraries' other ABIs would install but not connect.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    // Release key from a properties file outside the repo (storeFile, storePassword, keyAlias,
+    // keyPassword): -Ppathfinder.signing=<path>, else ~/.android/pathfinder-release.properties.
+    // Without it the release APK is built unsigned (CI).
+    val signingFile = (findProperty("pathfinder.signing") as String?)?.let(::file)
+        ?: file("${System.getProperty("user.home")}/.android/pathfinder-release.properties")
+    val releaseSigning = signingFile.takeIf { it.isFile }?.let { f ->
+        val p = Properties().apply { f.inputStream().use { load(it) } }
+        signingConfigs.create("release") {
+            storeFile = file(p.getProperty("storeFile"))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword")
+        }
     }
 
     // OpenVPN runs as a process (libovpnexec.so), which needs the native libraries extracted to disk.
@@ -19,6 +39,7 @@ android {
 
     buildTypes {
         release {
+            releaseSigning?.let { signingConfig = it }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
