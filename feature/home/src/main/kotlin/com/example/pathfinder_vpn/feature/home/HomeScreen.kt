@@ -78,7 +78,7 @@ fun HomeScreen(
     // The system picker also grants the app the alias, which a provisioned profile needs once.
     val chooseCertificate = { profile: Profile ->
         val activity = context.findActivity()
-        val current = (profile.settings as? ProtocolSettings.OpenVpn)?.clientCert?.keyChainAlias
+        val current = profile.keyChainAlias
         if (activity != null) scope.launch { chooseAlias(activity, current)?.let { viewModel.setCertificate(profile, it) } }
     }
 
@@ -212,7 +212,8 @@ private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismi
 
 /** A KeyChain certificate, or none inline that one could replace. */
 private val Profile.usesKeyChain: Boolean
-    get() = (settings as? ProtocolSettings.OpenVpn)?.let { it.clientCert != null || "<cert>" !in it.ovpnConfig } == true
+    get() = keyChainAlias != null ||
+        (settings as? ProtocolSettings.OpenVpn)?.let { "<cert>" !in it.ovpnConfig } == true
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.VpnService
+import android.security.KeyChain
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +67,20 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importFile(context.contentResolver, uri)
     }
+    val caPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importCa(context.contentResolver, uri)
+    }
+    val chooseIkev2Cert = {
+        context.findActivity()?.let { activity ->
+            scope.launch {
+                chooseAlias(activity, state.ikev2.certAlias)?.let { alias -> viewModel.updateIkev2 { it.copy(certAlias = alias) } }
+            }
+        }
+    }
+    // The system installer asks the user to name the certificate; the chooser then picks it.
+    val pkcs12Installer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) chooseIkev2Cert()
+    }
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let(viewModel::importQr)
     }
@@ -105,17 +120,42 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
             when (state.step) {
                 WizardStep.PROTOCOL -> ProtocolStep(policy, viewModel::pickProtocol)
                 // .conf and .ovpn have no registered MIME type, so the picker cannot be filtered.
-                WizardStep.SOURCE -> if (state.protocol == Protocol.OPENVPN) {
-                    Text("OpenVPN profiles come from a .ovpn file, from your VPN provider or administrator.")
-                    Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a .ovpn file") }
-                } else {
-                    SourceStep(
+                WizardStep.SOURCE -> when (state.protocol) {
+                    Protocol.OPENVPN -> {
+                        Text("OpenVPN profiles come from a .ovpn file, from your VPN provider or administrator.")
+                        Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a .ovpn file") }
+                    }
+                    Protocol.IKEV2 -> {
+                        Text("Enter the server and sign-in details, or import a strongSwan profile.")
+                        Button(onClick = viewModel::openManual, modifier = Modifier.fillMaxWidth()) { Text("Enter the settings") }
+                        OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a .sswan file") }
+                    }
+                    else -> SourceStep(
                         onFile = { filePicker.launch(arrayOf("*/*")) },
                         onScan = { scanner.launch(scanOptions()) },
                         onManual = viewModel::openManual,
                     )
                 }
-                WizardStep.MANUAL -> ManualStep(state.manual, viewModel::updateManual, viewModel::generateKeyPair, viewModel::submitManual)
+                WizardStep.MANUAL -> if (state.protocol == Protocol.IKEV2) {
+                    Ikev2Step(
+                        form = state.ikev2,
+                        onChange = viewModel::updateIkev2,
+                        onPickCa = { caPicker.launch(arrayOf("*/*")) },
+                        onInstallPkcs12 = {
+                            state.ikev2.pkcs12?.let { bytes ->
+                                pkcs12Installer.launch(
+                                    KeyChain.createInstallIntent()
+                                        .putExtra(KeyChain.EXTRA_PKCS12, bytes)
+                                        .putExtra(KeyChain.EXTRA_NAME, state.ikev2.suggestedName ?: state.ikev2.server),
+                                )
+                            }
+                        },
+                        onChooseCert = { chooseIkev2Cert() },
+                        onNext = viewModel::submitIkev2,
+                    )
+                } else {
+                    ManualStep(state.manual, viewModel::updateManual, viewModel::generateKeyPair, viewModel::submitManual)
+                }
                 WizardStep.NAME -> {
                     state.ovpn?.takeIf { state.protocol == Protocol.OPENVPN }?.let { form ->
                         OvpnSection(form, viewModel::updateOvpn) {
@@ -139,7 +179,7 @@ private fun scanOptions() = ScanOptions()
 private fun WizardStep.title(protocol: Protocol) = when (this) {
     WizardStep.PROTOCOL -> "New profile"
     WizardStep.SOURCE -> protocol.label()
-    WizardStep.MANUAL -> "WireGuard settings"
+    WizardStep.MANUAL -> "${protocol.label()} settings"
     WizardStep.NAME -> "Name the profile"
 }
 
@@ -150,15 +190,14 @@ private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
         return
     }
     Text("Which kind of VPN?")
-    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN)) {
+    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2)) {
         val allowed = policy.allows(protocol)
+        val label = if (protocol == Protocol.IKEV2) "IPsec / IKEv2" else protocol.label()
         Button(onClick = { onPick(protocol) }, enabled = allowed, modifier = Modifier.fillMaxWidth()) {
-            Text(if (allowed) protocol.label() else "${protocol.label()} (not allowed by your organization)")
+            Text(if (allowed) label else "$label (not allowed by your organization)")
         }
     }
-    for (later in listOf("IPsec / IKEv2", "SSL VPN")) {
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("$later (not available yet)") }
-    }
+    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("SSL VPN (not available yet)") }
 }
 
 /** Servers, then only the fields this .ovpn needs: credentials, key passphrase, device certificate. */
@@ -184,7 +223,7 @@ private fun OvpnSection(form: OvpnForm, onChange: ((OvpnForm) -> OvpnForm) -> Un
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
@@ -255,7 +294,7 @@ private fun WireGuardConf.summary(): String = buildString {
 
 /** Ascii and Password both keep the keyboard from autocorrecting (or learning) keys and addresses. */
 @Composable
-private fun Field(
+internal fun Field(
     label: String,
     value: String,
     onChange: (String) -> Unit,

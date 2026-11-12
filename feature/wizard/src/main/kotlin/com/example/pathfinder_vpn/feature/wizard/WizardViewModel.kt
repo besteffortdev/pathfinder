@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.parsers.OvpnConfig
 import com.example.pathfinder_vpn.config.parsers.OvpnParser
+import com.example.pathfinder_vpn.config.parsers.SswanParser
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
@@ -28,7 +29,10 @@ import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.api.WireGuardKeys
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -79,6 +83,7 @@ data class WizardUiState(
     val manual: ManualForm = ManualForm(),
     val conf: WireGuardConf? = null,
     val ovpn: OvpnForm? = null,
+    val ikev2: Ikev2Form = Ikev2Form(),
     val name: String = "",
     val connectAfterSave: Boolean = false,
     val saving: Boolean = false,
@@ -117,7 +122,11 @@ class WizardViewModel @Inject constructor(
             WizardStep.PROTOCOL -> return false
             WizardStep.SOURCE -> WizardStep.PROTOCOL
             WizardStep.MANUAL -> WizardStep.SOURCE
-            WizardStep.NAME -> if (confFromManual && uiState.protocol == Protocol.WIREGUARD) WizardStep.MANUAL else WizardStep.SOURCE
+            WizardStep.NAME -> when {
+                uiState.protocol == Protocol.IKEV2 -> WizardStep.MANUAL
+                confFromManual && uiState.protocol == Protocol.WIREGUARD -> WizardStep.MANUAL
+                else -> WizardStep.SOURCE
+            }
         }
         uiState = uiState.copy(step = previous, error = null)
         return true
@@ -133,6 +142,33 @@ class WizardViewModel @Inject constructor(
         uiState.ovpn?.let { uiState = uiState.copy(ovpn = transform(it)) }
     }
 
+    fun updateIkev2(transform: (Ikev2Form) -> Ikev2Form) {
+        uiState = uiState.copy(ikev2 = transform(uiState.ikev2))
+    }
+
+    /** The CA certificate to trust, from a PEM or DER file. */
+    fun importCa(resolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            val pem = withContext(Dispatchers.IO) { runCatching { toPem(resolver.read(uri).second) } }
+            pem.fold(
+                onSuccess = { (text, label) ->
+                    uiState = uiState.copy(ikev2 = uiState.ikev2.copy(caPem = text, caLabel = label), error = null)
+                },
+                onFailure = { uiState = uiState.copy(error = "This is not a certificate file: ${it.message}") },
+            )
+        }
+    }
+
+    fun submitIkev2() {
+        val form = uiState.ikev2
+        form.missing?.let {
+            uiState = uiState.copy(error = it)
+            return
+        }
+        val name = uiState.name.ifBlank { form.suggestedName ?: form.server.trim() }
+        uiState = uiState.copy(step = WizardStep.NAME, name = name, error = null)
+    }
+
     fun openManual() {
         uiState = uiState.copy(step = WizardStep.MANUAL, error = null)
     }
@@ -141,9 +177,14 @@ class WizardViewModel @Inject constructor(
         viewModelScope.launch {
             val file = withContext(Dispatchers.IO) { runCatching { resolver.read(uri) } }
             file.fold(
-                onSuccess = { (name, text) ->
+                onSuccess = { (name, bytes) ->
                     val suggested = name?.substringBeforeLast('.')
-                    if (uiState.protocol == Protocol.OPENVPN) acceptOvpn(text, suggested) else accept(text, suggested, fromManual = false)
+                    val text = String(bytes)
+                    when (uiState.protocol) {
+                        Protocol.OPENVPN -> acceptOvpn(text, suggested)
+                        Protocol.IKEV2 -> acceptSswan(text)
+                        else -> accept(text, suggested, fromManual = false)
+                    }
                 },
                 onFailure = { uiState = uiState.copy(error = "Could not read the file: ${it.message}") },
             )
@@ -192,8 +233,9 @@ class WizardViewModel @Inject constructor(
         if (state.saving || state.name.isBlank()) return
         val form = state.ovpn.takeIf { state.protocol == Protocol.OPENVPN }
         val conf = state.conf.takeIf { state.protocol == Protocol.WIREGUARD }
-        if (form == null && conf == null) return
-        form?.missing?.let {
+        val ikev2 = state.ikev2.takeIf { state.protocol == Protocol.IKEV2 }
+        if (form == null && conf == null && ikev2 == null) return
+        (form?.missing ?: ikev2?.missing)?.let {
             uiState = state.copy(error = it)
             return
         }
@@ -206,7 +248,7 @@ class WizardViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val name = state.name.trim()
-                val profile = form?.toProfile(name) ?: conf!!.toProfile(name)
+                val profile = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: conf!!.toProfile(name)
                 profiles.upsert(profile)
                 settings.setDefaultTarget(ConnectTarget.Single(profile.id))
                 uiState = uiState.copy(saved = WizardUiState.Saved(profile.id, state.connectAfterSave && canConnectNow.value))
@@ -243,6 +285,31 @@ class WizardViewModel @Inject constructor(
             onFailure = { uiState = uiState.copy(error = it.message) },
         )
     }
+
+    private fun acceptSswan(text: String) {
+        SswanParser.parse(text).fold(
+            onSuccess = { profile ->
+                val label = profile.caPem?.let { runCatching { toPem(it.toByteArray()).second }.getOrNull() }
+                uiState = if (profile.caPem != null && label == null) {
+                    uiState.copy(error = "The profile's server certificate (remote.cert) is not valid")
+                } else {
+                    uiState.copy(step = WizardStep.MANUAL, ikev2 = Ikev2Form.from(profile, label), error = null)
+                }
+            },
+            onFailure = { uiState = uiState.copy(error = it.message) },
+        )
+    }
+
+    private suspend fun Ikev2Form.toProfile(name: String) = Profile(
+        id = UUID.randomUUID().toString(),
+        name = name,
+        protocol = Protocol.IKEV2,
+        source = ProfileSource.USER,
+        locked = false,
+        network = network,
+        settings = toSettings { secrets.put(it) },
+        updatedAt = Instant.now(),
+    )
 
     private suspend fun OvpnForm.toProfile(name: String) = Profile(
         id = UUID.randomUUID().toString(),
@@ -290,13 +357,22 @@ class WizardViewModel @Inject constructor(
 
 private fun TunnelState.isIdle() = this is TunnelState.Disconnected || this is TunnelState.Error
 
-private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN)
+private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2)
+
+/** PEM text and subject of the first certificate in a PEM or DER file. */
+private fun toPem(bytes: ByteArray): Pair<String, String> {
+    val cert = CertificateFactory.getInstance("X.509").generateCertificate(bytes.inputStream()) as X509Certificate
+    val pem = "-----BEGIN CERTIFICATE-----\n" +
+        Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(cert.encoded) +
+        "\n-----END CERTIFICATE-----"
+    return pem to cert.subjectX500Principal.name
+}
 
 /** A .ovpn with inline certificates and a PKCS#12 bundle stays well below this. */
 private const val MAX_CONF_BYTES = 256 * 1024
 
-/** Display name and text of a picked document. The picker is unfiltered, so the size is capped. */
-private fun ContentResolver.read(uri: Uri): Pair<String?, String> {
+/** Display name and content of a picked document. The picker is unfiltered, so the size is capped. */
+private fun ContentResolver.read(uri: Uri): Pair<String?, ByteArray> {
     val name = query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
@@ -310,5 +386,5 @@ private fun ContentResolver.read(uri: Uri): Pair<String?, String> {
         }
     }
     check(size <= MAX_CONF_BYTES) { "it is too large to be a VPN configuration" }
-    return name to String(buffer, 0, size)
+    return name to buffer.copyOf(size)
 }

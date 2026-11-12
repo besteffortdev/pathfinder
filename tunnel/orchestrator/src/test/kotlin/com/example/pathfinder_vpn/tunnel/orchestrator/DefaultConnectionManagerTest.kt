@@ -47,7 +47,7 @@ class DefaultConnectionManagerTest {
         updatedAt = Instant.EPOCH,
     )
 
-    private val all = listOf(profile("p1"), profile("p2"), profile("o1", Protocol.OPENVPN))
+    private val all = listOf(profile("p1"), profile("p2"), profile("o1", Protocol.OPENVPN), profile("i1", Protocol.IKEV2))
 
     private class RecordingHost : TunnelHost {
         var starts = 0
@@ -57,10 +57,12 @@ class DefaultConnectionManagerTest {
     }
 
     /** Fails for the profile ids in [failing]. */
-    private class StubEngine(private val failing: Set<String> = emptySet()) : TunnelEngine {
+    private class StubEngine(
+        private val failing: Set<String> = emptySet(),
+        override val protocol: Protocol = Protocol.WIREGUARD,
+        val started: MutableList<String> = mutableListOf(),
+    ) : TunnelEngine {
         var stops = 0
-        val started = mutableListOf<String>()
-        override val protocol = Protocol.WIREGUARD
         override val state = MutableStateFlow<EngineState>(EngineState.Idle)
         override suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit> {
             started += profile.id
@@ -79,10 +81,11 @@ class DefaultConnectionManagerTest {
     }
 
     private val group = FailoverGroup("g", "Auto", listOf("gone", "o1", "p1", "p2"), FailoverPolicy(loop = false), ProfileSource.USER, false)
+    private val mixed = FailoverGroup("mix", "Mixed", listOf("i1", "o1", "p1"), FailoverPolicy(loop = false), ProfileSource.USER, false)
 
     private val groups = object : FailoverGroupRepository {
-        override fun observeAll(): Flow<List<FailoverGroup>> = flowOf(listOf(group))
-        override suspend fun get(id: String) = group.takeIf { it.id == id }
+        override fun observeAll(): Flow<List<FailoverGroup>> = flowOf(listOf(group, mixed))
+        override suspend fun get(id: String) = listOf(group, mixed).firstOrNull { it.id == id }
         override suspend fun upsert(group: FailoverGroup) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun applyImport(upsert: List<FailoverGroup>, delete: List<String>) = Unit
@@ -184,6 +187,26 @@ class DefaultConnectionManagerTest {
         val state = assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
         assertEquals("p2", state.profileId)
         assertEquals("g", state.groupId)
+    }
+
+    @Test
+    fun `a group fails over across protocols, each profile on its own protocol's engine`() = runTest {
+        policy = TunnelPolicy(allowedProtocols = setOf(Protocol.IKEV2, Protocol.OPENVPN, Protocol.WIREGUARD))
+        val order = mutableListOf<String>()
+        val ikev2 = StubEngine(setOf("i1"), Protocol.IKEV2, order)
+        val openVpn = StubEngine(setOf("o1"), Protocol.OPENVPN, order)
+        val wireGuard = StubEngine(protocol = Protocol.WIREGUARD, started = order)
+        val engines = mapOf(Protocol.IKEV2 to ikev2, Protocol.OPENVPN to openVpn, Protocol.WIREGUARD to wireGuard)
+        val manager = DefaultConnectionManager(EngineRegistry(engines), profiles, groups, host, { defaultTarget }, { policy }, healthy, network)
+
+        manager.connect(ConnectTarget.Group("mix"))
+        startInBackground(manager)
+
+        assertEquals(listOf("i1", "o1", "p1"), order)
+        val state = assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+        assertEquals("p1", state.profileId)
+        // The engines that failed were released before the next protocol started.
+        assertEquals(true, ikev2.stops > 0 && openVpn.stops > 0)
     }
 
     @Test

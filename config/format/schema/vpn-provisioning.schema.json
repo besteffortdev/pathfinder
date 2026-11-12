@@ -208,7 +208,7 @@
           "properties": {
             "type": { "enum": ["system", "pem", "keychain"] },
             "pem": { "type": "string", "pattern": "-----BEGIN CERTIFICATE-----" },
-            "keyChainAlias": { "$ref": "#/$defs/nonEmpty" }
+            "keyChainAlias": { "$ref": "#/$defs/nonEmpty", "description": "Alias of a CA certificate in the Android CA store, e.g. \"user:1a2b3c4d.0\" for one the MDM or user installed. \"system\" already includes installed CAs." }
           },
           "allOf": [
             { "if": { "properties": { "type": { "const": "pem" } } }, "then": { "required": ["pem"] } },

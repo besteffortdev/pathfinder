@@ -27,6 +27,6 @@ rootProject.name = "pathfinder_vpn"
 include(":app")
 include(":core:model", ":core:database", ":core:datastore", ":core:designsystem", ":core:secrets", ":core:certs")
 include(":config:parsers", ":config:format", ":config:importer", ":config:watcher", ":config:managed")
-include(":tunnel:api", ":tunnel:orchestrator", ":tunnel:service", ":tunnel:wireguard", ":tunnel:openvpn")
+include(":tunnel:api", ":tunnel:orchestrator", ":tunnel:service", ":tunnel:wireguard", ":tunnel:openvpn", ":tunnel:ikev2")
 include(":feature:home", ":feature:settings", ":feature:wizard", ":feature:importing", ":feature:splittunnel", ":feature:failover")
 include(":tools:testdpc")

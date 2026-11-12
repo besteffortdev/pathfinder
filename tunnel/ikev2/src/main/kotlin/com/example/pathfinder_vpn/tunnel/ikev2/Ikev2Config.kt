@@ -1,0 +1,67 @@
+package com.example.pathfinder_vpn.tunnel.ikev2
+
+import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2
+import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
+
+/**
+ * The settings string handed to libandroidbridge's `initiate()`: strongswan.conf syntax, read by
+ * its android_service.c (our modified copy adds `ikev2-psk`, `eap_method` and `mobike`).
+ */
+internal object Ikev2Config {
+    const val DEFAULT_MTU = 1400
+
+    /** [password] for the EAP methods, [psk] for a pre-shared key, both already read from secure storage. */
+    fun build(settings: Ikev2, mtu: Int?, password: String?, psk: String?): String {
+        val values = linkedMapOf<String, String?>(
+            "global.language" to "en",
+            "global.mtu" to (mtu ?: DEFAULT_MTU).toString(),
+            "global.crl" to "1",
+            "global.ocsp" to "1",
+            "global.rsa_pss" to "0",
+            "connection.type" to type(settings.auth),
+            "connection.server" to settings.server,
+            "connection.port" to settings.port.toString(),
+            "connection.local_id" to settings.localId?.takeIf { it.isNotBlank() },
+            "connection.remote_id" to settings.remoteId?.takeIf { it.isNotBlank() },
+            "connection.certreq" to if (settings.auth is Auth.Psk) "0" else "1",
+            "connection.mobike" to if (settings.mobike) "1" else "0",
+            "connection.ike_proposal" to settings.ikeProposal?.takeIf { it.isNotBlank() },
+            "connection.esp_proposal" to settings.espProposal?.takeIf { it.isNotBlank() },
+        )
+        when (val auth = settings.auth) {
+            is Auth.Psk -> values["connection.psk"] = psk ?: error("The pre-shared key is missing")
+            is Auth.EapMschapv2 -> eap(values, auth.username, password, "mschapv2")
+            is Auth.EapMd5 -> eap(values, auth.username, password, "md5")
+            is Auth.CertificateAndEap -> eap(values, auth.username, password, null)
+            is Auth.EapTls, is Auth.Certificate -> Unit
+        }
+        return write(values)
+    }
+
+    fun type(auth: Auth): String = when (auth) {
+        is Auth.Psk -> "ikev2-psk"
+        is Auth.EapMschapv2, is Auth.EapMd5 -> "ikev2-eap"
+        is Auth.EapTls -> "ikev2-eap-tls"
+        is Auth.Certificate -> "ikev2-cert"
+        is Auth.CertificateAndEap -> "ikev2-cert-eap"
+    }
+
+    private fun eap(values: MutableMap<String, String?>, username: String, password: String?, method: String?) {
+        values["connection.username"] = username
+        values["connection.password"] = password ?: error("The password is missing")
+        values["connection.eap_method"] = method
+    }
+
+    /** `section.key` entries as `section {` blocks of `key="value"` lines, like strongSwan's SettingsWriter. */
+    fun write(values: Map<String, String?>): String = buildString {
+        values.entries.filter { it.value != null }
+            .groupBy({ it.key.substringBefore('.') }, { it.key.substringAfter('.') to it.value!! })
+            .forEach { (section, entries) ->
+                append(section).append(" {\n")
+                entries.forEach { (key, value) -> append(key).append("=\"").append(escape(value)).append("\"\n") }
+                append("}\n")
+            }
+    }
+
+    private fun escape(value: String) = value.replace("\\", "\\\\").replace("\"", "\\\"")
+}

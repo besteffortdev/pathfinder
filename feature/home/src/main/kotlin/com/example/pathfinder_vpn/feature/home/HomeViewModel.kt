@@ -95,13 +95,34 @@ class HomeViewModel @Inject constructor(
 
     /** Picking an alias in the system dialog also grants it to the app; a locked profile keeps its alias. */
     fun setCertificate(profile: Profile, alias: String) {
-        val settings = profile.settings as? ProtocolSettings.OpenVpn ?: return
-        if (profile.locked || settings.clientCert?.keyChainAlias == alias) return
-        viewModelScope.launch {
-            profiles.upsert(profile.copy(settings = settings.copy(clientCert = CertRef(alias)), updatedAt = Instant.now()))
+        if (profile.locked || profile.keyChainAlias == alias) return
+        val cert = CertRef(alias)
+        val updated = when (val settings = profile.settings) {
+            is ProtocolSettings.OpenVpn -> settings.copy(clientCert = cert)
+            is ProtocolSettings.Ikev2 -> when (val auth = settings.auth) {
+                is ProtocolSettings.Ikev2.Auth.Certificate -> settings.copy(auth = auth.copy(clientCert = cert))
+                is ProtocolSettings.Ikev2.Auth.EapTls -> settings.copy(auth = auth.copy(clientCert = cert))
+                is ProtocolSettings.Ikev2.Auth.CertificateAndEap -> settings.copy(auth = auth.copy(clientCert = cert))
+                else -> return
+            }
+            else -> return
         }
+        viewModelScope.launch { profiles.upsert(profile.copy(settings = updated, updatedAt = Instant.now())) }
     }
 }
+
+/** The KeyChain certificate the profile uses, if any. */
+internal val Profile.keyChainAlias: String?
+    get() = when (val settings = settings) {
+        is ProtocolSettings.OpenVpn -> settings.clientCert?.keyChainAlias
+        is ProtocolSettings.Ikev2 -> when (val auth = settings.auth) {
+            is ProtocolSettings.Ikev2.Auth.Certificate -> auth.clientCert.keyChainAlias
+            is ProtocolSettings.Ikev2.Auth.EapTls -> auth.clientCert.keyChainAlias
+            is ProtocolSettings.Ikev2.Auth.CertificateAndEap -> auth.clientCert.keyChainAlias
+            else -> null
+        }
+        else -> null
+    }
 
 /** The .ovpn asks for a username and password (see OvpnParser, which normalises the line). */
 internal val Profile.asksSignIn: Boolean

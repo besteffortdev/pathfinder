@@ -1,44 +1,21 @@
 # OpenVPN 2.x for Android, built from the ics-openvpn submodule (third_party/ics-openvpn).
 #
 # ics-openvpn's own CMakeLists also builds OpenVPN 3 (AGPLv3, not compatible with GPLv2-only
-# code, and it needs SWIG), so it is not used as is. Its helper scripts (lzo.cmake, lz4.cmake,
-# openssl/openssl.cmake) and its OpenVPN source list are reused unchanged; only the executable
-# is defined here: one self-contained libovpnexec.so with OpenSSL, LZO and LZ4 linked statically.
+# code, and it needs SWIG), so it is not used as is. Its library scripts and its OpenVPN source
+# list are reused unchanged; only the executable is defined here: one self-contained
+# libovpnexec.so with OpenSSL, LZO and LZ4 linked statically.
 cmake_minimum_required(VERSION 3.22)
 project(pathfinder_openvpn C)
-
-get_filename_component(ICS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../third_party/ics-openvpn/main/src/main/cpp" ABSOLUTE)
-if(NOT EXISTS "${ICS}/openvpn/src/openvpn/openvpn.c" OR NOT EXISTS "${ICS}/openssl/openssl.cmake")
-    message(FATAL_ERROR "ics-openvpn sources missing. Run:\n"
-        "  git submodule update --init --depth 1 third_party/ics-openvpn\n"
-        "  git -C third_party/ics-openvpn submodule update --init --depth 1 main/src/main/cpp/openvpn main/src/main/cpp/openssl main/src/main/cpp/lz4")
-endif()
 
 # Reproducible builds, as upstream.
 add_link_options("LINKER:--build-id=none")
 
+set(ICS_LIBS lzo lz4 openssl)
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../../../../third_party/cmake/ics-openvpn-libs.cmake")
+
 include("${ICS}/GetGitRevisionDescription.cmake")
 git_describe(OPENVPN2_GIT "${ICS}/openvpn" "--tags" "--always" "--long")
 message(STATUS "OpenVPN 2.x version ${OPENVPN2_GIT}")
-
-# The helper scripts name sources relative to their own directory (through PREPEND) and include
-# directories through CMAKE_CURRENT_SOURCE_DIR: make both point into the submodule.
-function(PREPEND var prefix)
-    set(listVar "")
-    foreach(f ${ARGN})
-        list(APPEND listVar "${ICS}/${prefix}/${f}")
-    endforeach()
-    set(${var} "${listVar}" PARENT_SCOPE)
-endfunction()
-
-set(SSLLIBTYPE STATIC)
-set(OPENSSL_PATH "openssl")
-set(OWN_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(CMAKE_CURRENT_SOURCE_DIR "${ICS}")
-include("${ICS}/lzo.cmake")
-include("${ICS}/lz4.cmake")
-include("${ICS}/openssl/openssl.cmake")
-set(CMAKE_CURRENT_SOURCE_DIR "${OWN_SOURCE_DIR}")
 
 # OpenVPN's sources: the `set(openvpn_srcs ...)` list of the upstream CMakeLists.
 file(READ "${ICS}/CMakeLists.txt" ICS_LISTS)

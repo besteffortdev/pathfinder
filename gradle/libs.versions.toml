@@ -23,6 +23,12 @@ jsonSchemaValidator = "1.5.9"
 # Native build of OpenVPN 2 (tunnel/openvpn)
 ndk = "28.2.13676358"
 cmake = "3.31.6"
+# strongSwan (tunnel/ikev2): release tarball (GPG-verified once: Andreas Steffen,
+# 948F158A4E76A27BF3D07532DF42C170B34DBA77) and the tag archive for the Android frontend.
+strongswan = "6.1.0"
+strongswanTarballSha256 = "fe6c97481298767213cfc2e9a1da29fdd8018d481ff4cb9cf0283099654f20d4"
+strongswanFrontendSha256 = "1fddc160f46f1c1dc6647b6b3dfad7fe98e25f8f7793987f1128aecedb8577cd"
+annotation = "1.9.1"
 
 [libraries]
 # Gradle plugins, consumed by build-logic only
@@ -33,7 +39,8 @@ gradlePlugin-serialization = { module = "org.jetbrains.kotlin:kotlin-serializati
 gradlePlugin-ksp = { module = "com.google.devtools.ksp:symbol-processing-gradle-plugin", version.ref = "ksp" }
 gradlePlugin-hilt = { module = "com.google.dagger:hilt-android-gradle-plugin", version.ref = "hilt" }
 
-androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+androidx-core-ktx ={ module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
