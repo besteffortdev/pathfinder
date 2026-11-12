@@ -28,24 +28,25 @@ data class DnsFilterSettings(
     enum class Mode { UPSTREAM_FILTERING_DNS, LOCAL_BLOCKLIST }
 }
 
-data class KillSwitchSettings(
-    val enabled: Boolean,                   // keep traffic blocked during reconnect/failover and on failure
-    val blockOnStop: Boolean = false,       // stay blocked after a failure until user disconnects
-)
-
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** User-facing global settings (DataStore). Managed policy overrides arrive in Phase 3. */
+/** User-facing global settings (DataStore). The managed policy overrides some of them. */
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     /** What Home, the QS tile and always-on connect to; null = the first profile. */
-    val defaultProfileId: String? = null,
+    val defaultTarget: ConnectTarget? = null,
+    /** Block traffic while reconnecting or failing over (design section 7.1). */
+    val killSwitch: Boolean = false,
+    /** With the kill switch: stay blocked after a final failure until the user disconnects. */
+    val blockOnStop: Boolean = false,
+    /** The managed kill_switch value last pushed into [killSwitch], so it is pushed once. */
+    val appliedManagedKillSwitch: String? = null,
     /** Provisioning files hold clear-text keys: delete after import, or move to processed/. */
     val deleteImportedFiles: Boolean = true,
     /** SAF tree for the provisioning folder, used when all files access is not granted. */
     val provisioningTreeUri: String? = null,
-    /** The managed default_connect_target last pushed into [defaultProfileId], so it is pushed once. */
+    /** The managed default_connect_target last pushed into [defaultTarget], so it is pushed once. */
     val appliedManagedDefault: String? = null,
 )
 
@@ -62,6 +63,8 @@ data class ImportRecord(
     val profilesImported: Int = 0,
     val profilesUnchanged: Int = 0,
     val profilesRemoved: Int = 0,
+    val groupsChanged: Int = 0,
+    val groupsRemoved: Int = 0,
     val errors: List<String> = emptyList(),
     val warnings: List<String> = emptyList(),
 )

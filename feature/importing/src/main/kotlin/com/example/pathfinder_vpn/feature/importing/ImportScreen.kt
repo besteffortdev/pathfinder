@@ -135,6 +135,8 @@ private fun ImportRecord.counts(): String? = listOfNotNull(
     "$profilesImported imported".takeIf { profilesImported > 0 },
     "$profilesUnchanged unchanged".takeIf { profilesUnchanged > 0 },
     "$profilesRemoved removed".takeIf { profilesRemoved > 0 },
+    "$groupsChanged failover group(s) updated".takeIf { groupsChanged > 0 },
+    "$groupsRemoved failover group(s) removed".takeIf { groupsRemoved > 0 },
 ).takeIf { it.isNotEmpty() }?.joinToString(", ", postfix = " profile(s)")
 
 internal fun ImportStatus.label() = when (this) {

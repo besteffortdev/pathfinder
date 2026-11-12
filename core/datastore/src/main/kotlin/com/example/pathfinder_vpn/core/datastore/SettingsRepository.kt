@@ -1,11 +1,13 @@
 package com.example.pathfinder_vpn.core.datastore
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.pathfinder_vpn.core.model.AppSettings
+import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -16,10 +18,13 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore("settings")
 private val THEME = stringPreferencesKey("theme")
 private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
-private val DEFAULT_PROFILE = stringPreferencesKey("default_profile")
+private val DEFAULT_TARGET = stringPreferencesKey("default_profile") // name kept from when it held a profile id
 private val DELETE_IMPORTED = booleanPreferencesKey("delete_imported_files")
 private val PROVISIONING_TREE = stringPreferencesKey("provisioning_tree_uri")
 private val APPLIED_MANAGED_DEFAULT = stringPreferencesKey("applied_managed_default")
+private val KILL_SWITCH = booleanPreferencesKey("kill_switch")
+private val BLOCK_ON_STOP = booleanPreferencesKey("block_on_stop")
+private val APPLIED_MANAGED_KILL_SWITCH = stringPreferencesKey("applied_managed_kill_switch")
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -27,16 +32,20 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         AppSettings(
             theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.SYSTEM,
             dynamicColor = prefs[DYNAMIC_COLOR] ?: true,
-            defaultProfileId = prefs[DEFAULT_PROFILE],
+            // A bare id was stored before failover groups existed.
+            defaultTarget = prefs[DEFAULT_TARGET]?.let { ConnectTarget.parse(it) ?: ConnectTarget.Single(it) },
             deleteImportedFiles = prefs[DELETE_IMPORTED] ?: true,
             provisioningTreeUri = prefs[PROVISIONING_TREE],
             appliedManagedDefault = prefs[APPLIED_MANAGED_DEFAULT],
+            killSwitch = prefs[KILL_SWITCH] ?: false,
+            blockOnStop = prefs[BLOCK_ON_STOP] ?: false,
+            appliedManagedKillSwitch = prefs[APPLIED_MANAGED_KILL_SWITCH],
         )
     }
 
-    suspend fun setAppliedManagedDefault(profileId: String?) {
-        context.dataStore.edit { if (profileId == null) it.remove(APPLIED_MANAGED_DEFAULT) else it[APPLIED_MANAGED_DEFAULT] = profileId }
-    }
+    suspend fun setAppliedManagedDefault(key: String?) = setOrRemove(APPLIED_MANAGED_DEFAULT, key)
+
+    suspend fun setAppliedManagedKillSwitch(value: String?) = setOrRemove(APPLIED_MANAGED_KILL_SWITCH, value)
 
     suspend fun setDeleteImportedFiles(delete: Boolean) {
         context.dataStore.edit { it[DELETE_IMPORTED] = delete }
@@ -46,8 +55,16 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.dataStore.edit { it[PROVISIONING_TREE] = uri }
     }
 
-    suspend fun setDefaultProfile(profileId: String) {
-        context.dataStore.edit { it[DEFAULT_PROFILE] = profileId }
+    suspend fun setDefaultTarget(target: ConnectTarget) {
+        context.dataStore.edit { it[DEFAULT_TARGET] = target.key }
+    }
+
+    suspend fun setKillSwitch(enabled: Boolean) {
+        context.dataStore.edit { it[KILL_SWITCH] = enabled }
+    }
+
+    suspend fun setBlockOnStop(enabled: Boolean) {
+        context.dataStore.edit { it[BLOCK_ON_STOP] = enabled }
     }
 
     suspend fun setTheme(mode: ThemeMode) {
@@ -56,5 +73,9 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setDynamicColor(enabled: Boolean) {
         context.dataStore.edit { it[DYNAMIC_COLOR] = enabled }
+    }
+
+    private suspend fun setOrRemove(key: Preferences.Key<String>, value: String?) {
+        context.dataStore.edit { if (value == null) it.remove(key) else it[key] = value }
     }
 }

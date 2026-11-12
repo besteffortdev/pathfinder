@@ -258,7 +258,7 @@ sealed interface TunnelState {
 }
 ```
 
-Room tables: `profiles` (common columns + `settings_json`), `failover_groups`, `failover_group_members`, `firewall_rules`, `import_history`, `secrets` (Keystore-wrapped AES-GCM blobs). Global settings (theme, icon, kill switch, DNS filter) in DataStore.
+Room tables: `profiles` (common columns + `settings_json`), `failover_groups` (members as an ordered JSON list, so a group may name a profile another source provides later), `firewall_rules`, `import_history`, `secrets` (Keystore-wrapped AES-GCM blobs). Global settings (theme, icon, kill switch, DNS filter) in DataStore.
 
 ## 5. Provisioning file format (`config/format`)
 

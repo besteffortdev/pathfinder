@@ -36,6 +36,8 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:wizard"))
     implementation(project(":feature:importing"))
+    implementation(project(":feature:splittunnel"))
+    implementation(project(":feature:failover"))
     implementation(project(":config:watcher"))
     implementation(project(":config:managed"))
 

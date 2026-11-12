@@ -4,12 +4,17 @@ import com.example.pathfinder_vpn.config.parsers.IpLiterals
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
 import com.example.pathfinder_vpn.core.model.CertRef
+import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FailoverGroup
+import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
+import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import java.time.Instant
@@ -31,7 +36,12 @@ data class ParsedProvisioning(
     val profiles: List<ProfileDraft>,
     /** Every profile id in the file, valid or not: replace mode never removes these. */
     val mentionedIds: Set<String>,
-    val defaultProfileId: String?,
+    val groups: List<FailoverGroup> = emptyList(),
+    /** Every group id in the file, valid or not. */
+    val mentionedGroupIds: Set<String> = emptySet(),
+    val defaultTarget: ConnectTarget? = null,
+    /** settings.killSwitch: sets the user's switch, which the managed policy may still override. */
+    val killSwitch: Boolean? = null,
     /** Per item: one bad profile does not block the others. */
     val errors: List<String>,
     val warnings: List<String>,
@@ -115,29 +125,75 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             }
         }
 
-        listOf("failoverGroups" to payload.failoverGroups, "firewallRules" to payload.firewallRules, "dnsFilter" to payload.dnsFilter)
+        val groups = mutableListOf<FailoverGroup>()
+        val seenGroups = mutableSetOf<String>()
+        val mentionedGroups = mutableSetOf<String>()
+        payload.failoverGroups.forEachIndexed { index, element ->
+            val id = ((element as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
+            id?.let(mentionedGroups::add)
+            try {
+                val dto = decode(FailoverGroupDto.serializer(), element, null)
+                if (!seenGroups.add(dto.id)) fail("an earlier group in this file has the same id")
+                groups += group(dto)
+            } catch (e: ProvisioningException) {
+                errors += "${if (id != null) "Failover group '$id'" else "failoverGroups[$index]"}: ${e.message}"
+            }
+        }
+
+        listOf("firewallRules" to payload.firewallRules, "dnsFilter" to payload.dnsFilter)
             .filter { (_, value) -> value != null && value !is JsonNull }
             .forEach { (key, _) -> warnings += "'$key' is not supported yet and was ignored" }
-        payload.settings?.killSwitch?.let { warnings += "settings.killSwitch is not supported yet and was ignored" }
         payload.settings?.autoConnectOnBoot?.let { warnings += "settings.autoConnectOnBoot is not supported yet and was ignored" }
 
         return ParsedProvisioning(
             mode = if (payload.mode == ModeDto.REPLACE) ImportMode.REPLACE else ImportMode.MERGE,
             profiles = drafts,
             mentionedIds = mentioned,
-            defaultProfileId = defaultProfile(payload.settings?.defaultConnectTarget),
+            groups = groups,
+            mentionedGroupIds = mentionedGroups,
+            defaultTarget = payload.settings?.defaultConnectTarget?.let {
+                ConnectTarget.parse(it) ?: null.also { errors += "settings.defaultConnectTarget must be \"profile:<id>\" or \"group:<id>\"" }
+            },
+            killSwitch = payload.settings?.killSwitch,
             errors = errors,
             warnings = warnings.toList(),
         )
     }
 
-    private fun defaultProfile(target: String?): String? = when {
-        target == null -> null
-        target.startsWith("profile:") && target.length > "profile:".length -> target.removePrefix("profile:")
-        target.startsWith("group:") -> null.also {
-            warnings += "Failover groups are not supported yet, so settings.defaultConnectTarget was ignored"
-        }
-        else -> null.also { errors += "settings.defaultConnectTarget must be \"profile:<id>\" or \"group:<id>\"" }
+    private fun group(dto: FailoverGroupDto): FailoverGroup {
+        if (!ID.matches(dto.id)) fail("'id' may only use letters, digits, '.', '_' and '-' (at most 64)")
+        if (dto.name.isBlank() || dto.name.length > 100) fail("'name' must be 1 to 100 characters")
+        if (dto.profiles.isEmpty()) fail("'profiles' must name at least one profile")
+        dto.profiles.firstOrNull { !ID.matches(it) }?.let { fail("'profiles': '$it' is not a profile id") }
+        if (dto.profiles.toSet().size != dto.profiles.size) fail("'profiles' names a profile twice")
+        val p = dto.policy
+        if (p.connectTimeoutSec !in 1..300) fail("policy.connectTimeoutSec must be from 1 to 300")
+        if (p.retriesPerProfile !in 1..10) fail("policy.retriesPerProfile must be from 1 to 10")
+        if (p.failBackIntervalSec !in 30..86_400) fail("policy.failBackIntervalSec must be from 30 to 86400")
+        val check = p.healthCheck?.let { h ->
+            when (h.type) {
+                HealthTypeDto.HANDSHAKE -> HealthCheck.Handshake
+                HealthTypeDto.HTTP -> {
+                    val url = required(h.url, "policy.healthCheck.url")
+                    if (!url.startsWith("https://") && !url.startsWith("http://")) fail("policy.healthCheck.url must be an http:// or https:// URL")
+                    if (h.expectStatus !in 100..599) fail("policy.healthCheck.expectStatus must be an HTTP status")
+                    HealthCheck.HttpProbe(url, h.expectStatus)
+                }
+                HealthTypeDto.DNS -> HealthCheck.DnsProbe(
+                    required(h.hostname, "policy.healthCheck.hostname").also { if (!DOMAIN.matches(it)) fail("policy.healthCheck.hostname is not a domain name") },
+                )
+            }
+        } ?: HealthCheck.Handshake
+        val policy = FailoverPolicy(
+            connectTimeoutSec = p.connectTimeoutSec,
+            healthCheck = check,
+            retriesPerProfile = p.retriesPerProfile,
+            onRuntimeFailure = RuntimeFailureAction.valueOf(p.onRuntimeFailure.name),
+            failBack = p.failBack,
+            failBackIntervalSec = p.failBackIntervalSec,
+            loop = p.loop,
+        )
+        return FailoverGroup(dto.id, dto.name.trim(), dto.profiles, policy, source, dto.locked)
     }
 
     private fun profile(dto: ProfileDto): ProfileDraft {
@@ -221,7 +277,6 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             (st.includedRoutes + st.excludedRoutes).forEach { if (!IpLiterals.isCidr(it)) fail("network.splitTunnel: '$it' is not a CIDR route") }
             SplitTunnel(SplitTunnel.AppMode.valueOf(st.appMode.name), st.packages, st.includedRoutes, st.excludedRoutes, st.allowLan)
         } ?: SplitTunnel()
-        if (split != SplitTunnel()) warnings += "Split tunneling settings were saved but are not applied yet"
         return NetworkOptions(dto.dns, dto.searchDomains, dto.mtu, split)
     }
 

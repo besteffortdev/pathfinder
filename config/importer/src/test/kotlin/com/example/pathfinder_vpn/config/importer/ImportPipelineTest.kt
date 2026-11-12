@@ -1,8 +1,11 @@
 package com.example.pathfinder_vpn.config.importer
 
+import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FailoverGroup
+import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
 import com.example.pathfinder_vpn.core.model.NetworkOptions
@@ -33,24 +36,55 @@ class ImportPipelineTest {
     private val history = FakeHistory()
     private val secrets = FakeSecrets()
     private val connection = FakeConnection()
-    private var defaultProfile: String? = null
+    private val groups = FakeGroups()
+    private var defaultTarget: ConnectTarget? = null
+    private var killSwitch: Boolean? = null
+    private val settingsStore = object : ImportSettingsStore {
+        override suspend fun setDefaultTarget(target: ConnectTarget) { defaultTarget = target }
+        override suspend fun setKillSwitch(enabled: Boolean) { killSwitch = enabled }
+    }
     private val wireGuardOnly = EngineRegistry(mapOf(Protocol.WIREGUARD to StubEngine))
     private var allowed: Set<Protocol> = Protocol.entries.toSet()
-    private val pipeline = ImportPipeline(profiles, history, secrets, { defaultProfile = it }, { it in allowed }, connection, wireGuardOnly)
+    private val pipeline = ImportPipeline(profiles, groups, history, secrets, settingsStore, { it in allowed }, connection, wireGuardOnly)
 
     private fun key(fill: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { fill.toByte() })
 
     private fun wireGuard(id: String, endpoint: String = "vpn.example.com:51820", privateKey: String = key(1)) =
         """{"id":"$id","name":"$id","protocol":"wireguard","wireguard":{"privateKey":"$privateKey","addresses":["10.0.0.2/32"],"peers":[{"publicKey":"${key(2)}","endpoint":"$endpoint","allowedIps":["0.0.0.0/0"]}]}}"""
 
-    private fun file(vararg profiles: String, mode: String = "merge", settings: String = "{}") =
-        """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"mode":"$mode","profiles":[${profiles.joinToString()}],"settings":$settings}}"""
+    private fun file(vararg profiles: String, mode: String = "merge", settings: String = "{}", groups: String = "[]") =
+        """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"mode":"$mode","profiles":[${profiles.joinToString()}],"failoverGroups":$groups,"settings":$settings}}"""
             .toByteArray()
 
     private fun userProfile(id: String) = Profile(
         id, "Mine", Protocol.WIREGUARD, ProfileSource.USER, locked = false, NetworkOptions(),
         ProtocolSettings.WireGuard(SecretRef("user-key"), listOf("10.9.0.2/32"), peers = emptyList()), Instant.EPOCH,
     )
+
+    @Test
+    fun `imports failover groups with the same precedence, and replace removes them`() = runTest {
+        groups.all["mine"] = FailoverGroup("mine", "Mine", listOf("wg1"), FailoverPolicy(), ProfileSource.USER, locked = false)
+        val groupsJson = """[{"id":"auto","name":"Auto","profiles":["wg1","later"]},{"id":"mine","name":"Taken","profiles":["wg1"]}]"""
+        val first = pipeline.import(
+            "a.vpnconf.json",
+            file(wireGuard("wg1"), groups = groupsJson, settings = """{"defaultConnectTarget":"group:auto","killSwitch":true}"""),
+        )
+
+        assertEquals(ImportStatus.PARTIAL, first.status)
+        assertEquals(1, first.groupsChanged)
+        assertEquals(listOf("Failover group 'mine': this id belongs to a group created on this device, so it was not changed"), first.errors)
+        assertTrue("Failover group 'auto': there is no profile 'later' yet" in first.warnings)
+        assertEquals(listOf("wg1", "later"), groups.all.getValue("auto").profileIds)
+        assertEquals("Mine", groups.all.getValue("mine").name)
+        assertEquals(ConnectTarget.Group("auto"), defaultTarget)
+        assertEquals(true, killSwitch)
+
+        connection.state.value = TunnelState.Connected("wg1", Instant.EPOCH, "auto")
+        val second = pipeline.import("b.vpnconf.json", file(wireGuard("wg1"), mode = "replace"))
+        assertEquals(1, second.groupsRemoved)
+        assertEquals(setOf("mine"), groups.all.keys)
+        assertEquals(1, connection.disconnects)
+    }
 
     @Test
     fun `imports profiles, stores their secrets and records the import`() = runTest {
@@ -62,7 +96,7 @@ class ImportPipelineTest {
         assertTrue(profiles.all.values.all { it.source == ProfileSource.FILE_IMPORT && it.locked })
         val keyRef = (profiles.all.getValue("wg1").settings as ProtocolSettings.WireGuard).privateKeyRef
         assertEquals(key(1), secrets.values[keyRef])
-        assertEquals("wg2", defaultProfile)
+        assertEquals(ConnectTarget.Single("wg2"), defaultTarget)
         assertEquals(listOf(record), history.records)
     }
 
@@ -193,6 +227,18 @@ class ImportPipelineTest {
         assertEquals(ImportStatus.FAILED, record.status)
         assertEquals(listOf("Profile 'wg1': WireGuard is not allowed by your organization"), record.errors)
         assertEquals(emptySet<String>(), profiles.all.keys)
+    }
+
+    private class FakeGroups : FailoverGroupRepository {
+        val all = linkedMapOf<String, FailoverGroup>()
+        override fun observeAll() = MutableStateFlow(all.values.toList())
+        override suspend fun get(id: String) = all[id]
+        override suspend fun upsert(group: FailoverGroup) { all[group.id] = group }
+        override suspend fun delete(id: String) { all.remove(id) }
+        override suspend fun applyImport(upsert: List<FailoverGroup>, delete: List<String>) {
+            delete.forEach { all.remove(it) }
+            upsert.forEach { all[it.id] = it }
+        }
     }
 
     private class FakeProfiles : ProfileRepository {

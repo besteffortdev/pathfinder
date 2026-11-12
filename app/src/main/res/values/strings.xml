@@ -47,4 +47,43 @@
         <item>light</item>
         <item>dark</item>
     </string-array>
+    <string name="mc_kill_switch_title">Kill switch</string>
+    <string name="mc_kill_switch_desc">Block traffic while the VPN reconnects or fails over. Off and On set the user\'s switch once; Always on locks it.</string>
+    <string name="mc_app_mode_title">Apps that use the VPN</string>
+    <string name="mc_app_mode_desc">Replaces each profile\'s own app selection.</string>
+    <string name="mc_packages_title">Split tunnel apps</string>
+    <string name="mc_packages_desc">Package names for the setting above, separated by commas or new lines.</string>
+    <string name="mc_excluded_title">Addresses outside the VPN</string>
+    <string name="mc_excluded_desc">CIDR routes that bypass the VPN for every profile, e.g. 192.168.10.0/24, separated by commas.</string>
+    <string name="mc_lan_title">Allow LAN access</string>
+    <string name="mc_lan_desc">On: local networks bypass the VPN for every profile. Off: each profile decides.</string>
+    <string name="mc_health_title">Health check URL</string>
+    <string name="mc_health_desc">Replaces every health check: this URL must answer 204 through the VPN, or the next profile is tried.</string>
+    <string name="mc_timeout_title">Seconds per connection attempt</string>
+    <string name="mc_timeout_desc">Overrides each failover group\'s setting. 0: keep the group\'s own.</string>
+
+    <string-array name="mc_kill_switch_entries">
+        <item>Let the user choose</item>
+        <item>Off</item>
+        <item>On</item>
+        <item>Always on</item>
+    </string-array>
+    <string-array name="mc_kill_switch_values" translatable="false">
+        <item>user</item>
+        <item>off</item>
+        <item>on</item>
+        <item>on_locked</item>
+    </string-array>
+    <string-array name="mc_app_mode_entries">
+        <item>Let each profile decide</item>
+        <item>All apps</item>
+        <item>Only the listed apps</item>
+        <item>All apps except the listed ones</item>
+    </string-array>
+    <string-array name="mc_app_mode_values" translatable="false">
+        <item>user</item>
+        <item>all</item>
+        <item>include_only</item>
+        <item>exclude</item>
+    </string-array>
 </resources>

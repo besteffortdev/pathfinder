@@ -6,20 +6,31 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.IpPrefix
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.InetAddresses
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.OsConstants
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
-import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
+import com.example.pathfinder_vpn.tunnel.orchestrator.HostTun
+import com.example.pathfinder_vpn.tunnel.orchestrator.NetworkMonitor
+import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
+import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelHost
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelSession
 import dagger.Binds
@@ -34,17 +45,19 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/** The only VpnService. Owns the tun, the foreground notification and (later) the QS tile. */
+/** The only VpnService. Owns the tun and the foreground notification. */
 @AndroidEntryPoint
-class AppVpnService : VpnService(), TunFdProvider {
+class AppVpnService : VpnService(), HostTun {
     @Inject lateinit var session: TunnelSession
     @Inject lateinit var connectionManager: ConnectionManager
 
     @Inject internal lateinit var host: VpnServiceHost
     @Inject lateinit var policy: ManagedPolicyRepository
+    @Inject lateinit var systemVpn: SystemVpnStatus
 
     private val scope = MainScope()
     @Volatile private var sessionJob: Job? = null // written on the main thread only
@@ -75,6 +88,7 @@ class AppVpnService : VpnService(), TunFdProvider {
         }
         ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(connectionManager.state.value), type)
         foreground = true
+        reportSystemVpn()
 
         if (intent?.action == ACTION_DISCONNECT) {
             // From a notification posted before allow_user_disconnect was turned off.
@@ -116,12 +130,21 @@ class AppVpnService : VpnService(), TunFdProvider {
         stopSelf()
     }
 
+    /**
+     * Called on the engine's thread. The orchestrator has already merged the profile and the managed
+     * policy into [config] (DNS, MTU, split tunnel).
+     */
     override fun establish(config: TunConfig): ParcelFileDescriptor {
-        // Called on the engine's thread. The orchestrator has already merged the profile's DNS and MTU.
-        // TODO(Phase 4): merge split tunnel and managed policy into the builder.
         val builder = Builder().setSession(config.sessionName).setMetered(false)
         config.addresses.forEach { val (address, prefix) = it.toCidr(); builder.addAddress(address, prefix) }
-        config.routes.forEach { val (address, prefix) = it.toRoute(); builder.addRoute(address, prefix) }
+        val routes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            config.excludedRoutes.forEach { val (address, prefix) = it.toRoute(); builder.excludeRoute(IpPrefix(address, prefix)) }
+            config.routes
+        } else {
+            RouteCalculator.subtract(config.routes, config.excludedRoutes)
+        }
+        routes.forEach { val (address, prefix) = it.toRoute(); builder.addRoute(address, prefix) }
+        applyApps(builder, config)
         config.dnsServers.forEach { builder.addDnsServer(it) }
         config.searchDomains.forEach { builder.addSearchDomain(it) }
         config.mtu?.let { builder.setMtu(it) }
@@ -134,8 +157,47 @@ class AppVpnService : VpnService(), TunFdProvider {
             val fd = builder.establish() ?: error("VPN permission not granted")
             tun?.close()
             tun = fd
+            reportSystemVpn()
             return fd
         }
+    }
+
+    /**
+     * Android cannot mix allowed and disallowed apps. This app's own traffic (health probes) uses the
+     * tunnel, except on the kill switch's blocking tun, where engines must reach their servers.
+     */
+    private fun applyApps(builder: Builder, config: TunConfig) {
+        fun apply(pkg: String, add: (String) -> Unit) = try {
+            add(pkg)
+        } catch (_: PackageManager.NameNotFoundException) {
+            Log.i(TAG, "Split tunnel: $pkg is not installed")
+        }
+        if (config.allowedApps.isNotEmpty()) {
+            val apps = if (config.bypassSelf) config.allowedApps - packageName else config.allowedApps + packageName
+            apps.distinct().forEach { pkg -> apply(pkg) { builder.addAllowedApplication(it) } }
+        } else {
+            val apps = if (config.bypassSelf) config.disallowedApps + packageName else config.disallowedApps - packageName
+            apps.distinct().forEach { pkg -> apply(pkg) { builder.addDisallowedApplication(it) } }
+        }
+    }
+
+    override fun block(config: TunConfig) {
+        try {
+            establish(config)
+        } catch (e: Exception) { // stopping, or consent revoked: nothing to block with
+            Log.w(TAG, "Could not establish the blocking tun", e)
+        }
+    }
+
+    override fun release() {
+        synchronized(this) {
+            tun?.close()
+            tun = null
+        }
+    }
+
+    private fun reportSystemVpn() {
+        systemVpn.state.value = SystemVpn(alwaysOn = isAlwaysOn, lockdown = isLockdownEnabled)
     }
 
     override fun onRevoke() {
@@ -181,6 +243,7 @@ class AppVpnService : VpnService(), TunFdProvider {
         const val CHANNEL_ID = "vpn_status"
         const val NOTIFICATION_ID = 1
         const val ACTION_DISCONNECT = "com.example.pathfinder_vpn.action.DISCONNECT"
+        const val TAG = "AppVpnService"
     }
 }
 
@@ -239,4 +302,32 @@ internal class VpnServiceHost @Inject constructor(
 internal abstract class ServiceModule {
     @Binds
     abstract fun tunnelHost(impl: VpnServiceHost): TunnelHost
+
+    @Binds
+    abstract fun networkMonitor(impl: ConnectivityNetworkMonitor): NetworkMonitor
+}
+
+/** Any non-VPN network with internet access: without one, failing over would be pointless. */
+@Singleton
+internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContext context: Context) : NetworkMonitor {
+    private val networks = mutableSetOf<Network>() // guarded by this
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    override val available = MutableStateFlow(connectivity.activeNetwork != null)
+
+    init {
+        // NetworkRequest.Builder() asks for NOT_VPN by default.
+        val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        connectivity.registerNetworkCallback(
+            request,
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = update { add(network) }
+                override fun onLost(network: Network) = update { remove(network) }
+            },
+        )
+    }
+
+    private fun update(change: MutableSet<Network>.() -> Unit) = synchronized(this) {
+        networks.change()
+        available.value = networks.isNotEmpty()
+    }
 }

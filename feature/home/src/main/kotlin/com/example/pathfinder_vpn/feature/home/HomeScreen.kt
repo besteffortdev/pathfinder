@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -38,9 +41,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.label
 
@@ -50,11 +56,13 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onAddProfile: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenSplitTunnel: (profileId: String) -> Unit,
+    onEditGroup: (groupId: String?) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var pendingDelete by remember { mutableStateOf<Profile?>(null) }
+    var pendingDelete by remember { mutableStateOf<Any?>(null) }
 
     // One-time VPN consent (skipped when the MDM sets the app as always-on VPN).
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -81,80 +89,159 @@ fun HomeScreen(
             if (state.policy.allowUserProfiles) ExtendedFloatingActionButton(onClick = onAddProfile) { Text("Add profile") }
         },
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(state.tunnel.label(), style = MaterialTheme.typography.headlineMedium)
-            Button(
-                onClick = {
-                    if (state.active) {
-                        viewModel.disconnect()
-                    } else {
-                        VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect()
-                    }
-                },
-                enabled = if (state.active) state.policy.allowUserDisconnect else state.selectedId != null,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (state.active) "Disconnect" else "Connect")
-            }
+            item { Status(state, onConnect = { VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect() }, onDisconnect = viewModel::disconnect) }
 
-            if (state.active && !state.policy.allowUserDisconnect) {
-                Text("Your organization does not allow disconnecting.", style = MaterialTheme.typography.bodySmall)
-            }
-
-            if (state.profiles.isEmpty()) {
-                Text(
-                    if (state.policy.allowUserProfiles) "No profiles yet. Tap \"Add profile\" to create one."
-                    else "No profiles yet. Your organization provides them.",
-                )
-            } else {
-                LazyColumn {
-                    items(state.profiles, key = { it.id }) { profile ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = profile.id == state.selectedId,
-                                    enabled = !state.active && state.policy.allowProfileSwitch && state.policy.allows(profile.protocol),
-                                    role = Role.RadioButton,
-                                    onClick = { viewModel.select(profile.id) },
-                                )
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            RadioButton(selected = profile.id == state.selectedId, onClick = null)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(profile.name)
-                                Text(
-                                    profile.subtitle(state.policy),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            if (!profile.locked) {
-                                TextButton(onClick = { pendingDelete = profile }, enabled = !state.active) { Text("Delete") }
-                            }
+            if (state.groups.isNotEmpty() || state.policy.allowUserProfiles) {
+                item {
+                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Failover groups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        if (state.policy.allowUserProfiles && state.profiles.size > 1) {
+                            TextButton(onClick = { onEditGroup(null) }) { Text("New group") }
                         }
                     }
                 }
+                items(state.groups, key = { "group:${it.id}" }) { group ->
+                    TargetRow(
+                        title = group.name,
+                        subtitle = group.subtitle(state),
+                        selected = state.selected == ConnectTarget.Group(group.id),
+                        enabled = !state.active && state.policy.allowProfileSwitch,
+                        onSelect = { viewModel.select(ConnectTarget.Group(group.id)) },
+                        actions = listOfNotNull(
+                            (if (group.locked) "View" else "Edit") to { onEditGroup(group.id) },
+                            ("Delete" to { pendingDelete = group }).takeUnless { group.locked || state.active },
+                        ),
+                    )
+                }
+                if (state.groups.isEmpty()) {
+                    item { Text("Try several profiles in order. Needs two profiles or more.", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+
+            item { Text("Profiles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
+            if (state.profiles.isEmpty()) {
+                item {
+                    Text(
+                        if (state.policy.allowUserProfiles) "No profiles yet. Tap \"Add profile\" to create one."
+                        else "No profiles yet. Your organization provides them.",
+                    )
+                }
+            }
+            items(state.profiles, key = { "profile:${it.id}" }) { profile ->
+                TargetRow(
+                    title = profile.name,
+                    subtitle = profile.subtitle(state.policy),
+                    selected = state.selected == ConnectTarget.Single(profile.id),
+                    enabled = !state.active && state.policy.allowProfileSwitch && state.policy.allows(profile.protocol),
+                    onSelect = { viewModel.select(ConnectTarget.Single(profile.id)) },
+                    actions = listOfNotNull(
+                        "Split tunneling" to { onOpenSplitTunnel(profile.id) },
+                        ("Delete" to { pendingDelete = profile }).takeUnless { profile.locked || state.active },
+                    ),
+                )
             }
         }
     }
 
-    pendingDelete?.let { profile ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete ${profile.name}?") },
-            text = { Text("The profile and its keys are removed from this device.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.delete(profile); pendingDelete = null }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
-        )
+    when (val item = pendingDelete) {
+        is Profile -> ConfirmDelete(item.name, "The profile and its keys are removed from this device.", { viewModel.delete(item) }) { pendingDelete = null }
+        is FailoverGroup -> ConfirmDelete(item.name, "Its profiles stay.", { viewModel.delete(item) }) { pendingDelete = null }
     }
 }
+
+@Composable
+private fun Status(state: HomeUiState, onConnect: () -> Unit, onDisconnect: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        Text(state.headline(), style = MaterialTheme.typography.headlineSmall)
+        state.detail()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        Button(
+            onClick = if (state.active) onDisconnect else onConnect,
+            enabled = if (state.active) state.policy.allowUserDisconnect else state.selected != null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (state.active) "Disconnect" else "Connect")
+        }
+        if (state.active && !state.policy.allowUserDisconnect) {
+            Text("Your organization does not allow disconnecting.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun TargetRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+    actions: List<Pair<String, () -> Unit>>,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        }
+        Box {
+            TextButton(onClick = { menu = true }) { Text("More") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                actions.forEach { (label, action) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; action() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDelete(name: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete $name?") },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private fun HomeUiState.headline(): String = when (val t = tunnel) {
+    TunnelState.Disconnected -> "Disconnected"
+    is TunnelState.Connecting -> "Connecting to ${name(t.profileId)}…"
+    is TunnelState.Connected -> "Connected to ${name(t.profileId)}"
+    is TunnelState.FailingOver -> "Switching to ${name(t.toProfileId)}…"
+    is TunnelState.Blocking -> "Traffic blocked by the kill switch"
+    is TunnelState.Error -> "Not connected"
+}
+
+private fun HomeUiState.detail(): String? = when (val t = tunnel) {
+    TunnelState.Disconnected -> null
+    is TunnelState.Connecting -> listOfNotNull(
+        t.groupId?.let { "Group ${groupName(it)}" },
+        "attempt ${t.attempt}".takeIf { t.attempt > 1 },
+        t.lastError,
+    ).joinToString(" · ").ifEmpty { null }
+    is TunnelState.Connected -> t.groupId?.let { "Group ${groupName(it)}" }
+    is TunnelState.FailingOver -> "${name(t.fromProfileId)} stopped working: ${t.reason}"
+    is TunnelState.Blocking -> "${t.reason}. Disconnect to use the network without the VPN."
+    is TunnelState.Error -> t.reason
+}
+
+private fun FailoverGroup.subtitle(state: HomeUiState): String = listOfNotNull(
+    profileIds.joinToString(" → ") { state.name(it) },
+    if (source == ProfileSource.USER) null else "managed",
+).joinToString(" · ")
 
 private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(
     protocol.label(),
@@ -163,14 +250,6 @@ private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(
         ProfileSource.FILE_IMPORT -> "provisioned"
         ProfileSource.USER -> null
     },
+    "split tunnel".takeIf { network.splitTunnel != SplitTunnel() },
     "not allowed by your organization".takeUnless { policy.allows(protocol) },
 ).joinToString(" · ")
-
-private fun TunnelState.label(): String = when (this) {
-    TunnelState.Disconnected -> "Disconnected"
-    is TunnelState.Connecting -> "Connecting…"
-    is TunnelState.Connected -> "Connected"
-    is TunnelState.FailingOver -> "Failing over…"
-    is TunnelState.Blocking -> "Blocked by kill switch"
-    is TunnelState.Error -> "Error: $reason"
-}

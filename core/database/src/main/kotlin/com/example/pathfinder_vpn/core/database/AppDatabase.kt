@@ -64,6 +64,8 @@ internal data class ImportHistoryEntity(
     @ColumnInfo(name = "profiles_imported") val profilesImported: Int,
     @ColumnInfo(name = "profiles_unchanged") val profilesUnchanged: Int,
     @ColumnInfo(name = "profiles_removed") val profilesRemoved: Int,
+    @ColumnInfo(name = "groups_changed", defaultValue = "0") val groupsChanged: Int,
+    @ColumnInfo(name = "groups_removed", defaultValue = "0") val groupsRemoved: Int,
     @ColumnInfo(name = "errors_json") val errorsJson: String,
     @ColumnInfo(name = "warnings_json") val warningsJson: String,
 )
@@ -86,14 +88,14 @@ internal interface ImportHistoryDao {
 
 internal const val HISTORY_LIMIT = 100
 
-// Tables still to come with their phases: failover_groups, failover_group_members,
-// firewall_rules. Secrets live in core/secrets, not here.
+// Still to come with its phase: firewall_rules. Secrets live in core/secrets, not here.
 @Database(
-    entities = [ProfileEntity::class, ImportHistoryEntity::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    entities = [ProfileEntity::class, ImportHistoryEntity::class, FailoverGroupEntity::class],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 internal abstract class AppDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
     abstract fun importHistoryDao(): ImportHistoryDao
+    abstract fun failoverGroupDao(): FailoverGroupDao
 }

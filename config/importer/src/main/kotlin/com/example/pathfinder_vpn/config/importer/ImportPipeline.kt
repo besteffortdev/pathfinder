@@ -4,6 +4,7 @@ import com.example.pathfinder_vpn.config.format.ImportMode
 import com.example.pathfinder_vpn.config.format.ParsedProvisioning
 import com.example.pathfinder_vpn.config.format.ProfileDraft
 import com.example.pathfinder_vpn.config.format.ProvisioningParser
+import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
@@ -16,6 +17,7 @@ import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.groupId
 import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.model.label
 import com.example.pathfinder_vpn.core.secrets.SecretStore
@@ -38,9 +40,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
-/** Where the import stores the default connect target. */
-fun interface DefaultProfileStore {
-    suspend fun setDefaultProfile(profileId: String)
+/** Where the import stores the file's settings: they set the user's choices, which the managed policy may override. */
+interface ImportSettingsStore {
+    suspend fun setDefaultTarget(target: ConnectTarget)
+    suspend fun setKillSwitch(enabled: Boolean)
 }
 
 /** The managed allowed_protocols policy, bound by config/managed. */
@@ -49,7 +52,7 @@ fun interface ProtocolPolicy {
 }
 
 /**
- * Provisioning file -> profiles and secrets (design section 8, steps 1-4 and 6). Moving or
+ * Provisioning file -> profiles, secrets and failover groups (design section 8, steps 1-4 and 6). Moving or
  * deleting the file afterwards is the caller's job, since that depends on how it was read.
  *
  * Sources rank managed config > file import, and neither ever touches a profile created on the
@@ -58,9 +61,10 @@ fun interface ProtocolPolicy {
 @Singleton
 class ImportPipeline @Inject internal constructor(
     private val profiles: ProfileRepository,
+    private val groups: FailoverGroupRepository,
     private val history: ImportHistoryRepository,
     private val secrets: SecretStore,
-    private val defaults: DefaultProfileStore,
+    private val settings: ImportSettingsStore,
     private val protocols: ProtocolPolicy,
     private val connection: ConnectionManager,
     private val engines: EngineRegistry,
@@ -103,17 +107,19 @@ class ImportPipeline @Inject internal constructor(
             ),
         )
 
-    /** Removes every profile [source] created, e.g. when the MDM clears the payload. Null when there were none. */
+    /** Removes every profile and group [source] created, e.g. when the MDM clears the payload. Null when there were none. */
     suspend fun removeAll(source: ProfileSource, label: String): ImportRecord? = mutex.withLock {
         val gone = profiles.observeAll().first().filter { it.source == source }
-        if (gone.isEmpty()) return@withLock null
+        val goneGroups = groups.observeAll().first().filter { it.source == source }
+        if (gone.isEmpty() && goneGroups.isEmpty()) return@withLock null
         profiles.applyImport(emptyList(), gone.map { it.id })
+        groups.applyImport(emptyList(), goneGroups.map { it.id })
         gone.flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
-        reconnectIfAffected(emptySet(), gone.map { it.id }.toSet())
+        reconnectIfAffected(emptySet(), gone.map { it.id }.toSet(), emptySet(), goneGroups.map { it.id }.toSet())
         history.add(
             ImportRecord(
                 fileName = label, source = source, sha256 = "", importedAt = Instant.now(),
-                status = ImportStatus.SUCCESS, profilesRemoved = gone.size,
+                status = ImportStatus.SUCCESS, profilesRemoved = gone.size, groupsRemoved = goneGroups.size,
             ),
         )
     }
@@ -128,7 +134,7 @@ class ImportPipeline @Inject internal constructor(
             .map { if (managed) it.copy(profile = it.profile.copy(locked = true)) else it }
             .filter { draft ->
                 val id = draft.profile.id
-                val problem = conflict(existing[id], source)
+                val problem = conflict(existing[id]?.source, source, "profile")
                     ?: "${draft.profile.protocol.label()} is not allowed by your organization".takeUnless { protocols.allows(draft.profile.protocol) }
                 if (problem != null) errors += "Profile '$id': $problem"
                 problem == null
@@ -157,15 +163,44 @@ class ImportPipeline @Inject internal constructor(
         // The replaced and removed profiles' old secrets are no longer referenced.
         (changed.mapNotNull { existing[it.profile.id] } + removed).flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
 
-        parsed.defaultProfileId?.let { id ->
-            val known = accepted.any { it.profile.id == id } || existing[id]?.takeIf { it !in removed } != null
-            if (known) defaults.setDefaultProfile(id) else warnings += "settings.defaultConnectTarget: there is no profile '$id'"
+        // Groups: same precedence rules. A member may come from another source, now or later.
+        val profileIds = (existing.keys - removed.map { it.id }.toSet()) + accepted.map { it.profile.id }
+        val existingGroups = groups.observeAll().first().associateBy { it.id }
+        val acceptedGroups = parsed.groups
+            .map { if (managed) it.copy(locked = true) else it }
+            .filter { group ->
+                val problem = conflict(existingGroups[group.id]?.source, source, "group")
+                if (problem != null) errors += "Failover group '${group.id}': $problem"
+                problem == null
+            }
+        acceptedGroups.forEach { group ->
+            group.profileIds.filter { it !in profileIds }.forEach { warnings += "Failover group '${group.id}': there is no profile '$it' yet" }
         }
-        reconnectIfAffected(changed.map { it.profile.id }.toSet(), removed.map { it.id }.toSet())
+        val changedGroups = acceptedGroups.filter { existingGroups[it.id] != it }
+        val removedGroups = if (managed || parsed.mode == ImportMode.REPLACE) {
+            existingGroups.values.filter { it.source == source && it.id !in parsed.mentionedGroupIds }
+        } else {
+            emptyList()
+        }
+        groups.applyImport(changedGroups, removedGroups.map { it.id })
+
+        parsed.defaultTarget?.let { target ->
+            val known = when (target) {
+                is ConnectTarget.Single -> target.profileId in profileIds
+                is ConnectTarget.Group -> acceptedGroups.any { it.id == target.groupId } ||
+                    existingGroups[target.groupId]?.takeIf { it !in removedGroups } != null
+            }
+            if (known) settings.setDefaultTarget(target) else warnings += "settings.defaultConnectTarget: there is no ${target.key.replace(':', ' ')}"
+        }
+        parsed.killSwitch?.let { settings.setKillSwitch(it) }
+        reconnectIfAffected(
+            changed.map { it.profile.id }.toSet(), removed.map { it.id }.toSet(),
+            changedGroups.map { it.id }.toSet(), removedGroups.map { it.id }.toSet(),
+        )
 
         val status = when {
             errors.isEmpty() -> ImportStatus.SUCCESS
-            accepted.isEmpty() && removed.isEmpty() -> ImportStatus.FAILED
+            accepted.isEmpty() && removed.isEmpty() && acceptedGroups.isEmpty() && removedGroups.isEmpty() -> ImportStatus.FAILED
             else -> ImportStatus.PARTIAL
         }
         return base.copy(
@@ -173,16 +208,18 @@ class ImportPipeline @Inject internal constructor(
             profilesImported = changed.size,
             profilesUnchanged = unchanged.size,
             profilesRemoved = removed.size,
+            groupsChanged = changedGroups.size,
+            groupsRemoved = removedGroups.size,
             errors = errors,
             warnings = warnings,
         )
     }
 
-    /** Why [source] may not write over [current], or null when it may. */
-    private fun conflict(current: Profile?, source: ProfileSource): String? = when {
-        current == null || current.source == source -> null
-        current.source == ProfileSource.USER -> "this id belongs to a profile created on this device, so it was not changed"
-        source.rank() > current.source.rank() -> null
+    /** Why [source] may not write over a [what] from [current], or null when it may. */
+    private fun conflict(current: ProfileSource?, source: ProfileSource, what: String): String? = when {
+        current == null || current == source -> null
+        current == ProfileSource.USER -> "this id belongs to a $what created on this device, so it was not changed"
+        source.rank() > current.rank() -> null
         else -> "this id is set by your organization's managed configuration, which takes precedence"
     }
 
@@ -194,15 +231,21 @@ class ImportPipeline @Inject internal constructor(
         return old.settings.withSecrets(oldValues) == new.settings.withSecrets(draft.secrets)
     }
 
-    private fun reconnectIfAffected(changed: Set<String>, removed: Set<String>) {
-        val active = when (val state = connection.state.value) {
+    /** A session on a removed profile or group ends; one on a changed profile or group restarts. */
+    private fun reconnectIfAffected(changed: Set<String>, removed: Set<String>, changedGroups: Set<String>, removedGroups: Set<String>) {
+        val state = connection.state.value
+        val active = when (state) {
             is TunnelState.Connected -> state.profileId
             is TunnelState.Connecting -> state.profileId
             else -> return
         }
-        when (active) {
-            in removed -> connection.disconnect()
-            in changed -> connection.connect(ConnectTarget.Single(active))
+        val group = state.groupId
+        when {
+            group != null && group in removedGroups -> connection.disconnect()
+            group != null && (group in changedGroups || active in changed || active in removed) -> connection.connect(ConnectTarget.Group(group))
+            group != null -> Unit
+            active in removed -> connection.disconnect()
+            active in changed -> connection.connect(ConnectTarget.Single(active))
         }
     }
 }
@@ -226,5 +269,8 @@ private fun sha256(bytes: ByteArray): String =
 @InstallIn(SingletonComponent::class)
 internal object ImporterModule {
     @Provides
-    fun defaultProfileStore(settings: SettingsRepository) = DefaultProfileStore { settings.setDefaultProfile(it) }
+    fun importSettingsStore(settings: SettingsRepository) = object : ImportSettingsStore {
+        override suspend fun setDefaultTarget(target: ConnectTarget) = settings.setDefaultTarget(target)
+        override suspend fun setKillSwitch(enabled: Boolean) = settings.setKillSwitch(enabled)
+    }
 }

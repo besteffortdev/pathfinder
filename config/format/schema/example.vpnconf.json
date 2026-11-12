@@ -70,6 +70,6 @@
       { "id": "block-telemetry", "action": "block", "destination": "telemetry.example.com", "priority": 10 }
     ],
     "dnsFilter": { "enabled": true, "mode": "upstream_filtering_dns", "upstream": ["https://dns.adguard-dns.com/dns-query"] },
-    "settings": { "killSwitch": true, "defaultConnectTarget": "profile:wg-montreal-1", "autoConnectOnBoot": true }
+    "settings": { "killSwitch": true, "defaultConnectTarget": "group:default", "autoConnectOnBoot": true }
   }
 }

@@ -1,7 +1,10 @@
 package com.example.pathfinder_vpn.config.managed
 
+import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Protocol
+import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -21,26 +24,40 @@ class PolicyParserTest {
                 "provisioning_payload" to " {\"format\":\"vpn-provisioning\"} ",
                 "provisioning_directory" to "/storage/emulated/0/Corp/Vpn",
                 "delete_after_import" to false,
-                "default_connect_target" to "profile:wg-1",
+                "default_connect_target" to "group:auto",
                 "auto_connect_on_boot" to true,
                 "allow_user_profiles" to false,
                 "allow_profile_switch" to false,
                 "allow_user_disconnect" to false,
                 "allowed_protocols" to arrayOf("wireguard", "ikev2"),
                 "theme" to "dark",
+                "kill_switch" to "on_locked",
+                "split_tunnel_app_mode" to "exclude",
+                "split_tunnel_packages" to "com.bank.app, com.example.tv\ncom.example.games",
+                "excluded_routes" to "192.168.0.0/16; fd00::/8",
+                "allow_lan" to true,
+                "health_check_url" to "https://intranet.example.com/204",
+                "failover_connect_timeout_sec" to 20,
             ),
         )
         val expected = ManagedPolicy(
             provisioningPayload = "{\"format\":\"vpn-provisioning\"}",
             provisioningDirectory = "/storage/emulated/0/Corp/Vpn",
             deleteAfterImport = false,
-            defaultProfileId = "wg-1",
+            defaultTarget = ConnectTarget.Group("auto"),
             autoConnectOnBoot = true,
             allowUserProfiles = false,
             allowProfileSwitch = false,
             allowUserDisconnect = false,
             allowedProtocols = setOf(Protocol.WIREGUARD, Protocol.IKEV2),
             theme = ThemeMode.DARK,
+            killSwitch = KillSwitchMode.ON_LOCKED,
+            splitTunnelAppMode = SplitTunnel.AppMode.EXCLUDE,
+            splitTunnelPackages = listOf("com.bank.app", "com.example.tv", "com.example.games"),
+            excludedRoutes = listOf("192.168.0.0/16", "fd00::/8"),
+            allowLan = true,
+            healthCheckUrl = "https://intranet.example.com/204",
+            failoverConnectTimeoutSec = 20,
         )
         assertEquals(ParsedPolicy(expected), parsed)
     }
@@ -58,6 +75,12 @@ class PolicyParserTest {
                 "allow_user_disconnect" to true,
                 "allowed_protocols" to emptyArray<String>(),
                 "theme" to "user",
+                "kill_switch" to "user",
+                "split_tunnel_app_mode" to "user",
+                "split_tunnel_packages" to "",
+                "excluded_routes" to "",
+                "allow_lan" to false,
+                "failover_connect_timeout_sec" to 0,
             ),
         )
         assertEquals(ParsedPolicy(ManagedPolicy(deleteAfterImport = true)), parsed)
@@ -70,19 +93,32 @@ class PolicyParserTest {
                 "provisioning_payload" to "   ",
                 "provisioning_directory" to "Documents/Vpn",
                 "allow_user_profiles" to "false",
-                "default_connect_target" to "group:auto",
+                "default_connect_target" to "auto",
                 "allowed_protocols" to arrayOf("pptp"),
                 "theme" to "blue",
+                "kill_switch" to "always",
+                "split_tunnel_packages" to "com.ok.app not-a-package",
+                "excluded_routes" to "10.0.0.0/8 lan",
+                "health_check_url" to "ftp://x",
+                "failover_connect_timeout_sec" to 400,
             ),
         )
-        assertEquals(ManagedPolicy(), parsed.policy)
+        assertEquals(
+            ManagedPolicy(splitTunnelPackages = listOf("com.ok.app"), excludedRoutes = listOf("10.0.0.0/8")),
+            parsed.policy,
+        )
         assertEquals(
             listOf(
                 "allow_user_profiles must be true or false",
-                "default_connect_target: failover groups are not supported yet",
+                "default_connect_target must be profile:<id> or group:<id>",
                 "provisioning_directory must be an absolute path",
                 "allowed_protocols: unknown protocol 'pptp'",
                 "theme: unknown value 'blue'",
+                "kill_switch: unknown value 'always'",
+                "split_tunnel_packages: 'not-a-package' is not a package name",
+                "excluded_routes: 'lan' is not a CIDR route",
+                "health_check_url must be an http:// or https:// URL",
+                "failover_connect_timeout_sec must be from 1 to 300",
             ).sorted(),
             parsed.problems.sorted(),
         )

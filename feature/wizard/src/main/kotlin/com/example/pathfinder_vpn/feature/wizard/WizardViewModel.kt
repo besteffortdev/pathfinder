@@ -169,7 +169,7 @@ class WizardViewModel @Inject constructor(
             try {
                 val profile = conf.toProfile(state.name.trim())
                 profiles.upsert(profile)
-                settings.setDefaultProfile(profile.id)
+                settings.setDefaultTarget(ConnectTarget.Single(profile.id))
                 uiState = uiState.copy(saved = WizardUiState.Saved(profile.id, state.connectAfterSave && canConnectNow.value))
             } catch (e: CancellationException) {
                 throw e

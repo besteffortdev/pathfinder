@@ -1,15 +1,20 @@
 package com.example.pathfinder_vpn.config.managed
 
+import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Protocol
+import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
 
 data class ParsedPolicy(val policy: ManagedPolicy, val problems: List<String> = emptyList())
 
 /**
  * Managed configuration bundle -> policy. Keys match app/src/main/res/xml/app_restrictions.xml.
  * A key the MDM did not set is absent, so it keeps the unmanaged default. A bad value is ignored
- * and reported, never fatal.
+ * and reported, never fatal. Choice keys default to "user", which means "not managed", so an MDM
+ * that sends every key with its default locks nothing.
  */
 object PolicyParser {
     const val PROVISIONING_PAYLOAD = "provisioning_payload"
@@ -22,7 +27,15 @@ object PolicyParser {
     const val ALLOW_USER_DISCONNECT = "allow_user_disconnect"
     const val ALLOWED_PROTOCOLS = "allowed_protocols"
     const val THEME = "theme"
+    const val KILL_SWITCH = "kill_switch"
+    const val SPLIT_TUNNEL_APP_MODE = "split_tunnel_app_mode"
+    const val SPLIT_TUNNEL_PACKAGES = "split_tunnel_packages"
+    const val EXCLUDED_ROUTES = "excluded_routes"
+    const val ALLOW_LAN = "allow_lan"
+    const val HEALTH_CHECK_URL = "health_check_url"
+    const val FAILOVER_CONNECT_TIMEOUT_SEC = "failover_connect_timeout_sec"
 
+    private const val USER = "user"
     private val PROTOCOLS = mapOf(
         "wireguard" to Protocol.WIREGUARD,
         "openvpn" to Protocol.OPENVPN,
@@ -30,6 +43,14 @@ object PolicyParser {
         "sslvpn" to Protocol.SSL_VPN,
     )
     private val THEMES = mapOf("system" to ThemeMode.SYSTEM, "light" to ThemeMode.LIGHT, "dark" to ThemeMode.DARK)
+    private val KILL_SWITCHES = mapOf("off" to KillSwitchMode.OFF, "on" to KillSwitchMode.ON, "on_locked" to KillSwitchMode.ON_LOCKED)
+    private val APP_MODES = mapOf(
+        "all" to SplitTunnel.AppMode.ALL,
+        "include_only" to SplitTunnel.AppMode.INCLUDE_ONLY,
+        "exclude" to SplitTunnel.AppMode.EXCLUDE,
+    )
+    private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+    private val SEPARATORS = Regex("[\\s,;]+")
 
     fun parse(values: Map<String, Any?>): ParsedPolicy {
         val problems = mutableListOf<String>()
@@ -46,12 +67,17 @@ object PolicyParser {
             else -> null.also { problems += "$key must be true or false" }
         }
 
-        val target = string(DEFAULT_CONNECT_TARGET)
-        val defaultProfile = when {
-            target == null -> null
-            target.startsWith("profile:") && target.length > "profile:".length -> target.removePrefix("profile:")
-            target.startsWith("group:") -> null.also { problems += "$DEFAULT_CONNECT_TARGET: failover groups are not supported yet" }
-            else -> null.also { problems += "$DEFAULT_CONNECT_TARGET must be profile:<id> or group:<id>" }
+        fun <T> choice(key: String, choices: Map<String, T>): T? = string(key)?.takeIf { it != USER }
+            ?.let { choices[it] ?: null.also { _ -> problems += "$key: unknown value '$it'" } }
+
+        /** A list typed into one text field: commas, semicolons, spaces or new lines between items. */
+        fun list(key: String, valid: (String) -> Boolean, what: String): List<String> =
+            string(key)?.split(SEPARATORS)?.filter { it.isNotEmpty() }
+                ?.filter { valid(it).also { ok -> if (!ok) problems += "$key: '$it' is not $what" } }
+                .orEmpty()
+
+        val target = string(DEFAULT_CONNECT_TARGET)?.let {
+            ConnectTarget.parse(it) ?: null.also { problems += "$DEFAULT_CONNECT_TARGET must be profile:<id> or group:<id>" }
         }
         val directory = string(PROVISIONING_DIRECTORY)?.takeIf {
             it.startsWith("/").also { absolute -> if (!absolute) problems += "$PROVISIONING_DIRECTORY must be an absolute path" }
@@ -64,21 +90,35 @@ object PolicyParser {
             }.toSet().takeIf { it.isNotEmpty() }
             else -> null.also { problems += "$ALLOWED_PROTOCOLS must be a list" }
         }
-        // "user" is the declared default, so an MDM that sends every key does not lock the theme.
-        val theme = string(THEME)?.takeIf { it != "user" }
-            ?.let { THEMES[it] ?: null.also { _ -> problems += "$THEME: unknown value '$it'" } }
+        val healthUrl = string(HEALTH_CHECK_URL)?.takeIf {
+            (it.startsWith("https://") || it.startsWith("http://"))
+                .also { ok -> if (!ok) problems += "$HEALTH_CHECK_URL must be an http:// or https:// URL" }
+        }
+        val timeout = when (val value = values[FAILOVER_CONNECT_TIMEOUT_SEC]) {
+            null -> null
+            0 -> null // the declared default: keep each group's own
+            is Int -> value.takeIf { it in 1..300 } ?: null.also { problems += "$FAILOVER_CONNECT_TIMEOUT_SEC must be from 1 to 300" }
+            else -> null.also { problems += "$FAILOVER_CONNECT_TIMEOUT_SEC must be a number" }
+        }
 
         val policy = ManagedPolicy(
             provisioningPayload = string(PROVISIONING_PAYLOAD),
             provisioningDirectory = directory,
             deleteAfterImport = bool(DELETE_AFTER_IMPORT),
-            defaultProfileId = defaultProfile,
+            defaultTarget = target,
             autoConnectOnBoot = bool(AUTO_CONNECT_ON_BOOT) ?: false,
             allowUserProfiles = bool(ALLOW_USER_PROFILES) ?: true,
             allowProfileSwitch = bool(ALLOW_PROFILE_SWITCH) ?: true,
             allowUserDisconnect = bool(ALLOW_USER_DISCONNECT) ?: true,
             allowedProtocols = protocols,
-            theme = theme,
+            theme = choice(THEME, THEMES),
+            killSwitch = choice(KILL_SWITCH, KILL_SWITCHES),
+            splitTunnelAppMode = choice(SPLIT_TUNNEL_APP_MODE, APP_MODES),
+            splitTunnelPackages = list(SPLIT_TUNNEL_PACKAGES, PACKAGE::matches, "a package name"),
+            excludedRoutes = list(EXCLUDED_ROUTES, RouteCalculator::isCidr, "a CIDR route"),
+            allowLan = bool(ALLOW_LAN) ?: false,
+            healthCheckUrl = healthUrl,
+            failoverConnectTimeoutSec = timeout,
         )
         return ParsedPolicy(policy, problems)
     }

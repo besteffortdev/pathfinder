@@ -7,14 +7,19 @@ import android.net.VpnService
 import android.util.Log
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
 import com.example.pathfinder_vpn.config.importer.ProtocolPolicy
+import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.TunnelState
-import com.example.pathfinder_vpn.core.model.effectiveDefaultProfileId
+import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
+import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import com.example.pathfinder_vpn.tunnel.orchestrator.DefaultTargetSource
+import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelPolicy
+import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelPolicySource
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -33,7 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Acts on the parts of the policy that change stored state: the inline payload and the default target. */
+/** Acts on the parts of the policy that change stored state: the inline payload, the default target and the kill switch. */
 @Singleton
 class ManagedPolicyApplier @Inject internal constructor(
     private val repository: ManagedPolicyRepository,
@@ -45,12 +50,13 @@ class ManagedPolicyApplier @Inject internal constructor(
     fun start() {
         scope.launch {
             repository.policy
-                .map { it.provisioningPayload to it.defaultProfileId }
+                .map { Triple(it.provisioningPayload, it.defaultTarget, it.killSwitch) }
                 .distinctUntilChanged()
-                .collect { (payload, defaultProfileId) ->
+                .collect { (payload, defaultTarget, killSwitch) ->
                     try {
                         applyPayload(payload)
-                        applyDefault(defaultProfileId)
+                        applyDefault(defaultTarget)
+                        applyKillSwitch(killSwitch)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -72,12 +78,19 @@ class ManagedPolicyApplier @Inject internal constructor(
     /**
      * A new managed default is pushed once into the stored choice, so it takes effect even when
      * switching is allowed; the user may still switch afterwards. When switching is not allowed,
-     * [effectiveDefaultProfileId] enforces it anyway.
+     * [effectiveDefaultTarget] enforces it anyway.
      */
-    private suspend fun applyDefault(profileId: String?) {
-        if (settings.settings.first().appliedManagedDefault == profileId) return
-        if (profileId != null) settings.setDefaultProfile(profileId)
-        settings.setAppliedManagedDefault(profileId)
+    private suspend fun applyDefault(target: ConnectTarget?) {
+        if (settings.settings.first().appliedManagedDefault == target?.key) return
+        if (target != null) settings.setDefaultTarget(target)
+        settings.setAppliedManagedDefault(target?.key)
+    }
+
+    /** off and on set the user's switch once; on_locked is enforced by [effectiveKillSwitch]. */
+    private suspend fun applyKillSwitch(mode: KillSwitchMode?) {
+        if (settings.settings.first().appliedManagedKillSwitch == mode?.name) return
+        if (mode == KillSwitchMode.OFF || mode == KillSwitchMode.ON) settings.setKillSwitch(mode == KillSwitchMode.ON)
+        settings.setAppliedManagedKillSwitch(mode?.name)
     }
 
     private companion object {
@@ -86,15 +99,41 @@ class ManagedPolicyApplier @Inject internal constructor(
     }
 }
 
-/** The profile Home shows as selected, for always-on and the QS tile. */
+/** The target Home shows as selected, for always-on and the QS tile. */
 internal class PolicyDefaultTarget @Inject constructor(
     private val settings: SettingsRepository,
     private val profiles: ProfileRepository,
+    private val groups: FailoverGroupRepository,
     private val repository: ManagedPolicyRepository,
 ) : DefaultTargetSource {
-    override suspend fun defaultTarget(): ConnectTarget? =
-        effectiveDefaultProfileId(profiles.observeAll().first(), settings.settings.first().defaultProfileId, repository.policy.value)
-            ?.let(ConnectTarget::Single)
+    override suspend fun defaultTarget(): ConnectTarget? = effectiveDefaultTarget(
+        profiles.observeAll().first(),
+        groups.observeAll().first(),
+        settings.settings.first().defaultTarget,
+        repository.policy.value,
+    )
+}
+
+/** Settings and managed policy, as each connection attempt needs them. */
+internal class ManagedTunnelPolicy @Inject constructor(
+    private val settings: SettingsRepository,
+    private val repository: ManagedPolicyRepository,
+) : TunnelPolicySource {
+    override suspend fun current(): TunnelPolicy {
+        val user = settings.settings.first()
+        val policy = repository.policy.value
+        return TunnelPolicy(
+            killSwitch = effectiveKillSwitch(user, policy),
+            blockOnStop = user.blockOnStop,
+            splitAppMode = policy.splitTunnelAppMode,
+            splitPackages = policy.splitTunnelPackages,
+            excludedRoutes = policy.excludedRoutes,
+            allowLan = policy.allowLan,
+            healthCheckUrl = policy.healthCheckUrl,
+            connectTimeoutSec = policy.failoverConnectTimeoutSec,
+            allowedProtocols = policy.allowedProtocols,
+        )
+    }
 }
 
 /** auto_connect_on_boot. Always-on VPN set by the MDM is the stronger option; this covers the rest. */
@@ -128,6 +167,9 @@ internal abstract class ManagedModule {
 
     @Binds
     abstract fun defaultTarget(impl: PolicyDefaultTarget): DefaultTargetSource
+
+    @Binds
+    abstract fun tunnelPolicy(impl: ManagedTunnelPolicy): TunnelPolicySource
 
     companion object {
         @Provides

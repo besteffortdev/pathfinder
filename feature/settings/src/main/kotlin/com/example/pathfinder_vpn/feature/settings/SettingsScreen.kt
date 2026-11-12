@@ -1,6 +1,14 @@
 package com.example.pathfinder_vpn.feature.settings
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import com.example.pathfinder_vpn.core.model.KillSwitchMode
+import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
+import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
+import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -46,9 +54,11 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     policyRepository: ManagedPolicyRepository,
+    systemVpn: SystemVpnStatus,
 ) : ViewModel() {
     val policy: StateFlow<ManagedPolicy> = policyRepository.policy
     val problems: StateFlow<List<String>> = policyRepository.problems
+    val system: StateFlow<SystemVpn?> = systemVpn.state
 
     val settings: StateFlow<AppSettings> =
         repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -60,6 +70,15 @@ class SettingsViewModel @Inject constructor(
     fun setDynamicColor(enabled: Boolean) {
         viewModelScope.launch { repository.setDynamicColor(enabled) }
     }
+
+    fun setKillSwitch(enabled: Boolean) {
+        if (policy.value.killSwitch == KillSwitchMode.ON_LOCKED) return
+        viewModelScope.launch { repository.setKillSwitch(enabled) }
+    }
+
+    fun setBlockOnStop(enabled: Boolean) {
+        viewModelScope.launch { repository.setBlockOnStop(enabled) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,6 +87,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val problems by viewModel.problems.collectAsStateWithLifecycle()
+    val system by viewModel.system.collectAsStateWithLifecycle()
     val theme = policy.theme ?: settings.theme
 
     Scaffold(
@@ -120,8 +140,63 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 Text("Dynamic color (Android 12+)")
                 Switch(checked = settings.dynamicColor, onCheckedChange = null)
             }
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
             ManagedSection(policy, problems)
         }
+    }
+}
+
+/** Design section 7.1: the app kill switch, and the system's always-on and lockdown, which only the system sets. */
+@Composable
+private fun KillSwitchSection(
+    settings: AppSettings,
+    policy: ManagedPolicy,
+    system: SystemVpn?,
+    onKillSwitch: (Boolean) -> Unit,
+    onBlockOnStop: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val killSwitch = effectiveKillSwitch(settings, policy)
+    val locked = policy.killSwitch == KillSwitchMode.ON_LOCKED
+    Text("Kill switch", style = MaterialTheme.typography.titleMedium)
+    SwitchRow("Block traffic while reconnecting or failing over", killSwitch, enabled = !locked, onChange = onKillSwitch)
+    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    SwitchRow("Stay blocked when no profile works, until you disconnect", settings.blockOnStop, enabled = killSwitch, onChange = onBlockOnStop)
+
+    Text("System VPN settings", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+    Text(
+        when (system) {
+            null -> "Always-on VPN and \"Block connections without VPN\" are shown once the VPN has run."
+            else -> listOf(
+                if (system.alwaysOn) "Always-on VPN: on" else "Always-on VPN: off",
+                if (system.lockdown) "Block connections without VPN: on" else "Block connections without VPN: off",
+            ).joinToString("\n")
+        },
+    )
+    if (system?.lockdown != true) {
+        Text(
+            "The strongest protection: Android blocks all traffic whenever the VPN is down, even if this app stops.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
+        Text("Open Android VPN settings")
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
@@ -141,11 +216,29 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     "Profiles are provided by the MDM".takeIf { provisioningPayload != null },
     provisioningDirectory?.let { "Provisioning folder: $it" },
     deleteAfterImport?.let { if (it) "Imported files are deleted" else "Imported files are kept in processed/" },
-    defaultProfileId?.let { "Default profile: $it" },
+    defaultTarget?.let { "Default connection: ${it.key}" },
     "Connects automatically after a restart".takeIf { autoConnectOnBoot },
     "Adding profiles is not allowed".takeUnless { allowUserProfiles },
     "Switching profiles is not allowed".takeUnless { allowProfileSwitch },
     "Disconnecting is not allowed".takeUnless { allowUserDisconnect },
     allowedProtocols?.let { protocols -> "Allowed protocols: " + protocols.sorted().joinToString { it.label() } },
     theme?.let { "Theme: ${it.name.lowercase()}" },
+    killSwitch?.let {
+        when (it) {
+            KillSwitchMode.OFF -> "Kill switch initially off"
+            KillSwitchMode.ON -> "Kill switch initially on"
+            KillSwitchMode.ON_LOCKED -> "Kill switch always on"
+        }
+    },
+    splitTunnelAppMode?.let {
+        when (it) {
+            SplitTunnel.AppMode.ALL -> "Every app uses the VPN"
+            SplitTunnel.AppMode.INCLUDE_ONLY -> "Only these apps use the VPN: ${splitTunnelPackages.joinToString()}"
+            SplitTunnel.AppMode.EXCLUDE -> "These apps bypass the VPN: ${splitTunnelPackages.joinToString()}"
+        }
+    },
+    excludedRoutes.takeIf { it.isNotEmpty() }?.let { "Addresses outside the VPN: ${it.joinToString()}" },
+    "LAN access allowed".takeIf { allowLan },
+    healthCheckUrl?.let { "Health check: $it" },
+    failoverConnectTimeoutSec?.let { "$it s per connection attempt" },
 )

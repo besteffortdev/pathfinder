@@ -1,41 +1,53 @@
 package com.example.pathfinder_vpn.tunnel.orchestrator
 
 import android.os.ParcelFileDescriptor
+import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FailoverGroup
+import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.SecretRef
+import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.tunnel.api.EngineRegistry
 import com.example.pathfinder_vpn.tunnel.api.EngineState
 import com.example.pathfinder_vpn.tunnel.api.EngineStats
+import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
 import com.example.pathfinder_vpn.tunnel.api.TunnelEngine
 import java.time.Instant
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
 
 class DefaultConnectionManagerTest {
-    private val profile = Profile(
-        id = "p1",
-        name = "Test",
-        protocol = Protocol.WIREGUARD,
+    private fun profile(id: String, protocol: Protocol = Protocol.WIREGUARD) = Profile(
+        id = id,
+        name = id.uppercase(),
+        protocol = protocol,
         source = ProfileSource.USER,
         locked = false,
         network = NetworkOptions(),
         settings = ProtocolSettings.WireGuard(SecretRef("k"), listOf("10.0.0.2/32"), peers = emptyList()),
         updatedAt = Instant.EPOCH,
     )
+
+    private val all = listOf(profile("p1"), profile("p2"), profile("o1", Protocol.OPENVPN))
 
     private class RecordingHost : TunnelHost {
         var starts = 0
@@ -44,94 +56,177 @@ class DefaultConnectionManagerTest {
         override fun stop() { stops++ }
     }
 
-    private class StubEngine(private val result: Result<Unit>) : TunnelEngine {
-        var stopped = false
+    /** Fails for the profile ids in [failing]. */
+    private class StubEngine(private val failing: Set<String> = emptySet()) : TunnelEngine {
+        var stops = 0
+        val started = mutableListOf<String>()
         override val protocol = Protocol.WIREGUARD
         override val state = MutableStateFlow<EngineState>(EngineState.Idle)
-        override suspend fun start(profile: Profile, tun: TunFdProvider) = result
-        override suspend fun stop() { stopped = true }
+        override suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit> {
+            started += profile.id
+            return if (profile.id in failing) Result.failure(IllegalStateException("handshake timed out")) else Result.success(Unit)
+        }
+        override suspend fun stop() { stops++ }
         override suspend fun statistics(): EngineStats? = null
     }
 
     private val profiles = object : ProfileRepository {
-        override fun observeAll(): Flow<List<Profile>> = flowOf(listOf(profile))
-        override suspend fun get(id: String) = profile.takeIf { it.id == id }
+        override fun observeAll(): Flow<List<Profile>> = flowOf(all)
+        override suspend fun get(id: String) = all.firstOrNull { it.id == id }
         override suspend fun upsert(profile: Profile) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun applyImport(upsert: List<Profile>, delete: List<String>) = Unit
     }
 
-    private val tun = object : TunFdProvider {
+    private val group = FailoverGroup("g", "Auto", listOf("gone", "o1", "p1", "p2"), FailoverPolicy(loop = false), ProfileSource.USER, false)
+
+    private val groups = object : FailoverGroupRepository {
+        override fun observeAll(): Flow<List<FailoverGroup>> = flowOf(listOf(group))
+        override suspend fun get(id: String) = group.takeIf { it.id == id }
+        override suspend fun upsert(group: FailoverGroup) = Unit
+        override suspend fun delete(id: String) = Unit
+        override suspend fun applyImport(upsert: List<FailoverGroup>, delete: List<String>) = Unit
+    }
+
+    private class RecordingTun : HostTun {
+        val events = mutableListOf<String>()
         override fun establish(config: TunConfig): ParcelFileDescriptor = error("not used")
         override fun protect(socketFd: Int) = true
+        override fun block(config: TunConfig) { events += "block" }
+        override fun release() { events += "release" }
+    }
+
+    private val healthy = object : HealthMonitor {
+        override suspend fun verify(engine: TunnelEngine, check: HealthCheck) = Unit
+        override suspend fun watch(engine: TunnelEngine, check: HealthCheck): String = awaitCancellation()
+    }
+
+    private val network = object : NetworkMonitor {
+        override val available = MutableStateFlow(true)
     }
 
     private val host = RecordingHost()
+    private val tun = RecordingTun()
     private var defaultTarget: ConnectTarget? = null
+    private var policy = TunnelPolicy(allowedProtocols = setOf(Protocol.WIREGUARD))
 
-    private fun manager(engine: TunnelEngine) =
-        DefaultConnectionManager(EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, host) { defaultTarget }
+    private fun manager(engine: TunnelEngine) = DefaultConnectionManager(
+        EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, groups, host, { defaultTarget }, { policy }, healthy, network,
+    )
+
+    /** A session that connects never returns from start(). */
+    private fun TestScope.startInBackground(manager: DefaultConnectionManager) {
+        backgroundScope.launch { manager.start(tun) }
+        runCurrent()
+    }
 
     @Test
     fun `connect starts the host and the engine brings the profile up`() = runTest {
-        val manager = manager(StubEngine(Result.success(Unit)))
+        val manager = manager(StubEngine())
 
         manager.connect(ConnectTarget.Single("p1"))
         assertEquals(1, host.starts)
-        manager.start(tun)
+        startInBackground(manager)
 
         val state = assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
         assertEquals("p1", state.profileId)
         assertEquals(0, host.stops)
+        assertEquals(listOf("release"), tun.events)
     }
 
     @Test
-    fun `engine failure becomes an error, releases the engine and stops the host`() = runTest {
-        val engine = StubEngine(Result.failure(IllegalStateException("handshake timed out")))
+    fun `a single profile that fails to connect is an error, releases the engine and stops the host`() = runTest {
+        val engine = StubEngine(failing = setOf("p1"))
         val manager = manager(engine)
 
         manager.connect(ConnectTarget.Single("p1"))
         manager.start(tun)
 
-        assertEquals(TunnelState.Error("p1", "handshake timed out"), manager.state.value)
-        assertEquals(true, engine.stopped)
+        assertEquals(TunnelState.Error("p1", "P1: handshake timed out"), manager.state.value)
+        assertEquals(true, engine.stops > 0)
         assertEquals(1, host.stops)
     }
 
     @Test
-    fun `unknown profile is an error`() = runTest {
-        val manager = manager(StubEngine(Result.success(Unit)))
+    fun `targets that cannot connect are errors`() = runTest {
+        val manager = manager(StubEngine())
 
         manager.connect(ConnectTarget.Single("missing"))
         manager.start(tun)
-
         assertEquals(TunnelState.Error("missing", "Profile not found"), manager.state.value)
+
+        manager.connect(ConnectTarget.Single("o1"))
+        manager.start(tun)
+        assertEquals(TunnelState.Error("o1", "OpenVPN is not allowed by your organization"), manager.state.value)
+
+        manager.start(tun)
+        assertEquals(TunnelState.Error(null, "No connect target"), manager.state.value)
     }
 
     @Test
-    fun `always-on or tile start connects to the default profile`() = runTest {
+    fun `always-on or tile start connects to the default target`() = runTest {
         defaultTarget = ConnectTarget.Single("p1")
-        val manager = manager(StubEngine(Result.success(Unit)))
+        val manager = manager(StubEngine())
         manager.connectDefault()
-        manager.start(tun)
+        startInBackground(manager)
         assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
     }
 
     @Test
-    fun `profile network options win over what the engine negotiated`() {
-        val negotiated = TunConfig("s", listOf("10.0.0.2/32"), dnsServers = listOf("10.0.0.1"), mtu = 1280)
-        assertEquals(negotiated, negotiated.merge(NetworkOptions()))
-        val merged = negotiated.merge(NetworkOptions(dnsServers = listOf("1.1.1.1"), mtu = 1400))
-        assertEquals(listOf("1.1.1.1"), merged.dnsServers)
-        assertEquals(1400, merged.mtu)
+    fun `a group skips missing and disallowed profiles and fails over in order`() = runTest {
+        val engine = StubEngine(failing = setOf("p1"))
+        val manager = manager(engine)
+
+        manager.connect(ConnectTarget.Group("g"))
+        startInBackground(manager)
+
+        assertEquals(listOf("p1", "p2"), engine.started)
+        val state = assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+        assertEquals("p2", state.profileId)
+        assertEquals("g", state.groupId)
     }
 
     @Test
-    fun `service start without a target is an error`() = runTest {
-        val manager = manager(StubEngine(Result.success(Unit)))
+    fun `the kill switch blocks traffic between attempts and, with block on stop, after the end`() = runTest {
+        policy = TunnelPolicy(killSwitch = true, blockOnStop = true)
+        val manager = manager(StubEngine(failing = setOf("p1", "p2")))
 
+        manager.connect(ConnectTarget.Group("g"))
         manager.start(tun)
 
-        assertEquals(TunnelState.Error(null, "No connect target"), manager.state.value)
+        assertEquals(listOf("block", "block", "block"), tun.events)
+        assertEquals(TunnelState.Blocking("P2: handshake timed out"), manager.state.value)
+        assertEquals(0, host.stops)
+    }
+
+    @Test
+    fun `profile options win over the engine, and the managed policy over the profile`() {
+        val negotiated = TunConfig("s", listOf("10.0.0.2/32"), routes = listOf("0.0.0.0/0"), dnsServers = listOf("10.0.0.1"), mtu = 1280)
+        assertEquals(negotiated, negotiated.merge(NetworkOptions()))
+
+        val split = SplitTunnel(SplitTunnel.AppMode.EXCLUDE, listOf("com.bank"), excludedRoutes = listOf("192.0.2.0/24"))
+        val merged = negotiated.merge(NetworkOptions(dnsServers = listOf("1.1.1.1"), mtu = 1400, splitTunnel = split))
+        assertEquals(listOf("1.1.1.1"), merged.dnsServers)
+        assertEquals(1400, merged.mtu)
+        assertEquals(listOf("com.bank"), merged.disallowedApps)
+        assertEquals(listOf("192.0.2.0/24"), merged.excludedRoutes)
+
+        val managed = TunnelPolicy(splitAppMode = SplitTunnel.AppMode.INCLUDE_ONLY, splitPackages = listOf("com.mail"), allowLan = true)
+        val enforced = negotiated.merge(NetworkOptions(splitTunnel = split), managed)
+        assertEquals(listOf("com.mail"), enforced.allowedApps)
+        assertEquals(emptyList<String>(), enforced.disallowedApps)
+        assertEquals(listOf("192.0.2.0/24") + RouteCalculator.LAN, enforced.excludedRoutes)
+
+        val chosen = negotiated.merge(NetworkOptions(splitTunnel = SplitTunnel(includedRoutes = listOf("10.0.0.0/8"))))
+        assertEquals(listOf("10.0.0.0/8"), chosen.routes)
+        assertEquals(true, chosen.allowUnroutedFamilies)
+    }
+
+    @Test
+    fun `nudges go to a DNS server or an address inside the first IPv4 route`() {
+        assertEquals("10.0.0.1", TunConfig("s", emptyList(), dnsServers = listOf("10.0.0.1")).nudgeTarget())
+        assertEquals("10.8.0.1", TunConfig("s", emptyList(), routes = listOf("::/0", "10.8.0.0/16")).nudgeTarget())
+        assertEquals("1.1.1.1", TunConfig("s", emptyList(), routes = listOf("0.0.0.0/0")).nudgeTarget())
+        assertEquals("192.0.2.7", TunConfig("s", emptyList(), routes = listOf("192.0.2.7/32")).nudgeTarget())
     }
 }

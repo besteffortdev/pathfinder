@@ -15,9 +15,12 @@ import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTheme
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.feature.failover.GroupEditorScreen
+import com.example.pathfinder_vpn.feature.failover.GroupEditorViewModel
 import com.example.pathfinder_vpn.feature.home.HomeScreen
 import com.example.pathfinder_vpn.feature.importing.ImportScreen
 import com.example.pathfinder_vpn.feature.settings.SettingsScreen
+import com.example.pathfinder_vpn.feature.splittunnel.SplitTunnelScreen
 import com.example.pathfinder_vpn.feature.wizard.WizardScreen
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -46,10 +49,15 @@ class MainActivity : ComponentActivity() {
                             onOpenSettings = { navController.navigate("settings") },
                             onAddProfile = { navController.navigate("wizard") },
                             onOpenImport = { navController.navigate("import") },
+                            onOpenSplitTunnel = { navController.navigate("split/$it") },
+                            onEditGroup = { navController.navigate("group/${it ?: GroupEditorViewModel.NEW}") },
                         )
                     }
                     composable("import") { ImportScreen(onBack = { navController.popBackStack() }) }
                     composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+                    // Ids reach the view models through SavedStateHandle.
+                    composable("split/{profileId}") { SplitTunnelScreen(onDone = { navController.popBackStack() }) }
+                    composable("group/{groupId}") { GroupEditorScreen(onDone = { navController.popBackStack() }) }
                     composable("wizard") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
                 }
             }

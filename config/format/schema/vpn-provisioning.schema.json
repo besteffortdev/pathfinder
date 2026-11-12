@@ -38,10 +38,10 @@
         "mode": {
           "enum": ["merge", "replace"],
           "default": "merge",
-          "description": "merge: add or update profiles by id. replace: also remove profiles that earlier files imported and this one does not list. Profiles created on the device are never touched."
+          "description": "merge: add or update profiles and groups by id. replace: also remove profiles and groups that earlier files imported and this one does not list. Items created on the device are never touched."
         },
         "profiles": { "type": "array", "items": { "$ref": "#/$defs/profile" } },
-        "failoverGroups": { "type": "array", "description": "Reserved for a later version: currently ignored with a warning." },
+        "failoverGroups": { "type": "array", "items": { "$ref": "#/$defs/failoverGroup" } },
         "firewallRules": { "type": "array", "description": "Reserved for a later version: currently ignored with a warning." },
         "dnsFilter": { "type": "object", "description": "Reserved for a later version: currently ignored with a warning." },
         "settings": { "$ref": "#/$defs/settings" }
@@ -51,9 +51,47 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "defaultConnectTarget": { "type": "string", "pattern": "^(profile|group):.+$", "description": "profile:<id> is applied; group:<id> is reserved." },
-        "killSwitch": { "type": "boolean", "description": "Reserved: ignored with a warning." },
+        "defaultConnectTarget": { "type": "string", "pattern": "^(profile|group):.+$", "description": "What Home, the Quick Settings tile and always-on connect to." },
+        "killSwitch": { "type": "boolean", "description": "Sets the kill switch: traffic is blocked while reconnecting or failing over. The user can change it unless the managed configuration locks it." },
         "autoConnectOnBoot": { "type": "boolean", "description": "Reserved: ignored with a warning." }
+      }
+    },
+    "failoverGroup": {
+      "type": "object",
+      "required": ["id", "name", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "profiles": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+          "description": "Profile ids in priority order. Missing or disallowed profiles are skipped when connecting."
+        },
+        "locked": { "type": "boolean", "default": true, "description": "When true the user cannot edit or delete the group." },
+        "policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "connectTimeoutSec": { "type": "integer", "minimum": 1, "maximum": 300, "default": 15, "description": "Per attempt, health check included." },
+            "healthCheck": {
+              "type": "object",
+              "required": ["type"],
+              "additionalProperties": false,
+              "properties": {
+                "type": { "enum": ["handshake", "http", "dns"], "description": "handshake: the protocol's own liveness (WireGuard handshakes). http: GET url through the tunnel. dns: resolve hostname through the tunnel." },
+                "url": { "type": "string", "pattern": "^https?://" },
+                "expectStatus": { "type": "integer", "minimum": 100, "maximum": 599, "default": 204 },
+                "hostname": { "type": "string" }
+              }
+            },
+            "retriesPerProfile": { "type": "integer", "minimum": 1, "maximum": 10, "default": 1 },
+            "onRuntimeFailure": { "enum": ["next", "retry_same", "stop"], "default": "next", "description": "What to do when a connected profile stops working." },
+            "failBack": { "type": "boolean", "default": false, "description": "Periodically try higher-priority profiles again (briefly interrupts traffic)." },
+            "failBackIntervalSec": { "type": "integer", "minimum": 30, "maximum": 86400, "default": 300 },
+            "loop": { "type": "boolean", "default": true, "description": "Start over, with a growing pause, when every profile failed." }
+          }
+        }
       }
     },
     "profile": {

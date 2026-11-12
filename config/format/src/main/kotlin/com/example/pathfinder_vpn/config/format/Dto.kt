@@ -23,7 +23,7 @@ internal class EncryptionDto(val alg: String, val kid: String? = null, val enc: 
 internal class PayloadDto(
     val mode: ModeDto = ModeDto.MERGE,
     val profiles: List<JsonElement> = emptyList(),
-    val failoverGroups: JsonElement? = null,
+    val failoverGroups: List<JsonElement> = emptyList(),
     val firewallRules: JsonElement? = null,
     val dnsFilter: JsonElement? = null,
     val settings: SettingsDto? = null,
@@ -31,6 +31,35 @@ internal class PayloadDto(
 
 @Serializable
 internal enum class ModeDto { @SerialName("merge") MERGE, @SerialName("replace") REPLACE }
+
+@Serializable
+internal class FailoverGroupDto(
+    val id: String,
+    val name: String,
+    val profiles: List<String>,
+    val locked: Boolean = true,
+    val policy: FailoverPolicyDto = FailoverPolicyDto(),
+)
+
+@Serializable
+internal class FailoverPolicyDto(
+    val connectTimeoutSec: Int = 15,
+    val healthCheck: HealthCheckDto? = null,
+    val retriesPerProfile: Int = 1,
+    val onRuntimeFailure: RuntimeFailureDto = RuntimeFailureDto.NEXT,
+    val failBack: Boolean = false,
+    val failBackIntervalSec: Int = 300,
+    val loop: Boolean = true,
+)
+
+@Serializable
+internal class HealthCheckDto(val type: HealthTypeDto, val url: String? = null, val expectStatus: Int = 204, val hostname: String? = null)
+
+@Serializable
+internal enum class HealthTypeDto { @SerialName("handshake") HANDSHAKE, @SerialName("http") HTTP, @SerialName("dns") DNS }
+
+@Serializable
+internal enum class RuntimeFailureDto { @SerialName("next") NEXT, @SerialName("retry_same") RETRY_SAME, @SerialName("stop") STOP }
 
 @Serializable
 internal class SettingsDto(

@@ -1,8 +1,14 @@
 package com.example.pathfinder_vpn.tunnel.orchestrator
 
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.Protocol
+import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** What UI, widgets and the QS tile talk to. */
@@ -12,7 +18,7 @@ interface ConnectionManager {
     /** Caller must already hold VPN consent (VpnService.prepare() == null). */
     fun connect(target: ConnectTarget)
 
-    /** Connects to the profile selected on Home. Same consent requirement as [connect]. */
+    /** Connects to the target selected on Home. Same consent requirement as [connect]. */
     fun connectDefault()
     fun disconnect()
 }
@@ -23,11 +29,55 @@ interface TunnelHost {
     fun stop()
 }
 
+/** The service's tun as the orchestrator sees it: engines only get the [TunFdProvider] part. */
+interface HostTun : TunFdProvider {
+    /** Replaces the tun with one that routes traffic nowhere: the app kill switch (design 7.1). */
+    fun block(config: TunConfig)
+
+    /** Closes the tun, so traffic flows outside the VPN again. */
+    fun release()
+}
+
 /** The VpnService side of the conversation with the orchestrator. */
 interface TunnelSession {
     /** The service is up and in the foreground: bring up the pending target on its tun. */
-    suspend fun start(tun: TunFdProvider)
+    suspend fun start(tun: HostTun)
 
     /** The service is gone (stopped, revoked or killed): release the engine. */
     fun hostDestroyed()
+}
+
+/** Settings and managed policy that shape a session, read at every connection attempt. */
+data class TunnelPolicy(
+    val killSwitch: Boolean = false,
+    val blockOnStop: Boolean = false,
+    /** Managed per-app split tunnel: replaces each profile's own when set. */
+    val splitAppMode: SplitTunnel.AppMode? = null,
+    val splitPackages: List<String> = emptyList(),
+    /** Managed exclusions, added to each profile's own. */
+    val excludedRoutes: List<String> = emptyList(),
+    val allowLan: Boolean = false,
+    /** Replaces every health check with an HTTP probe. */
+    val healthCheckUrl: String? = null,
+    val connectTimeoutSec: Int? = null,
+    /** Null means every protocol. */
+    val allowedProtocols: Set<Protocol>? = null,
+)
+
+/** Bound by config/managed, which knows the settings and the managed policy. */
+fun interface TunnelPolicySource {
+    suspend fun current(): TunnelPolicy
+}
+
+/** Whether a usable (non-VPN) network exists. Implemented in tunnel/service. */
+interface NetworkMonitor {
+    val available: StateFlow<Boolean>
+}
+
+/** Always-on and lockdown as the system reports them to the running service; null until it ran. */
+data class SystemVpn(val alwaysOn: Boolean, val lockdown: Boolean)
+
+@Singleton
+class SystemVpnStatus @Inject constructor() {
+    val state = MutableStateFlow<SystemVpn?>(null)
 }

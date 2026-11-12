@@ -45,6 +45,8 @@ private fun ImportHistoryEntity.toModel() = ImportRecord(
     profilesImported = profilesImported,
     profilesUnchanged = profilesUnchanged,
     profilesRemoved = profilesRemoved,
+    groupsChanged = groupsChanged,
+    groupsRemoved = groupsRemoved,
     errors = Json.decodeFromString(messages, errorsJson),
     warnings = Json.decodeFromString(messages, warningsJson),
 )
@@ -58,6 +60,8 @@ private fun ImportRecord.toEntity() = ImportHistoryEntity(
     profilesImported = profilesImported,
     profilesUnchanged = profilesUnchanged,
     profilesRemoved = profilesRemoved,
+    groupsChanged = groupsChanged,
+    groupsRemoved = groupsRemoved,
     errorsJson = Json.encodeToString(messages, errors),
     warningsJson = Json.encodeToString(messages, warnings),
 )

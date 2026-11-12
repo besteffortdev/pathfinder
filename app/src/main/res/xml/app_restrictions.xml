@@ -63,4 +63,47 @@
         android:entryValues="@array/mc_theme_values"
         android:title="@string/mc_theme_title"
         android:description="@string/mc_theme_desc" />
+    <restriction
+        android:key="kill_switch"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_kill_switch_entries"
+        android:entryValues="@array/mc_kill_switch_values"
+        android:title="@string/mc_kill_switch_title"
+        android:description="@string/mc_kill_switch_desc" />
+    <restriction
+        android:key="split_tunnel_app_mode"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_app_mode_entries"
+        android:entryValues="@array/mc_app_mode_values"
+        android:title="@string/mc_app_mode_title"
+        android:description="@string/mc_app_mode_desc" />
+    <restriction
+        android:key="split_tunnel_packages"
+        android:restrictionType="string"
+        android:title="@string/mc_packages_title"
+        android:description="@string/mc_packages_desc" />
+    <restriction
+        android:key="excluded_routes"
+        android:restrictionType="string"
+        android:title="@string/mc_excluded_title"
+        android:description="@string/mc_excluded_desc" />
+    <restriction
+        android:key="allow_lan"
+        android:restrictionType="bool"
+        android:defaultValue="false"
+        android:title="@string/mc_lan_title"
+        android:description="@string/mc_lan_desc" />
+    <restriction
+        android:key="health_check_url"
+        android:restrictionType="string"
+        android:title="@string/mc_health_title"
+        android:description="@string/mc_health_desc" />
+    <restriction
+        android:key="failover_connect_timeout_sec"
+        android:restrictionType="integer"
+        android:defaultValue="0"
+        android:title="@string/mc_timeout_title"
+        android:description="@string/mc_timeout_desc" />
 </restrictions>

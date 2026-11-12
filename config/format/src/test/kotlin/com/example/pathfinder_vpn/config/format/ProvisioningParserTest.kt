@@ -1,8 +1,12 @@
 package com.example.pathfinder_vpn.config.format
 
+import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
+import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -41,18 +45,23 @@ class ProvisioningParserTest {
             listOf(Protocol.WIREGUARD, Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.IKEV2, Protocol.SSL_VPN),
             parsed.profiles.map { it.profile.protocol },
         )
-        assertEquals("wg-montreal-1", parsed.defaultProfileId)
+        assertEquals(ConnectTarget.Group("default"), parsed.defaultTarget)
+        assertEquals(true, parsed.killSwitch)
         assertEquals(
             setOf(
-                "Split tunneling settings were saved but are not applied yet",
-                "'failoverGroups' is not supported yet and was ignored",
                 "'firewallRules' is not supported yet and was ignored",
                 "'dnsFilter' is not supported yet and was ignored",
-                "settings.killSwitch is not supported yet and was ignored",
                 "settings.autoConnectOnBoot is not supported yet and was ignored",
             ),
             parsed.warnings.toSet(),
         )
+        val group = parsed.groups.single()
+        assertEquals(listOf("wg-montreal-1", "ovpn-toronto", "ikev2-hq-cert", "ssl-anyconnect"), group.profileIds)
+        assertEquals(
+            FailoverPolicy(healthCheck = HealthCheck.HttpProbe("https://connectivity.example.com/204"), failBack = true),
+            group.policy,
+        )
+        assertEquals(true, group.locked)
 
         val first = parsed.profiles[0]
         assertEquals(true, first.profile.locked)
@@ -138,5 +147,30 @@ class ProvisioningParserTest {
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"ikev2","ikev2":{"server":"h","auth":{"type":"psk"}}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"openvpn","openvpn":{"config":"c","usrname":"u"}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"wireguard"}""")).isNotEmpty())
+    }
+
+    @Test
+    fun `failover groups are validated one by one`() {
+        fun group(json: String) =
+            """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"failoverGroups":[$json],"settings":{"defaultConnectTarget":"group:auto"}}}"""
+        val parsed = parse(
+            group(
+                """{"id":"auto","name":"Auto","profiles":["a","b"],"locked":false,"policy":{"healthCheck":{"type":"dns","hostname":"intranet.example.com"},"onRuntimeFailure":"retry_same","loop":false}},""" +
+                    """{"id":"bad","name":"Bad","profiles":["a","a"]},{"id":"slow","name":"Slow","profiles":["a"],"policy":{"connectTimeoutSec":0}}""",
+            ),
+        ).getOrThrow()
+        val auto = parsed.groups.single()
+        assertEquals(listOf("a", "b"), auto.profileIds)
+        assertEquals(false, auto.locked)
+        assertEquals(FailoverPolicy(healthCheck = HealthCheck.DnsProbe("intranet.example.com"), onRuntimeFailure = RuntimeFailureAction.RETRY_SAME, loop = false), auto.policy)
+        assertEquals(setOf("auto", "bad", "slow"), parsed.mentionedGroupIds)
+        assertEquals(ConnectTarget.Group("auto"), parsed.defaultTarget)
+        assertEquals(
+            listOf(
+                "Failover group 'bad': 'profiles' names a profile twice",
+                "Failover group 'slow': policy.connectTimeoutSec must be from 1 to 300",
+            ),
+            parsed.errors,
+        )
     }
 }

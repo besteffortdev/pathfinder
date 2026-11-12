@@ -40,6 +40,14 @@ data class TunConfig(
      * tun. True lets that family bypass the tunnel instead, which is what a split tunnel wants.
      */
     val allowUnroutedFamilies: Boolean = false,
+    /** Carved out of [routes]: these destinations bypass the tunnel. */
+    val excludedRoutes: List<String> = emptyList(),
+    /** When not empty, only these apps use the tunnel. */
+    val allowedApps: List<String> = emptyList(),
+    /** These apps bypass the tunnel. Android cannot mix this with [allowedApps]. */
+    val disallowedApps: List<String> = emptyList(),
+    /** Our own app bypasses the tunnel, so engines can reach servers while the kill switch blocks. */
+    val bypassSelf: Boolean = false,
 )
 
 /**

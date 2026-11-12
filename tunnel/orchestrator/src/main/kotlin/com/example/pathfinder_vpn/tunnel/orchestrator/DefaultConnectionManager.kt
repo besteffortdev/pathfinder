@@ -1,38 +1,48 @@
 package com.example.pathfinder_vpn.tunnel.orchestrator
 
+import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.HealthCheck
+import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.label
 import com.example.pathfinder_vpn.tunnel.api.EngineRegistry
-import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
 import com.example.pathfinder_vpn.tunnel.api.TunnelEngine
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Single profile, single attempt. All transitions go through [mutex].
- * FailoverController, HealthMonitor and KillSwitch plug in here in Phase 4.
+ * Runs one session at a time: a target becomes a plan (a group, or a group of one) that the
+ * [FailoverController] drives until it fails for good or the session is cancelled.
+ * All transitions go through [mutex].
  */
 @Singleton
 internal class DefaultConnectionManager @Inject constructor(
     private val engines: EngineRegistry,
     private val profiles: ProfileRepository,
+    private val groups: FailoverGroupRepository,
     private val host: TunnelHost,
     private val defaults: DefaultTargetSource,
+    private val policies: TunnelPolicySource,
+    private val health: HealthMonitor,
+    private val network: NetworkMonitor,
 ) : ConnectionManager, TunnelSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
@@ -62,33 +72,61 @@ internal class DefaultConnectionManager @Inject constructor(
         scope.launch { stop() }
     }
 
-    override suspend fun start(tun: TunFdProvider) = mutex.withLock {
+    /** Runs for the whole session: returns only after a final failure. */
+    override suspend fun start(tun: HostTun) = mutex.withLock {
         stopEngine()
-        val error = startEngine(tun) ?: return@withLock
-        _state.value = error
-        host.stop()
-    }
-
-    private suspend fun startEngine(tun: TunFdProvider): TunnelState.Error? {
+        val policy = policies.current()
         // Nothing pending: always-on or the QS tile started the service.
         val target = pending.also { pending = null } ?: defaults.defaultTarget()
-            ?: return TunnelState.Error(null, "No connect target")
-        val profileId = when (target) {
-            is ConnectTarget.Single -> target.profileId
-            is ConnectTarget.Group -> return TunnelState.Error(null, "Failover groups arrive in Phase 4")
+        val plan = target?.let { plan(it, policy) } ?: Result.failure(IllegalStateException("No connect target"))
+        var lastProfileId = (target as? ConnectTarget.Single)?.profileId
+        val reason = plan.fold(
+            onSuccess = {
+                val report = { state: TunnelState ->
+                    lastProfileId = state.profileId() ?: lastProfileId
+                    _state.value = state
+                }
+                FailoverController(SessionLink(tun, policy), report)
+                    .run(it.profiles, it.groupId, it.policy, it.check, keepTryingOnceConnected = it.groupId == null)
+            },
+            onFailure = { it.message ?: "Cannot connect" },
+        )
+        stopEngine()
+        val profiles = plan.getOrNull()?.profiles
+        if (policy.killSwitch && policy.blockOnStop && profiles != null) {
+            tun.block(blockingConfig(profiles.first().network, policy))
+            _state.value = TunnelState.Blocking(reason)
+        } else {
+            _state.value = TunnelState.Error(lastProfileId, reason)
+            host.stop()
         }
-        val profile = profiles.get(profileId) ?: return TunnelState.Error(profileId, "Profile not found")
-        val engine = engines[profile.protocol]
-            ?: return TunnelState.Error(profileId, "No engine for ${profile.protocol}")
+    }
 
-        _state.value = TunnelState.Connecting(profileId, attempt = 1, groupId = null)
-        this.engine = engine
-        engine.start(profile, ProfileTun(tun, profile.network)).onFailure {
-            stopEngine()
-            return TunnelState.Error(profileId, it.message ?: "Engine failed to start")
+    private class Plan(val profiles: List<Profile>, val groupId: String?, val policy: FailoverPolicy, val check: HealthCheck)
+
+    private suspend fun plan(target: ConnectTarget, policy: TunnelPolicy): Result<Plan> {
+        fun fail(message: String) = Result.failure<Plan>(IllegalStateException(message))
+        fun problem(profile: Profile) = when {
+            policy.allowedProtocols?.contains(profile.protocol) == false -> "${profile.protocol.label()} is not allowed by your organization"
+            engines[profile.protocol] == null -> "No engine for ${profile.protocol.label()} yet"
+            else -> null
         }
-        _state.value = TunnelState.Connected(profileId, since = Instant.now(), groupId = null)
-        return null
+        val (members, groupId, groupPolicy) = when (target) {
+            is ConnectTarget.Single -> {
+                val profile = profiles.get(target.profileId) ?: return fail("Profile not found")
+                problem(profile)?.let { return fail(it) }
+                Triple(listOf(profile), null, FailoverPolicy(loop = false))
+            }
+            is ConnectTarget.Group -> {
+                val group = groups.get(target.groupId) ?: return fail("Failover group not found")
+                val usable = group.profileIds.mapNotNull { profiles.get(it) }.filter { problem(it) == null }
+                if (usable.isEmpty()) return fail("${group.name} has no profile that can connect")
+                Triple(usable, group.id, group.policy)
+            }
+        }
+        val effective = groupPolicy.copy(connectTimeoutSec = policy.connectTimeoutSec ?: groupPolicy.connectTimeoutSec)
+        val check = policy.healthCheckUrl?.let { HealthCheck.HttpProbe(it) } ?: groupPolicy.healthCheck
+        return Result.success(Plan(members, groupId, effective, check))
     }
 
     private suspend fun stop() = mutex.withLock {
@@ -101,6 +139,46 @@ internal class DefaultConnectionManager @Inject constructor(
         engine?.stop()
         engine = null
     }
+
+    /** Runs under [mutex], inside [start]. */
+    private inner class SessionLink(private val tun: HostTun, private val policy: TunnelPolicy) : Link {
+        override fun networkAvailable() = network.available.value
+
+        override suspend fun awaitNetwork() {
+            network.available.first { it }
+        }
+
+        override suspend fun connect(profile: Profile, check: HealthCheck): Result<Unit> {
+            stopEngine()
+            // The old tun has no engine behind it any more. Either way, the next engine resolves
+            // and reaches its server outside the tunnel.
+            if (policy.killSwitch) tun.block(blockingConfig(profile.network, policy)) else tun.release()
+            val engine = engines[profile.protocol] ?: return Result.failure(IllegalStateException("No engine for ${profile.protocol.label()}"))
+            this@DefaultConnectionManager.engine = engine
+            engine.start(profile, ProfileTun(tun, profile.network, policy)).onFailure {
+                stopEngine()
+                return Result.failure(it)
+            }
+            return try {
+                health.verify(engine, check)
+                Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+        override suspend fun monitor(profile: Profile, check: HealthCheck): String =
+            health.watch(engine ?: return "The tunnel stopped", check)
+    }
+}
+
+private fun TunnelState.profileId(): String? = when (this) {
+    is TunnelState.Connecting -> profileId
+    is TunnelState.Connected -> profileId
+    is TunnelState.FailingOver -> toProfileId
+    else -> null
 }
 
 @Module
@@ -111,4 +189,7 @@ internal abstract class OrchestratorModule {
 
     @Binds
     abstract fun tunnelSession(impl: DefaultConnectionManager): TunnelSession
+
+    @Binds
+    abstract fun healthMonitor(impl: DefaultHealthMonitor): HealthMonitor
 }

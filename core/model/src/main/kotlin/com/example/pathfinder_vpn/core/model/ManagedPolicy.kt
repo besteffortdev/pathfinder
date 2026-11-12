@@ -1,5 +1,8 @@
 package com.example.pathfinder_vpn.core.model
 
+/** kill_switch: OFF and ON set the user's switch once; ON_LOCKED keeps it on. */
+enum class KillSwitchMode { OFF, ON, ON_LOCKED }
+
 /**
  * What the MDM set through managed configurations (design section 9.1). Every field defaults to
  * "not managed", so an unmanaged device behaves exactly as before.
@@ -10,8 +13,7 @@ data class ManagedPolicy(
     val provisioningPayload: String? = null,
     val provisioningDirectory: String? = null,
     val deleteAfterImport: Boolean? = null,
-    /** Only `profile:<id>` targets are applied until failover groups exist. */
-    val defaultProfileId: String? = null,
+    val defaultTarget: ConnectTarget? = null,
     val autoConnectOnBoot: Boolean = false,
     val allowUserProfiles: Boolean = true,
     val allowProfileSwitch: Boolean = true,
@@ -19,19 +21,48 @@ data class ManagedPolicy(
     /** Null means every protocol. */
     val allowedProtocols: Set<Protocol>? = null,
     val theme: ThemeMode? = null,
+    val killSwitch: KillSwitchMode? = null,
+    /** When set, replaces every profile's per-app split tunnel. */
+    val splitTunnelAppMode: SplitTunnel.AppMode? = null,
+    val splitTunnelPackages: List<String> = emptyList(),
+    /** Added to every profile's excluded routes. */
+    val excludedRoutes: List<String> = emptyList(),
+    /** True forces LAN access for every profile; false leaves it to the profile. */
+    val allowLan: Boolean = false,
+    /** Replaces every health check with an HTTP probe of this URL. */
+    val healthCheckUrl: String? = null,
+    val failoverConnectTimeoutSec: Int? = null,
 ) {
     val isManaged: Boolean get() = this != ManagedPolicy()
 
     fun allows(protocol: Protocol) = allowedProtocols?.contains(protocol) ?: true
 }
 
+/** The kill switch in effect: the user's switch unless the MDM locked it on. */
+fun effectiveKillSwitch(settings: AppSettings, policy: ManagedPolicy) =
+    policy.killSwitch == KillSwitchMode.ON_LOCKED || settings.killSwitch
+
 /**
- * The profile Home shows as selected and that always-on and the QS tile connect to.
+ * What Home shows as selected and what always-on and the QS tile connect to.
  * [chosen] is the last choice stored on the device (by the user or an imported file).
+ * A group is usable while at least one of its profiles is.
  */
-fun effectiveDefaultProfileId(profiles: List<Profile>, chosen: String?, policy: ManagedPolicy): String? {
-    val usable = profiles.filter { policy.allows(it.protocol) }
-    fun valid(id: String?) = id?.takeIf { wanted -> usable.any { it.id == wanted } }
-    val managed = valid(policy.defaultProfileId)
-    return (if (policy.allowProfileSwitch) null else managed) ?: valid(chosen) ?: managed ?: usable.firstOrNull()?.id
+fun effectiveDefaultTarget(
+    profiles: List<Profile>,
+    groups: List<FailoverGroup>,
+    chosen: ConnectTarget?,
+    policy: ManagedPolicy,
+): ConnectTarget? {
+    val usable = profiles.filter { policy.allows(it.protocol) }.mapTo(HashSet()) { it.id }
+    fun valid(target: ConnectTarget?) = target?.takeIf {
+        when (it) {
+            is ConnectTarget.Single -> it.profileId in usable
+            is ConnectTarget.Group -> groups.any { group -> group.id == it.groupId && group.profileIds.any(usable::contains) }
+        }
+    }
+    val managed = valid(policy.defaultTarget)
+    return (if (policy.allowProfileSwitch) null else managed)
+        ?: valid(chosen)
+        ?: managed
+        ?: profiles.firstOrNull { it.id in usable }?.let { ConnectTarget.Single(it.id) }
 }

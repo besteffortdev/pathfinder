@@ -19,6 +19,9 @@ internal abstract class DatabaseModule {
     @Binds
     abstract fun importHistoryRepository(impl: RoomImportHistoryRepository): ImportHistoryRepository
 
+    @Binds
+    abstract fun failoverGroupRepository(impl: RoomFailoverGroupRepository): FailoverGroupRepository
+
     companion object {
         @Provides
         @Singleton
@@ -33,5 +36,8 @@ internal abstract class DatabaseModule {
 
         @Provides
         fun importHistoryDao(db: AppDatabase): ImportHistoryDao = db.importHistoryDao()
+
+        @Provides
+        fun failoverGroupDao(db: AppDatabase): FailoverGroupDao = db.failoverGroupDao()
     }
 }

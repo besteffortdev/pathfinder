@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.core.model
 
+import com.example.pathfinder_vpn.core.model.ConnectTarget.Group
+import com.example.pathfinder_vpn.core.model.ConnectTarget.Single
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -10,31 +12,57 @@ class ManagedPolicyTest {
         ProtocolSettings.OpenVpn("client"), Instant.EPOCH,
     )
 
+    private fun group(id: String, vararg members: String) =
+        FailoverGroup(id, id, members.toList(), FailoverPolicy(), ProfileSource.USER, locked = false)
+
     private val profiles = listOf(profile("a"), profile("b"), profile("o", Protocol.OPENVPN))
+    private val groups = listOf(group("auto", "o", "b"), group("ovpn", "o"), group("empty", "gone"))
+
+    private fun default(chosen: ConnectTarget?, policy: ManagedPolicy = ManagedPolicy(), list: List<Profile> = profiles) =
+        effectiveDefaultTarget(list, groups, chosen, policy)
 
     @Test
     fun `unmanaged devices use the stored choice, else the first profile`() {
-        assertEquals("b", effectiveDefaultProfileId(profiles, "b", ManagedPolicy()))
-        assertEquals("a", effectiveDefaultProfileId(profiles, "gone", ManagedPolicy()))
-        assertEquals(null, effectiveDefaultProfileId(emptyList(), null, ManagedPolicy()))
+        assertEquals(Single("b"), default(Single("b")))
+        assertEquals(Group("auto"), default(Group("auto")))
+        assertEquals(Single("a"), default(Single("gone")))
+        assertEquals(Single("a"), default(Group("empty")))
+        assertEquals(null, default(null, list = emptyList()))
     }
 
     @Test
     fun `a managed default yields to the user's choice only while switching is allowed`() {
-        val policy = ManagedPolicy(defaultProfileId = "b")
-        assertEquals("a", effectiveDefaultProfileId(profiles, "a", policy))
-        assertEquals("b", effectiveDefaultProfileId(profiles, null, policy))
-        assertEquals("b", effectiveDefaultProfileId(profiles, "a", policy.copy(allowProfileSwitch = false)))
+        val policy = ManagedPolicy(defaultTarget = Group("auto"))
+        assertEquals(Single("a"), default(Single("a"), policy))
+        assertEquals(Group("auto"), default(null, policy))
+        assertEquals(Group("auto"), default(Single("a"), policy.copy(allowProfileSwitch = false)))
         // A managed default that does not exist falls back as if unset.
-        assertEquals("a", effectiveDefaultProfileId(profiles, "a", ManagedPolicy(defaultProfileId = "x", allowProfileSwitch = false)))
+        assertEquals(Single("a"), default(Single("a"), ManagedPolicy(defaultTarget = Single("x"), allowProfileSwitch = false)))
     }
 
     @Test
-    fun `profiles of a disallowed protocol are never the default`() {
+    fun `disallowed protocols are never the default, and neither are groups with only those`() {
         val wireGuardOnly = ManagedPolicy(allowedProtocols = setOf(Protocol.WIREGUARD))
-        assertEquals("a", effectiveDefaultProfileId(profiles, "o", wireGuardOnly))
-        assertEquals(null, effectiveDefaultProfileId(listOf(profile("o", Protocol.OPENVPN)), "o", wireGuardOnly))
+        assertEquals(Single("a"), default(Single("o"), wireGuardOnly))
+        assertEquals(Group("auto"), default(Group("auto"), wireGuardOnly))
+        assertEquals(Single("a"), default(Group("ovpn"), wireGuardOnly))
+        assertEquals(null, default(Single("o"), wireGuardOnly, listOf(profile("o", Protocol.OPENVPN))))
         assertEquals(false, wireGuardOnly.allows(Protocol.OPENVPN))
         assertEquals(true, ManagedPolicy().allows(Protocol.OPENVPN))
+    }
+
+    @Test
+    fun `targets round-trip through their keys`() {
+        assertEquals(Single("p-1"), ConnectTarget.parse(Single("p-1").key))
+        assertEquals(Group("g"), ConnectTarget.parse("group:g"))
+        assertEquals(null, ConnectTarget.parse("group:"))
+        assertEquals(null, ConnectTarget.parse("p-1"))
+    }
+
+    @Test
+    fun `only a locked managed kill switch overrides the user`() {
+        assertEquals(true, effectiveKillSwitch(AppSettings(killSwitch = true), ManagedPolicy()))
+        assertEquals(false, effectiveKillSwitch(AppSettings(), ManagedPolicy(killSwitch = KillSwitchMode.ON)))
+        assertEquals(true, effectiveKillSwitch(AppSettings(), ManagedPolicy(killSwitch = KillSwitchMode.ON_LOCKED)))
     }
 }
