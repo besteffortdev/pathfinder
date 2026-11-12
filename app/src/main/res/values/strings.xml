@@ -1,3 +1,50 @@
 <resources>
     <string name="app_name">Pathfinder VPN</string>
+
+    <!-- Managed configuration, shown in the MDM console (app_restrictions.xml). -->
+    <string name="mc_payload_title">Provisioning payload</string>
+    <string name="mc_payload_desc">A complete .vpnconf.json document. Its profiles are locked and replace any earlier payload.</string>
+    <string name="mc_directory_title">Provisioning folder</string>
+    <string name="mc_directory_desc">Absolute path watched for .vpnconf.json files. Default: Documents/VpnProvisioning.</string>
+    <string name="mc_delete_title">Delete files after import</string>
+    <string name="mc_delete_desc">Remove provisioning files once imported, so secrets do not stay in shared storage.</string>
+    <string name="mc_default_title">Default connection</string>
+    <string name="mc_default_desc">profile:&lt;id&gt;, used by the tile, always-on VPN and auto-connect.</string>
+    <string name="mc_boot_title">Connect at boot</string>
+    <string name="mc_boot_desc">Connect the default profile when the device starts. Always-on VPN is more reliable.</string>
+    <string name="mc_user_profiles_title">Allow user profiles</string>
+    <string name="mc_user_profiles_desc">Let the user add their own profiles.</string>
+    <string name="mc_switch_title">Allow switching profiles</string>
+    <string name="mc_switch_desc">Let the user pick another profile than the default connection.</string>
+    <string name="mc_disconnect_title">Allow disconnecting</string>
+    <string name="mc_disconnect_desc">Let the user disconnect from the app, the notification and the tile.</string>
+    <string name="mc_protocols_title">Allowed protocols</string>
+    <string name="mc_protocols_desc">Profiles of other protocols cannot be used. None selected: all are allowed.</string>
+    <string name="mc_theme_title">Theme</string>
+    <string name="mc_theme_desc">Force a theme, or let the user choose.</string>
+
+    <string-array name="mc_protocol_entries">
+        <item>WireGuard</item>
+        <item>OpenVPN</item>
+        <item>IPsec / IKEv2</item>
+        <item>SSL VPN</item>
+    </string-array>
+    <string-array name="mc_protocol_values" translatable="false">
+        <item>wireguard</item>
+        <item>openvpn</item>
+        <item>ikev2</item>
+        <item>sslvpn</item>
+    </string-array>
+    <string-array name="mc_theme_entries">
+        <item>Let the user choose</item>
+        <item>Follow the system</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+    <string-array name="mc_theme_values" translatable="false">
+        <item>user</item>
+        <item>system</item>
+        <item>light</item>
+        <item>dark</item>
+    </string-array>
 </resources>

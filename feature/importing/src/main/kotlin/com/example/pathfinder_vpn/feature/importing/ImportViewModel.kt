@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.config.watcher.FolderAccess
 import com.example.pathfinder_vpn.config.watcher.ProvisioningFolder
 import com.example.pathfinder_vpn.config.watcher.ProvisioningWatcher
@@ -28,6 +29,8 @@ data class ImportUiState(
     val access: FolderAccess = FolderAccess.None,
     val folderPath: String = "",
     val deleteAfterImport: Boolean = true,
+    /** delete_after_import is set by the MDM. */
+    val deleteLocked: Boolean = false,
     val history: List<ImportRecord> = emptyList(),
     val busy: Boolean = false,
     val message: String? = null,
@@ -39,6 +42,7 @@ class ImportViewModel @Inject constructor(
     private val watcher: ProvisioningWatcher,
     private val pipeline: ImportPipeline,
     private val settings: SettingsRepository,
+    policy: ManagedPolicyRepository,
     history: ImportHistoryRepository,
 ) : ViewModel() {
     private val access = MutableStateFlow<FolderAccess>(FolderAccess.None)
@@ -46,9 +50,9 @@ class ImportViewModel @Inject constructor(
     private val message = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<ImportUiState> =
-        combine(access, settings.settings, history.observeRecent(), busy, message) { access, settings, history, busy, message ->
-            ImportUiState(access, folder.defaultDirectory.path, settings.deleteImportedFiles, history, busy, message)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState(folderPath = folder.defaultDirectory.path))
+        combine(access, deletion(settings, policy), history.observeRecent(), busy, message) { access, (delete, locked), history, busy, message ->
+            ImportUiState(access, folder.directory.path, delete, locked, history, busy, message)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState(folderPath = folder.directory.path))
 
     /** On every resume: the user may have just granted all files access in Settings. */
     fun refresh() {
@@ -97,6 +101,10 @@ class ImportViewModel @Inject constructor(
         }
     }
 }
+
+/** (delete after import, set by the MDM). Managed config wins over the user's switch. */
+private fun deletion(settings: SettingsRepository, policy: ManagedPolicyRepository) =
+    combine(settings.settings, policy.policy) { s, p -> (p.deleteAfterImport ?: s.deleteImportedFiles) to (p.deleteAfterImport != null) }
 
 private const val MAX_BYTES = 1 shl 20
 

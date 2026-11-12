@@ -2,6 +2,7 @@ package com.example.pathfinder_vpn.core.database
 
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
+import com.example.pathfinder_vpn.core.model.ProfileSource
 import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -14,8 +15,8 @@ interface ImportHistoryRepository {
     /** Newest first, capped at the last 100 imports. */
     fun observeRecent(): Flow<List<ImportRecord>>
 
-    /** True when a file with this hash was imported before, fully or in part. */
-    suspend fun hasImported(sha256: String): Boolean
+    /** The hash of the last import from [source] that changed anything, fully or in part. */
+    suspend fun lastImportedSha(source: ProfileSource): String?
 
     suspend fun add(record: ImportRecord): ImportRecord
 }
@@ -23,7 +24,7 @@ interface ImportHistoryRepository {
 internal class RoomImportHistoryRepository @Inject constructor(private val dao: ImportHistoryDao) : ImportHistoryRepository {
     override fun observeRecent() = dao.observeRecent().map { rows -> rows.map { it.toModel() } }
 
-    override suspend fun hasImported(sha256: String) = dao.hasImported(sha256)
+    override suspend fun lastImportedSha(source: ProfileSource) = dao.lastImportedSha(source.name)
 
     override suspend fun add(record: ImportRecord): ImportRecord {
         val id = dao.insert(record.toEntity())
@@ -37,6 +38,7 @@ private val messages = ListSerializer(String.serializer())
 private fun ImportHistoryEntity.toModel() = ImportRecord(
     id = id,
     fileName = fileName,
+    source = ProfileSource.entries.firstOrNull { it.name == source } ?: ProfileSource.FILE_IMPORT,
     sha256 = sha256,
     importedAt = Instant.ofEpochMilli(importedAt),
     status = ImportStatus.entries.firstOrNull { it.name == status } ?: ImportStatus.FAILED,
@@ -49,6 +51,7 @@ private fun ImportHistoryEntity.toModel() = ImportRecord(
 
 private fun ImportRecord.toEntity() = ImportHistoryEntity(
     fileName = fileName,
+    source = source.name,
     sha256 = sha256,
     importedAt = importedAt.toEpochMilli(),
     status = status.name,

@@ -35,7 +35,8 @@ class ImportPipelineTest {
     private val connection = FakeConnection()
     private var defaultProfile: String? = null
     private val wireGuardOnly = EngineRegistry(mapOf(Protocol.WIREGUARD to StubEngine))
-    private val pipeline = ImportPipeline(profiles, history, secrets, { defaultProfile = it }, connection, wireGuardOnly)
+    private var allowed: Set<Protocol> = Protocol.entries.toSet()
+    private val pipeline = ImportPipeline(profiles, history, secrets, { defaultProfile = it }, { it in allowed }, connection, wireGuardOnly)
 
     private fun key(fill: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { fill.toByte() })
 
@@ -143,6 +144,57 @@ class ImportPipelineTest {
         assertTrue(broken.errors.single().startsWith("Not valid JSON"))
     }
 
+    @Test
+    fun `a file imported again after another one is applied again`() = runTest {
+        val a = file(wireGuard("wg1"), mode = "replace")
+        pipeline.import("a.vpnconf.json", a)
+        pipeline.import("b.vpnconf.json", file(wireGuard("wg2"), mode = "replace"))
+
+        val again = pipeline.import("a.vpnconf.json", a)
+
+        assertEquals(ImportStatus.SUCCESS, again.status)
+        assertEquals(setOf("wg1"), profiles.all.keys)
+    }
+
+    @Test
+    fun `a managed payload is the desired state, locked, and outranks file imports`() = runTest {
+        pipeline.import("a.vpnconf.json", file(wireGuard("shared"), wireGuard("file-only")))
+        val managedFile = file(wireGuard("shared", endpoint = "managed.example.com:51820"), wireGuard("m1"))
+
+        val record = pipeline.import("Managed configuration", managedFile, ProfileSource.MANAGED_CONFIG)
+
+        assertEquals(ImportStatus.SUCCESS, record.status)
+        assertEquals(ProfileSource.MANAGED_CONFIG, profiles.all.getValue("shared").source)
+        assertTrue(profiles.all.values.filter { it.source == ProfileSource.MANAGED_CONFIG }.all { it.locked })
+        assertEquals(ProfileSource.FILE_IMPORT, profiles.all.getValue("file-only").source)
+
+        // A file can no longer change the managed profile.
+        val fromFile = pipeline.import("c.vpnconf.json", file(wireGuard("shared", endpoint = "file.example.com:51820")))
+        assertTrue(fromFile.errors.single().contains("managed configuration, which takes precedence"))
+        val peer = (profiles.all.getValue("shared").settings as ProtocolSettings.WireGuard).peers.single()
+        assertEquals("managed.example.com:51820", peer.endpoint)
+
+        // Managed payloads always replace, even when the file says merge.
+        pipeline.import("Managed configuration", file(wireGuard("m1")), ProfileSource.MANAGED_CONFIG)
+        assertEquals(setOf("file-only", "m1"), profiles.all.keys)
+
+        val cleared = pipeline.removeAll(ProfileSource.MANAGED_CONFIG, "Managed configuration")
+        assertEquals(1, cleared?.profilesRemoved)
+        assertEquals(setOf("file-only"), profiles.all.keys)
+        assertEquals(null, pipeline.removeAll(ProfileSource.MANAGED_CONFIG, "Managed configuration"))
+    }
+
+    @Test
+    fun `protocols the policy disallows are not imported`() = runTest {
+        allowed = setOf(Protocol.OPENVPN)
+
+        val record = pipeline.import("a.vpnconf.json", file(wireGuard("wg1")))
+
+        assertEquals(ImportStatus.FAILED, record.status)
+        assertEquals(listOf("Profile 'wg1': WireGuard is not allowed by your organization"), record.errors)
+        assertEquals(emptySet<String>(), profiles.all.keys)
+    }
+
     private class FakeProfiles : ProfileRepository {
         val all = linkedMapOf<String, Profile>()
         private val flow = MutableStateFlow(0)
@@ -159,8 +211,8 @@ class ImportPipelineTest {
     private class FakeHistory : ImportHistoryRepository {
         val records = mutableListOf<ImportRecord>()
         override fun observeRecent() = MutableStateFlow(records.toList())
-        override suspend fun hasImported(sha256: String) =
-            records.any { it.sha256 == sha256 && it.status in setOf(ImportStatus.SUCCESS, ImportStatus.PARTIAL) }
+        override suspend fun lastImportedSha(source: ProfileSource) =
+            records.lastOrNull { it.source == source && it.status in setOf(ImportStatus.SUCCESS, ImportStatus.PARTIAL) }?.sha256
         override suspend fun add(record: ImportRecord) = record.copy(id = records.size + 1L).also { records += it }
     }
 

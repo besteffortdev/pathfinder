@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed configuration (design section 9.1). Keys are parsed by config/managed PolicyParser. -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Hidden: a *.vpnconf.json document, too large and too secret for an admin form field. -->
+    <restriction
+        android:key="provisioning_payload"
+        android:restrictionType="hidden"
+        android:defaultValue=""
+        android:title="@string/mc_payload_title"
+        android:description="@string/mc_payload_desc" />
+    <restriction
+        android:key="provisioning_directory"
+        android:restrictionType="string"
+        android:title="@string/mc_directory_title"
+        android:description="@string/mc_directory_desc" />
+    <restriction
+        android:key="delete_after_import"
+        android:restrictionType="bool"
+        android:defaultValue="true"
+        android:title="@string/mc_delete_title"
+        android:description="@string/mc_delete_desc" />
+    <restriction
+        android:key="default_connect_target"
+        android:restrictionType="string"
+        android:title="@string/mc_default_title"
+        android:description="@string/mc_default_desc" />
+    <restriction
+        android:key="auto_connect_on_boot"
+        android:restrictionType="bool"
+        android:defaultValue="false"
+        android:title="@string/mc_boot_title"
+        android:description="@string/mc_boot_desc" />
+    <restriction
+        android:key="allow_user_profiles"
+        android:restrictionType="bool"
+        android:defaultValue="true"
+        android:title="@string/mc_user_profiles_title"
+        android:description="@string/mc_user_profiles_desc" />
+    <restriction
+        android:key="allow_profile_switch"
+        android:restrictionType="bool"
+        android:defaultValue="true"
+        android:title="@string/mc_switch_title"
+        android:description="@string/mc_switch_desc" />
+    <restriction
+        android:key="allow_user_disconnect"
+        android:restrictionType="bool"
+        android:defaultValue="true"
+        android:title="@string/mc_disconnect_title"
+        android:description="@string/mc_disconnect_desc" />
+    <restriction
+        android:key="allowed_protocols"
+        android:restrictionType="multi-select"
+        android:entries="@array/mc_protocol_entries"
+        android:entryValues="@array/mc_protocol_values"
+        android:title="@string/mc_protocols_title"
+        android:description="@string/mc_protocols_desc" />
+    <restriction
+        android:key="theme"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_theme_entries"
+        android:entryValues="@array/mc_theme_values"
+        android:title="@string/mc_theme_title"
+        android:description="@string/mc_theme_desc" />
+</restrictions>

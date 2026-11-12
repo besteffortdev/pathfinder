@@ -15,6 +15,7 @@ import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
@@ -33,6 +34,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** The only VpnService. Owns the tun, the foreground notification and (later) the QS tile. */
@@ -42,6 +44,7 @@ class AppVpnService : VpnService(), TunFdProvider {
     @Inject lateinit var connectionManager: ConnectionManager
 
     @Inject internal lateinit var host: VpnServiceHost
+    @Inject lateinit var policy: ManagedPolicyRepository
 
     private val scope = MainScope()
     @Volatile private var sessionJob: Job? = null // written on the main thread only
@@ -56,7 +59,8 @@ class AppVpnService : VpnService(), TunFdProvider {
             NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW),
         )
         scope.launch {
-            connectionManager.state.collect { state ->
+            // The policy decides whether the notification offers Disconnect.
+            combine(connectionManager.state, policy.policy) { state, _ -> state }.collect { state ->
                 if (foreground) notificationManager.notify(NOTIFICATION_ID, buildNotification(state))
             }
         }
@@ -73,7 +77,8 @@ class AppVpnService : VpnService(), TunFdProvider {
         foreground = true
 
         if (intent?.action == ACTION_DISCONNECT) {
-            connectionManager.disconnect()
+            // From a notification posted before allow_user_disconnect was turned off.
+            if (policy.policy.value.allowUserDisconnect) connectionManager.disconnect()
         } else {
             // Also the always-on entry point: the system starts us with action android.net.VpnService.
             host.service = this
@@ -168,7 +173,7 @@ class AppVpnService : VpnService(), TunFdProvider {
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(0, "Disconnect", disconnect)
+            .apply { if (policy.policy.value.allowUserDisconnect) addAction(0, "Disconnect", disconnect) }
             .build()
     }
 

@@ -6,6 +6,7 @@ import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class VpnTileService : TileService() {
     @Inject lateinit var connectionManager: ConnectionManager
+    @Inject lateinit var policy: ManagedPolicyRepository
 
     private var scope: CoroutineScope? = null
 
@@ -36,7 +38,8 @@ class VpnTileService : TileService() {
             TunnelState.Disconnected, is TunnelState.Error ->
                 // The consent dialog needs an activity, so a first connection goes through the app.
                 if (VpnService.prepare(this) == null) connectionManager.connectDefault() else openApp()
-            else -> connectionManager.disconnect()
+            // Disconnect not allowed: the app explains why.
+            else -> if (policy.policy.value.allowUserDisconnect) connectionManager.disconnect() else openApp()
         }
     }
 

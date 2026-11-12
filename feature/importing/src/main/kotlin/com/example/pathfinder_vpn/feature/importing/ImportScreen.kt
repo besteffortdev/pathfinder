@@ -93,7 +93,7 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleable(state.deleteAfterImport, role = Role.Switch, onValueChange = viewModel::setDeleteAfterImport)
+                    .toggleable(state.deleteAfterImport, enabled = !state.deleteLocked, role = Role.Switch, onValueChange = viewModel::setDeleteAfterImport)
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -101,11 +101,11 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
                 Column(Modifier.weight(1f)) {
                     Text("Delete files after import")
                     Text(
-                        "Recommended: the files contain keys. When off, they move to processed/.",
+                        if (state.deleteLocked) "Set by your organization." else "Recommended: the files contain keys. When off, they move to processed/.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Switch(checked = state.deleteAfterImport, onCheckedChange = null)
+                Switch(checked = state.deleteAfterImport, onCheckedChange = null, enabled = !state.deleteLocked)
             }
             state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 

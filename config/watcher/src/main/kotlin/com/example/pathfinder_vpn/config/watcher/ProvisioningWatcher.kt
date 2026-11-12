@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.pathfinder_vpn.config.format.ProvisioningParser
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -25,6 +26,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -35,6 +38,7 @@ import kotlinx.coroutines.launch
 class ProvisioningWatcher @Inject internal constructor(
     @ApplicationContext private val context: Context,
     private val folder: ProvisioningFolder,
+    private val policy: ManagedPolicyRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val triggers = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -58,7 +62,8 @@ class ProvisioningWatcher @Inject internal constructor(
     fun start() {
         val periodic = PeriodicWorkRequestBuilder<ProvisioningScanWorker>(15, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, periodic)
-        refresh()
+        // The first value also does the start-up scan; later ones follow the MDM moving the folder.
+        scope.launch { policy.policy.map { it.provisioningDirectory }.distinctUntilChanged().collect { refresh() } }
     }
 
     /** Re-reads folder access (after a permission grant or a folder pick) and scans. */

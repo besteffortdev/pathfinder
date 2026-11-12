@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.example.pathfinder_vpn.config.format.ProvisioningParser
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
@@ -42,16 +43,18 @@ class ProvisioningFolder @Inject internal constructor(
     @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     private val pipeline: ImportPipeline,
+    private val policy: ManagedPolicyRepository,
 ) {
-    // TODO(Phase 3): the provisioning_directory managed config key overrides this.
+    /** The provisioning_directory managed key, else Documents/VpnProvisioning. */
     @Suppress("DEPRECATION") // still the way to name a path that all files access can open
-    val defaultDirectory: File
-        get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "VpnProvisioning")
+    val directory: File
+        get() = policy.policy.value.provisioningDirectory?.let(::File)
+            ?: File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "VpnProvisioning")
 
     private val mutex = Mutex()
 
     suspend fun access(): FolderAccess {
-        if (Environment.isExternalStorageManager()) return FolderAccess.AllFiles(defaultDirectory)
+        if (Environment.isExternalStorageManager()) return FolderAccess.AllFiles(directory)
         val tree = settings.settings.first().provisioningTreeUri?.let(Uri::parse) ?: return FolderAccess.None
         val granted = context.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission }
         return if (granted) FolderAccess.PickedFolder(tree) else FolderAccess.None
@@ -87,7 +90,7 @@ class ProvisioningFolder @Inject internal constructor(
         // Skip files the MDM is still writing; the next trigger picks them up.
         val sizes = candidates.associateWith { it.size() }
         delay(STABLE_MS)
-        val deleteAfter = settings.settings.first().deleteImportedFiles
+        val deleteAfter = policy.policy.value.deleteAfterImport ?: settings.settings.first().deleteImportedFiles
         return candidates.filter { it.size() == sizes[it] }.map { entry ->
             val record = try {
                 if (sizes.getValue(entry) > MAX_BYTES) {

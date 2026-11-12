@@ -1,5 +1,11 @@
 package com.example.pathfinder_vpn.feature.settings
 
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,15 +35,21 @@ import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.core.model.label
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: SettingsRepository) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val repository: SettingsRepository,
+    policyRepository: ManagedPolicyRepository,
+) : ViewModel() {
+    val policy: StateFlow<ManagedPolicy> = policyRepository.policy
+    val problems: StateFlow<List<String>> = policyRepository.problems
+
     val settings: StateFlow<AppSettings> =
         repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
@@ -54,6 +66,9 @@ class SettingsViewModel @Inject constructor(private val repository: SettingsRepo
 @Composable
 fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val policy by viewModel.policy.collectAsStateWithLifecycle()
+    val problems by viewModel.problems.collectAsStateWithLifecycle()
+    val theme = policy.theme ?: settings.theme
 
     Scaffold(
         topBar = {
@@ -63,14 +78,16 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Text("Theme", style = MaterialTheme.typography.titleMedium)
+            if (policy.theme != null) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
             ThemeMode.entries.forEach { mode ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(
-                            selected = settings.theme == mode,
+                            selected = theme == mode,
+                            enabled = policy.theme == null,
                             role = Role.RadioButton,
                             onClick = { viewModel.setTheme(mode) },
                         )
@@ -78,7 +95,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    RadioButton(selected = settings.theme == mode, onClick = null)
+                    RadioButton(selected = theme == mode, onClick = null, enabled = policy.theme == null)
                     Text(
                         when (mode) {
                             ThemeMode.SYSTEM -> "Follow system"
@@ -103,6 +120,32 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 Text("Dynamic color (Android 12+)")
                 Switch(checked = settings.dynamicColor, onCheckedChange = null)
             }
+            ManagedSection(policy, problems)
         }
     }
 }
+
+/** The effective managed policy, so support can see what the MDM set (design section 10.1). */
+@Composable
+private fun ManagedSection(policy: ManagedPolicy, problems: List<String>) {
+    if (!policy.isManaged && problems.isEmpty()) return
+    HorizontalDivider(Modifier.padding(vertical = 16.dp))
+    Text("Managed by your organization", style = MaterialTheme.typography.titleMedium)
+    policy.describe().forEach { Text(it, modifier = Modifier.padding(top = 4.dp)) }
+    problems.forEach {
+        Text("Ignored: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
+    "Profiles are provided by the MDM".takeIf { provisioningPayload != null },
+    provisioningDirectory?.let { "Provisioning folder: $it" },
+    deleteAfterImport?.let { if (it) "Imported files are deleted" else "Imported files are kept in processed/" },
+    defaultProfileId?.let { "Default profile: $it" },
+    "Connects automatically after a restart".takeIf { autoConnectOnBoot },
+    "Adding profiles is not allowed".takeUnless { allowUserProfiles },
+    "Switching profiles is not allowed".takeUnless { allowProfileSwitch },
+    "Disconnecting is not allowed".takeUnless { allowUserDisconnect },
+    allowedProtocols?.let { protocols -> "Allowed protocols: " + protocols.sorted().joinToString { it.label() } },
+    theme?.let { "Theme: ${it.name.lowercase()}" },
+)

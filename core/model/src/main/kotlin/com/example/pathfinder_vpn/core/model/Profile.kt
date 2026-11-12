@@ -6,6 +6,14 @@ import kotlinx.serialization.Serializable
 
 enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN }
 
+/** Display name. */
+fun Protocol.label() = when (this) {
+    Protocol.WIREGUARD -> "WireGuard"
+    Protocol.OPENVPN -> "OpenVPN"
+    Protocol.IKEV2 -> "IKEv2"
+    Protocol.SSL_VPN -> "SSL VPN"
+}
+
 enum class ProfileSource { USER, FILE_IMPORT, MANAGED_CONFIG }
 
 data class Profile(

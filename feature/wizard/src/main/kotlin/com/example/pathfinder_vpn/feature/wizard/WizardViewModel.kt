@@ -10,9 +10,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
@@ -70,7 +72,10 @@ class WizardViewModel @Inject constructor(
     private val secrets: SecretStore,
     private val keys: WireGuardKeys,
     private val connectionManager: ConnectionManager,
+    policyRepository: ManagedPolicyRepository,
 ) : ViewModel() {
+    val policy: StateFlow<ManagedPolicy> = policyRepository.policy
+
     // Compose state rather than a flow: text fields need synchronous updates.
     var uiState by mutableStateOf(WizardUiState())
         private set
@@ -96,7 +101,7 @@ class WizardViewModel @Inject constructor(
     }
 
     fun pickProtocol(protocol: Protocol) {
-        if (protocol == Protocol.WIREGUARD) uiState = uiState.copy(step = WizardStep.SOURCE, error = null)
+        if (protocol == Protocol.WIREGUARD && policy.value.allows(protocol)) uiState = uiState.copy(step = WizardStep.SOURCE, error = null)
     }
 
     fun openManual() {
@@ -154,6 +159,11 @@ class WizardViewModel @Inject constructor(
         val state = uiState
         val conf = state.conf ?: return
         if (state.saving || state.name.isBlank()) return
+        // The MDM can change the policy while the wizard is open.
+        if (!policy.value.allowUserProfiles || !policy.value.allows(Protocol.WIREGUARD)) {
+            uiState = state.copy(error = "Your organization does not allow adding this profile")
+            return
+        }
         uiState = state.copy(saving = true, error = null)
         viewModelScope.launch {
             try {

@@ -37,6 +37,7 @@ dependencies {
     implementation(project(":feature:wizard"))
     implementation(project(":feature:importing"))
     implementation(project(":config:watcher"))
+    implementation(project(":config:managed"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)

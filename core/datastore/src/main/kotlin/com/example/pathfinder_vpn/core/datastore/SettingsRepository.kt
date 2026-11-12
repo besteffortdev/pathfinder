@@ -19,6 +19,7 @@ private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
 private val DEFAULT_PROFILE = stringPreferencesKey("default_profile")
 private val DELETE_IMPORTED = booleanPreferencesKey("delete_imported_files")
 private val PROVISIONING_TREE = stringPreferencesKey("provisioning_tree_uri")
+private val APPLIED_MANAGED_DEFAULT = stringPreferencesKey("applied_managed_default")
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -29,7 +30,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             defaultProfileId = prefs[DEFAULT_PROFILE],
             deleteImportedFiles = prefs[DELETE_IMPORTED] ?: true,
             provisioningTreeUri = prefs[PROVISIONING_TREE],
+            appliedManagedDefault = prefs[APPLIED_MANAGED_DEFAULT],
         )
+    }
+
+    suspend fun setAppliedManagedDefault(profileId: String?) {
+        context.dataStore.edit { if (profileId == null) it.remove(APPLIED_MANAGED_DEFAULT) else it[APPLIED_MANAGED_DEFAULT] = profileId }
     }
 
     suspend fun setDeleteImportedFiles(delete: Boolean) {

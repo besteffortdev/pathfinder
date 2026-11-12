@@ -3,5 +3,6 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":config:managed"))
     implementation(project(":core:datastore"))
 }

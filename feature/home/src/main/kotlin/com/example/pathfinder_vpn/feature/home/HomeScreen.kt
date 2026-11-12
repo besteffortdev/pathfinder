@@ -38,8 +38,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
+import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.label
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,8 +77,9 @@ fun HomeScreen(
                 },
             )
         },
-        // TODO(Phase 3): hide when the allow_user_profiles policy is false.
-        floatingActionButton = { ExtendedFloatingActionButton(onClick = onAddProfile) { Text("Add profile") } },
+        floatingActionButton = {
+            if (state.policy.allowUserProfiles) ExtendedFloatingActionButton(onClick = onAddProfile) { Text("Add profile") }
+        },
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
@@ -90,14 +94,21 @@ fun HomeScreen(
                         VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect()
                     }
                 },
-                enabled = state.active || state.selectedId != null,
+                enabled = if (state.active) state.policy.allowUserDisconnect else state.selectedId != null,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(if (state.active) "Disconnect" else "Connect")
             }
 
+            if (state.active && !state.policy.allowUserDisconnect) {
+                Text("Your organization does not allow disconnecting.", style = MaterialTheme.typography.bodySmall)
+            }
+
             if (state.profiles.isEmpty()) {
-                Text("No profiles yet. Tap \"Add profile\" to create one.")
+                Text(
+                    if (state.policy.allowUserProfiles) "No profiles yet. Tap \"Add profile\" to create one."
+                    else "No profiles yet. Your organization provides them.",
+                )
             } else {
                 LazyColumn {
                     items(state.profiles, key = { it.id }) { profile ->
@@ -106,7 +117,7 @@ fun HomeScreen(
                                 .fillMaxWidth()
                                 .selectable(
                                     selected = profile.id == state.selectedId,
-                                    enabled = !state.active,
+                                    enabled = !state.active && state.policy.allowProfileSwitch && state.policy.allows(profile.protocol),
                                     role = Role.RadioButton,
                                     onClick = { viewModel.select(profile.id) },
                                 )
@@ -118,7 +129,7 @@ fun HomeScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(profile.name)
                                 Text(
-                                    if (profile.locked) "${profile.protocol.name} · managed" else profile.protocol.name,
+                                    profile.subtitle(state.policy),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
@@ -144,6 +155,16 @@ fun HomeScreen(
         )
     }
 }
+
+private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(
+    protocol.label(),
+    when (source) {
+        ProfileSource.MANAGED_CONFIG -> "managed"
+        ProfileSource.FILE_IMPORT -> "provisioned"
+        ProfileSource.USER -> null
+    },
+    "not allowed by your organization".takeUnless { policy.allows(protocol) },
+).joinToString(" · ")
 
 private fun TunnelState.label(): String = when (this) {
     TunnelState.Disconnected -> "Disconnected"

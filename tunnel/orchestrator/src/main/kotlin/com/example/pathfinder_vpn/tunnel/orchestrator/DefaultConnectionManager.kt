@@ -111,7 +111,4 @@ internal abstract class OrchestratorModule {
 
     @Binds
     abstract fun tunnelSession(impl: DefaultConnectionManager): TunnelSession
-
-    @Binds
-    abstract fun defaultTarget(impl: StoredDefaultTarget): DefaultTargetSource
 }

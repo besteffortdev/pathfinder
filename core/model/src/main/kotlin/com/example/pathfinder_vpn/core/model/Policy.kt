@@ -45,6 +45,8 @@ data class AppSettings(
     val deleteImportedFiles: Boolean = true,
     /** SAF tree for the provisioning folder, used when all files access is not granted. */
     val provisioningTreeUri: String? = null,
+    /** The managed default_connect_target last pushed into [defaultProfileId], so it is pushed once. */
+    val appliedManagedDefault: String? = null,
 )
 
 enum class ImportStatus { SUCCESS, PARTIAL, FAILED, DUPLICATE }
@@ -53,6 +55,7 @@ enum class ImportStatus { SUCCESS, PARTIAL, FAILED, DUPLICATE }
 data class ImportRecord(
     val id: Long = 0,
     val fileName: String,
+    val source: ProfileSource = ProfileSource.FILE_IMPORT,
     val sha256: String,
     val importedAt: java.time.Instant,
     val status: ImportStatus,

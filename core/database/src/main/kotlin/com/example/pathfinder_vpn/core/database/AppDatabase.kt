@@ -57,6 +57,7 @@ internal interface ProfileDao {
 internal data class ImportHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "file_name") val fileName: String,
+    @ColumnInfo(defaultValue = "FILE_IMPORT") val source: String,
     val sha256: String,
     @ColumnInfo(name = "imported_at") val importedAt: Long,
     val status: String,
@@ -72,8 +73,9 @@ internal interface ImportHistoryDao {
     @Query("SELECT * FROM import_history ORDER BY imported_at DESC, id DESC LIMIT $HISTORY_LIMIT")
     fun observeRecent(): Flow<List<ImportHistoryEntity>>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM import_history WHERE sha256 = :sha256 AND status IN ('SUCCESS', 'PARTIAL'))")
-    suspend fun hasImported(sha256: String): Boolean
+    /** The hash of the last file from [source] that changed anything (fully or in part). */
+    @Query("SELECT sha256 FROM import_history WHERE source = :source AND status IN ('SUCCESS', 'PARTIAL') ORDER BY imported_at DESC, id DESC LIMIT 1")
+    suspend fun lastImportedSha(source: String): String?
 
     @Insert
     suspend fun insert(entry: ImportHistoryEntity): Long
@@ -88,8 +90,8 @@ internal const val HISTORY_LIMIT = 100
 // firewall_rules. Secrets live in core/secrets, not here.
 @Database(
     entities = [ProfileEntity::class, ImportHistoryEntity::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 internal abstract class AppDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao

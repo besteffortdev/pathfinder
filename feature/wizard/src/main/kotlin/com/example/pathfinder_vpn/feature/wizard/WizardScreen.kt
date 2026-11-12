@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pathfinder_vpn.config.parsers.WireGuardConf
+import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -48,6 +49,7 @@ import com.journeyapps.barcodescanner.ScanOptions
 fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel()) {
     val state = viewModel.uiState
     val canConnectNow by viewModel.canConnectNow.collectAsStateWithLifecycle()
+    val policy by viewModel.policy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val goBack = { if (!viewModel.back()) onDone() }
     BackHandler(onBack = goBack)
@@ -92,7 +94,7 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
         ) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when (state.step) {
-                WizardStep.PROTOCOL -> ProtocolStep(viewModel::pickProtocol)
+                WizardStep.PROTOCOL -> ProtocolStep(policy, viewModel::pickProtocol)
                 WizardStep.SOURCE -> SourceStep(
                     // .conf has no registered MIME type, so the picker cannot be filtered.
                     onFile = { filePicker.launch(arrayOf("*/*")) },
@@ -120,9 +122,16 @@ private fun WizardStep.title() = when (this) {
 }
 
 @Composable
-private fun ProtocolStep(onPick: (Protocol) -> Unit) {
+private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
+    if (!policy.allowUserProfiles) {
+        Text("Your organization does not allow adding profiles.")
+        return
+    }
     Text("Which kind of VPN?")
-    Button(onClick = { onPick(Protocol.WIREGUARD) }, modifier = Modifier.fillMaxWidth()) { Text("WireGuard") }
+    val wireGuard = policy.allows(Protocol.WIREGUARD)
+    Button(onClick = { onPick(Protocol.WIREGUARD) }, enabled = wireGuard, modifier = Modifier.fillMaxWidth()) {
+        Text(if (wireGuard) "WireGuard" else "WireGuard (not allowed by your organization)")
+    }
     for (later in listOf("OpenVPN", "IPsec / IKEv2", "SSL VPN")) {
         OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("$later (not available yet)") }
     }
