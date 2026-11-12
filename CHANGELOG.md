@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 (2026-11-12)
+
+### Added
+- **Reconnect after a force stop**: Android never restarts a force-stopped always-on VPN. The app
+  now reconnects as soon as anything starts it again (opening it, a widget, the tile). The docs
+  list the MDM policies that block force stop (`setUserControlDisabledPackages`, Knox).
+
 ## 1.0.1 (2026-11-12)
 
 First fixes from testing against a real OPNsense server on a Galaxy S23 (Android 17).

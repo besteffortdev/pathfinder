@@ -30,6 +30,10 @@ VPN settings**, then on Pathfinder VPN turn on **Always-on VPN** and **Block con
 VPN**. It blocks traffic even when the app isn't running. An MDM can set both remotely. The
 Settings screen shows whether they are on (known only while the VPN is running).
 
+Android doesn't restart an always-on VPN that was force stopped. Pathfinder VPN reconnects as soon
+as anything starts it again: opening the app, a widget or the Quick Settings tile. An MDM can
+block force stop entirely (see [managed configuration](managed-configuration.md)).
+
 ## Split tunneling
 
 **Home → ⋮ on a profile → Split tunneling**

@@ -75,6 +75,7 @@ class AppVpnService : VpnService(), HostTun {
     @Inject lateinit var policy: ManagedPolicyRepository
     @Inject lateinit var systemVpn: SystemVpnStatus
     @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var alwaysOnRecovery: AlwaysOnRecovery
 
     private val scope = MainScope()
     /** For the notification: a discreet app icon hides what the app is (design section 10.2). */
@@ -290,6 +291,7 @@ class AppVpnService : VpnService(), HostTun {
 
     private fun reportSystemVpn() {
         systemVpn.state.value = SystemVpn(alwaysOn = isAlwaysOn, lockdown = isLockdownEnabled)
+        alwaysOnRecovery.record(isAlwaysOn)
     }
 
     override fun onRevoke() {
@@ -305,6 +307,7 @@ class AppVpnService : VpnService(), HostTun {
             tun = null
         }
         if (host.service === this) host.service = null
+        alwaysOnRecovery.record(false) // a normal end: nothing to recover
         session.hostDestroyed()
         super.onDestroy()
     }

@@ -44,6 +44,12 @@ couldn't use (a bad CIDR, invalid JSON…) are listed there as *Ignored*.
 - **Always-on VPN with lockdown** for Pathfinder VPN (`setAlwaysOnVpnPackage(…, lockdown = true)`;
   SOTI and Knox expose it). No traffic leaves the device without the VPN, even before the app
   starts.
+- **Block force stop.** Android never restarts a force-stopped app, not even the always-on VPN:
+  it stays down (with lockdown, the device is offline) until the user opens it (it then
+  reconnects by itself), the device restarts or the app is updated. Prevent it with `setUserControlDisabledPackages` (Android 11+,
+  device owner; also blocks Clear data) or Knox `ApplicationPolicy.addPackagesToForceStopBlackList`.
+- **Keep the VPN settings locked**: the `DISALLOW_CONFIG_VPN` restriction stops the user turning
+  always-on off, and `setUninstallBlocked` stops removing the app.
 - **Pre-grant VPN consent** by making it the always-on VPN, so the user never sees Android's
   VPN request.
 - **Install client certificates** into the credential store and reference them by alias
