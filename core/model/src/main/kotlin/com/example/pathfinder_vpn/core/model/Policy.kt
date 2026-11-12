@@ -20,6 +20,8 @@ data class AppSettings(
     /** Dark is the brand's main look (icon&style guide); there is no dynamic color, so the brand stays. */
     val theme: ThemeMode = ThemeMode.DARK,
     val appIcon: AppIcon = AppIcon.DEFAULT,
+    /** No launcher entry at all; the app opens from its App info page (Android Settings → Apps). */
+    val hideLauncherIcon: Boolean = false,
     /** The notification's only text while a discreet icon is in use. */
     val discreetNotificationText: String = DEFAULT_DISCREET_TEXT,
     /** What Home, the QS tile and always-on connect to; null = the first profile. */

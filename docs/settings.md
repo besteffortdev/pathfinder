@@ -96,7 +96,12 @@ off, traffic goes straight to the VPN engine.
   discreet icon also makes the notification neutral, with your own **Notification text** and a
   **Stop** button. The icon changes when you leave the app, and the launcher may take a few
   seconds. Android's VPN dialogs, the status-bar key and the widget picker still show the real
-  app name.
+  app name. On Samsung phones, **Show app icons** (Settings → Notifications → Advanced settings)
+  puts the real icon on the notification; turn it off to see the neutral one.
+- **Hide from the home screen and app list**: no launcher icon at all; the VPN, the tile, widgets
+  and always-on keep working. To open the app: Android Settings → Apps → Pathfinder VPN → the
+  app's settings link (*Additional settings in the app*), a long press on the Quick Settings tile,
+  or a tap on the notification. Not available when your organization sets the icon.
 
 ## Widgets
 

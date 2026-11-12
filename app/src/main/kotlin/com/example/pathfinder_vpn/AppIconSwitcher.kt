@@ -7,7 +7,7 @@ import android.util.Log
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.AppIcon
-import com.example.pathfinder_vpn.core.model.effectiveAppIcon
+import com.example.pathfinder_vpn.core.model.effectiveLauncherIcon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,15 +41,19 @@ class AppIconSwitcher @Inject constructor(
             .map { it.isAtLeast(Lifecycle.State.STARTED) }
         scope.launch {
             combine(settings.settings, policy.policy, visible) { settings, policy, visible ->
-                effectiveAppIcon(settings, policy).takeUnless { visible }
-            }.filterNotNull().distinctUntilChanged().collect(::apply)
+                if (visible) null else Launcher(effectiveLauncherIcon(settings, policy))
+            }.filterNotNull().distinctUntilChanged().collect { apply(it.icon) }
         }
     }
 
-    private fun apply(icon: AppIcon) {
+    /** icon null = hidden. */
+    private data class Launcher(val icon: AppIcon?)
+
+    /** [icon] null disables every alias: the app then opens from App info (the AppInfoEntry alias). */
+    private fun apply(icon: AppIcon?) {
         val pm = context.packageManager
         // The new alias first, so the app is never without a launcher entry.
-        val ordered = listOf(icon) + AppIcon.entries.filter { it != icon }
+        val ordered = listOfNotNull(icon) + AppIcon.entries.filter { it != icon }
         for (each in ordered) {
             val component = ComponentName(context.packageName, alias(each))
             val wanted = if (each == icon) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -62,7 +66,7 @@ class AppIconSwitcher @Inject constructor(
             if (current == wanted) continue
             pm.setComponentEnabledSetting(component, wanted, PackageManager.DONT_KILL_APP)
         }
-        Log.i(TAG, "launcher icon: ${icon.name.lowercase()}")
+        Log.i(TAG, "launcher icon: ${icon?.name?.lowercase() ?: "hidden"}")
     }
 
     private companion object {

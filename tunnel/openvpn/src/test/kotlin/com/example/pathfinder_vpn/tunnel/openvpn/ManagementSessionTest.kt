@@ -48,9 +48,10 @@ class ManagementSessionTest {
         ">STATE:1700000000,AUTH,,,,,,",
         ">NEED-OK:Need 'IFCONFIG' confirmation MSG:10.8.0.6 255.255.255.0 1500 subnet",
         ">NEED-OK:Need 'IFCONFIG6' confirmation MSG:fd00::1000/64",
-        ">NEED-OK:Need 'ROUTE' confirmation MSG:0.0.0.0 128.0.0.0 10.8.0.1",
-        ">NEED-OK:Need 'ROUTE' confirmation MSG:128.0.0.0 128.0.0.0 10.8.0.1",
-        ">NEED-OK:Need 'ROUTE' confirmation MSG:192.168.1.0 255.255.255.0 192.168.1.1 dev wlan0",
+        // As OpenVPN on Android sends them: every route says "dev android-gw".
+        ">NEED-OK:Need 'ROUTE' confirmation MSG:0.0.0.0 128.0.0.0 10.8.0.1 dev android-gw",
+        ">NEED-OK:Need 'ROUTE' confirmation MSG:128.0.0.0 128.0.0.0 10.8.0.1 dev android-gw",
+        ">NEED-OK:Need 'ROUTE' confirmation MSG:192.168.1.0 255.255.255.0 127.100.103.119 dev android-gw",
         ">NEED-OK:Need 'ROUTE6' confirmation MSG:::/0 vpnservice-tun",
         ">NEED-OK:Need 'DNSSERVER' confirmation MSG:10.8.0.1",
         ">NEED-OK:Need 'DNSDOMAIN' confirmation MSG:corp.example.com",
@@ -102,9 +103,9 @@ class ManagementSessionTest {
             ">STATE:1700000100,RECONNECTING,ping-restart,,,,,",
             ">NEED-OK:Need 'IFCONFIG' confirmation MSG:10.8.0.6 255.255.255.0 1500 subnet",
             ">NEED-OK:Need 'IFCONFIG6' confirmation MSG:fd00::1000/64",
-            ">NEED-OK:Need 'ROUTE' confirmation MSG:0.0.0.0 128.0.0.0 10.8.0.1",
-            ">NEED-OK:Need 'ROUTE' confirmation MSG:128.0.0.0 128.0.0.0 10.8.0.1",
-            ">NEED-OK:Need 'ROUTE' confirmation MSG:192.168.1.0 255.255.255.0 192.168.1.1 dev wlan0",
+            ">NEED-OK:Need 'ROUTE' confirmation MSG:0.0.0.0 128.0.0.0 10.8.0.1 dev android-gw",
+            ">NEED-OK:Need 'ROUTE' confirmation MSG:128.0.0.0 128.0.0.0 10.8.0.1 dev android-gw",
+            ">NEED-OK:Need 'ROUTE' confirmation MSG:192.168.1.0 255.255.255.0 127.100.103.119 dev android-gw",
             ">NEED-OK:Need 'ROUTE6' confirmation MSG:::/0 vpnservice-tun",
             ">NEED-OK:Need 'DNSSERVER' confirmation MSG:10.8.0.1",
             ">NEED-OK:Need 'DNSDOMAIN' confirmation MSG:corp.example.com",
@@ -116,6 +117,18 @@ class ManagementSessionTest {
         assertEquals(listOf(Event.Reconnecting("ping-restart"), Event.Connected(expectedTun), Event.Bytes(2048, 1024)), events)
         assertEquals("needok 'PERSIST_TUN_ACTION' NOACTION", host.sent.last())
         assertEquals(1, host.tuns.size)
+    }
+
+    @Test
+    fun `a pushed default route goes through the tunnel`() {
+        val s = session()
+        s.feed(
+            ">NEED-OK:Need 'IFCONFIG' confirmation MSG:192.168.101.2 255.255.255.0 1500 subnet",
+            ">NEED-OK:Need 'ROUTE' confirmation MSG:0.0.0.0 0.0.0.0 192.168.101.1 dev android-gw",
+            ">NEED-OK:Need 'OPENTUN' confirmation MSG:tun",
+        )
+        assertEquals(listOf("192.168.101.0/24", "0.0.0.0/0"), host.tuns[0].routes)
+        assertEquals(emptyList<String>(), host.tuns[0].excludedRoutes)
     }
 
     @Test

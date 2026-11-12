@@ -87,13 +87,15 @@ internal class FailoverPolicyDto(
     val failBack: Boolean = false,
     val failBackIntervalSec: Int = 300,
     val loop: Boolean = true,
+    val checkIntervalSec: Int = 30,
+    val failuresBeforeLost: Int = 2,
 )
 
 @Serializable
 internal class HealthCheckDto(val type: HealthTypeDto, val url: String? = null, val expectStatus: Int = 204, val hostname: String? = null)
 
 @Serializable
-internal enum class HealthTypeDto { @SerialName("handshake") HANDSHAKE, @SerialName("http") HTTP, @SerialName("dns") DNS }
+internal enum class HealthTypeDto { @SerialName("handshake") HANDSHAKE, @SerialName("http") HTTP, @SerialName("dns") DNS, @SerialName("ping") PING }
 
 @Serializable
 internal enum class RuntimeFailureDto { @SerialName("next") NEXT, @SerialName("retry_same") RETRY_SAME, @SerialName("stop") STOP }

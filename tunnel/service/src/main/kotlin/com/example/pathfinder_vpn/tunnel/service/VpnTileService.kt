@@ -69,7 +69,7 @@ class VpnTileService : TileService() {
 
     @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
     private fun openApp() {
-        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+        val intent = openAppIntent()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
         } else {

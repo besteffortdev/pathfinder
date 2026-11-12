@@ -1,61 +1,116 @@
 package com.example.pathfinder_vpn.feature.settings
 
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.content.Intent
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.provider.Settings
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.platform.LocalContext
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.clickable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.rememberScrollState
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.verticalScroll
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.HorizontalDivider
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import kotlinx.coroutines.flow.StateFlow
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Column
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxSize
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.padding
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.selectable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.toggleable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.MaterialTheme
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.RadioButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Text
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.TextButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.Composable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.getValue
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Alignment
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Modifier
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.semantics.Role
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.unit.dp
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.ViewModel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.viewModelScope
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.OutlinedTextField
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.mutableStateOf
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.setValue
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.AppSettings
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.effectiveAppIcon
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.label
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import javax.inject.Inject
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import kotlinx.coroutines.flow.SharingStarted
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import kotlinx.coroutines.flow.stateIn
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -88,6 +143,11 @@ class SettingsViewModel @Inject constructor(
     fun setAppIcon(icon: AppIcon) {
         if (policy.value.appIcon != null) return
         viewModelScope.launch { repository.setAppIcon(icon) }
+    }
+
+    fun setHideLauncherIcon(hide: Boolean) {
+        if (policy.value.appIcon != null) return
+        viewModelScope.launch { repository.setHideLauncherIcon(hide) }
     }
 
     fun setDiscreetText(text: String) {
@@ -145,7 +205,7 @@ fun SettingsScreen(
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText)
+            AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText, viewModel::setHideLauncherIcon)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
@@ -164,12 +224,22 @@ private fun AppIconSection(
     policy: ManagedPolicy,
     onIcon: (AppIcon) -> Unit,
     onText: (String) -> Unit,
+    onHide: (Boolean) -> Unit,
 ) {
     val icon = effectiveAppIcon(settings, policy)
     val locked = policy.appIcon != null
+    val hidden = settings.hideLauncherIcon && !locked
     Text("App icon", style = MaterialTheme.typography.titleMedium)
     if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
-    AppIcon.entries.forEach { option ->
+    SwitchRow("Hide from the home screen and app list", hidden, enabled = !locked, onChange = onHide)
+    if (hidden) {
+        Text(
+            "Pathfinder keeps running in the background. To open it: Android Settings → Apps → Pathfinder VPN → " +
+                "the app's settings link, a long press on its Quick Settings tile, or its notification.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    if (!hidden) AppIcon.entries.forEach { option ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -258,7 +328,7 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChang
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        PathfinderSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

@@ -197,14 +197,17 @@ internal class ManagementSession(
         if (parts.getOrNull(3) == "p2p" && second != null) pending.routes += "$second/32"
     }
 
-    /** ROUTE: "network netmask gateway", or "... dev iface" when the route leaves through a real interface. */
+    /**
+     * ROUTE: "network netmask gateway dev android-gw". Android's OpenVPN tags every route with the
+     * pseudo interface android-gw, so the device says nothing; routes to net_gateway (outside the
+     * tunnel) have the pseudo gateway 127.100.103.119 ("127.d.g.w", route.c get_default_gateway).
+     */
     private fun route(arg: String) {
         val parts = arg.split(' ')
         val network = parts.getOrNull(0) ?: return
         val prefix = parts.getOrNull(1)?.let(Ipv4::prefixOf) ?: return
         val cidr = "${Ipv4.network(network, prefix)}/$prefix"
-        val device = if (parts.size >= 5 && parts[3] == "dev") parts[4] else null
-        if (device != null && !isTun(device)) pending.excluded += cidr else pending.routes += cidr
+        if (parts.getOrNull(2) == NET_GATEWAY) pending.excluded += cidr else pending.routes += cidr
     }
 
     private fun build() = TunConfig(
@@ -252,6 +255,8 @@ internal class ManagementSession(
 
     companion object {
         private val QUOTED = Regex("'([^']*)'")
+        /** OpenVPN's stand-in for the default gateway on Android. */
+        private const val NET_GATEWAY = "127.100.103.119"
         private const val LOG_LINES = 20
 
         /** A management-interface string argument. */

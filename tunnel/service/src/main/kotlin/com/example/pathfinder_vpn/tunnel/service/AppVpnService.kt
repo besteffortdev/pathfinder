@@ -313,9 +313,7 @@ class AppVpnService : VpnService(), HostTun {
         get() = getSystemService(NotificationManager::class.java)
 
     private fun buildNotification(state: TunnelState): Notification {
-        val openApp = packageManager.getLaunchIntentForPackage(packageName)?.let {
-            PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE)
-        }
+        val openApp = PendingIntent.getActivity(this, 0, openAppIntent(), PendingIntent.FLAG_IMMUTABLE)
         val disconnect = PendingIntent.getService(
             this,
             0,
@@ -342,6 +340,10 @@ class AppVpnService : VpnService(), HostTun {
         const val TAG = "AppVpnService"
     }
 }
+
+/** The launcher entry, or the App info entry (app/ manifest) while the launcher entry is hidden. */
+internal fun Context.openAppIntent(): Intent = packageManager.getLaunchIntentForPackage(packageName)
+    ?: Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 internal fun TunnelState.label(): String = when (this) {
     TunnelState.Disconnected -> "Disconnected"

@@ -61,7 +61,9 @@ internal class SelectAction : ActionCallback {
 
 internal fun Context.hasConsent() = VpnService.prepare(this) == null
 
+/** The launcher entry, or the App info entry while the launcher entry is hidden. */
 internal fun Context.launchIntent(): Intent? = packageManager.getLaunchIntentForPackage(packageName)
+    ?: Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(packageName)
 
 private fun Context.openApp() {
     val intent = launchIntent()?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return

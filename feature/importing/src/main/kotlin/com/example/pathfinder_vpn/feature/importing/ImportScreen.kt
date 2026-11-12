@@ -1,46 +1,86 @@
 package com.example.pathfinder_vpn.feature.importing
 
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.content.ActivityNotFoundException
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.content.Context
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.content.Intent
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.provider.Settings
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Column
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxSize
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.padding
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.rememberScrollState
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.toggleable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.verticalScroll
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Button
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.HorizontalDivider
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.MaterialTheme
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.OutlinedButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Text
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.TextButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.Composable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.getValue
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Alignment
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Modifier
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.platform.LocalContext
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.semantics.Role
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.unit.dp
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.core.net.toUri
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.config.watcher.FolderAccess
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.ImportRecord
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.ImportStatus
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import java.time.ZoneId
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import java.time.format.DateTimeFormatter
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import java.time.format.FormatStyle
 
 /** Provisioning folder status, manual import and import history (design sections 8 and 10.1). */
@@ -105,7 +145,7 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Switch(checked = state.deleteAfterImport, onCheckedChange = null, enabled = !state.deleteLocked)
+                PathfinderSwitch(checked = state.deleteAfterImport, onCheckedChange = null, enabled = !state.deleteLocked)
             }
             state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 

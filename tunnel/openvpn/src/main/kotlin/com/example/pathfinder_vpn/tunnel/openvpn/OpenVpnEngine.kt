@@ -184,7 +184,7 @@ internal class OpenVpnEngine @Inject constructor(
             if (credential != null) {
                 val extra = credential.chain.drop(1)
                 if (extra.isNotEmpty()) append("<extra-certs>\n").append(extra.joinToString("\n") { it.pem() }).append("\n</extra-certs>\n")
-                append("management-external-key nopadding pkcs1\n")
+                append("management-external-key nopadding pkcs1 pss digest\n") // see SignAlgorithm
                 append("management-external-cert pathfinder\n")
             }
             append("management ").append(socketFile.path).append(" unix\n")
@@ -317,14 +317,18 @@ internal class OpenVpnEngine @Inject constructor(
 
         override fun sign(data: ByteArray, algorithm: String): ByteArray {
             val key = (credential ?: error("no client certificate")).privateKey
-            val padding = algorithm.substringBefore(',')
-            return when (padding) {
+            val request = SignAlgorithm.parse(algorithm)
+            if (request.isMessage) { // TLS: hash and sign in one standard operation
+                val name = request.messageSignature().getOrThrow()
+                return Signature.getInstance(name).run { initSign(key); update(data); sign() }
+            }
+            return when (request.padding) {
                 // data is the DigestInfo (or the TLS 1.0/1.1 MD5+SHA1 hash): raw PKCS#1 v1.5.
                 "RSA_PKCS1_PADDING" -> Signature.getInstance("NONEwithRSA").run { initSign(key); update(data); sign() }
-                // OpenVPN padded it already (PSS for TLS 1.3): the raw RSA private-key operation.
+                // OpenVPN padded it already: the raw RSA private-key operation.
                 "RSA_NO_PADDING" -> Cipher.getInstance("RSA/ECB/NoPadding").run { init(Cipher.DECRYPT_MODE, key); doFinal(data) }
                 "ECDSA" -> Signature.getInstance("NONEwithECDSA").run { initSign(key); update(data); sign() }
-                else -> error("$padding signatures are not supported")
+                else -> error("${request.padding} signatures are not supported")
             }
         }
 

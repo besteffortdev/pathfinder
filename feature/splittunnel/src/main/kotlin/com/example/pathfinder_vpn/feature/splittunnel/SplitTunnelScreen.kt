@@ -1,36 +1,66 @@
 package com.example.pathfinder_vpn.feature.splittunnel
 
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxSize
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.imePadding
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.padding
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.lazy.LazyColumn
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.lazy.items
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.selectable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.toggleable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.text.KeyboardOptions
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Checkbox
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.MaterialTheme
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.OutlinedTextField
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.RadioButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Text
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.TextButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.Composable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.LaunchedEffect
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.getValue
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Alignment
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Modifier
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.semantics.Role
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.unit.dp
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.SplitTunnel.AppMode
 
 /** Per-profile split tunneling (design section 7.2): which apps and which addresses use the VPN. */
@@ -143,7 +173,7 @@ private fun Toggle(label: String, checked: Boolean, enabled: Boolean, onChange: 
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        PathfinderSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

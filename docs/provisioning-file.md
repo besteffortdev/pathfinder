@@ -144,8 +144,10 @@ or structured fields in `wireguard`:
 
 | Policy field | Default | Meaning |
 |---|---|---|
-| `connectTimeoutSec` | 15 | Per attempt, health check included (1–300). |
-| `healthCheck.type` | `handshake` | `handshake` (protocol liveness), `http` (`url` must answer `expectStatus`), `dns` (`hostname` must resolve through the VPN). |
+| `connectTimeoutSec` | 15 | Connecting only: time one profile gets to come up and pass the check once (1–300). See [Seconds per attempt](creating-profiles.md#3--connecting-seconds-per-attempt). |
+| `healthCheck.type` | `handshake` | `handshake` (protocol liveness), `http` (`url` must answer `expectStatus`), `dns` (`hostname` must resolve through the VPN), `ping` (`hostname`, an address or a name, must answer an ICMP echo through the VPN). |
+| `checkIntervalSec` | 30 | While connected, seconds between checks (5–3600). |
+| `failuresBeforeLost` | 2 | While connected, failed checks in a row that count as a lost connection (1–10). |
 | `retriesPerProfile` | 1 | Attempts per profile before moving on (1–10). |
 | `onRuntimeFailure` | `next` | When a connected profile stops working: `next`, `retry_same` or `stop`. |
 | `failBack` | `false` | Periodically try higher profiles again (traffic pauses briefly). |

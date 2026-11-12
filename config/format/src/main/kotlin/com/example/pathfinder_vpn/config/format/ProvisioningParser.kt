@@ -185,6 +185,8 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         if (p.connectTimeoutSec !in 1..300) fail("policy.connectTimeoutSec must be from 1 to 300")
         if (p.retriesPerProfile !in 1..10) fail("policy.retriesPerProfile must be from 1 to 10")
         if (p.failBackIntervalSec !in 30..86_400) fail("policy.failBackIntervalSec must be from 30 to 86400")
+        if (p.checkIntervalSec !in 5..3_600) fail("policy.checkIntervalSec must be from 5 to 3600")
+        if (p.failuresBeforeLost !in 1..10) fail("policy.failuresBeforeLost must be from 1 to 10")
         val check = p.healthCheck?.let { h ->
             when (h.type) {
                 HealthTypeDto.HANDSHAKE -> HealthCheck.Handshake
@@ -197,6 +199,11 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
                 HealthTypeDto.DNS -> HealthCheck.DnsProbe(
                     required(h.hostname, "policy.healthCheck.hostname").also { if (!DOMAIN.matches(it)) fail("policy.healthCheck.hostname is not a domain name") },
                 )
+                HealthTypeDto.PING -> HealthCheck.Ping(
+                    required(h.hostname, "policy.healthCheck.hostname").also {
+                        if (!DOMAIN.matches(it) && !IpLiterals.isIp(it)) fail("policy.healthCheck.hostname is not an address or a domain name")
+                    },
+                )
             }
         } ?: HealthCheck.Handshake
         val policy = FailoverPolicy(
@@ -207,6 +214,8 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             failBack = p.failBack,
             failBackIntervalSec = p.failBackIntervalSec,
             loop = p.loop,
+            checkIntervalSec = p.checkIntervalSec,
+            failuresBeforeLost = p.failuresBeforeLost,
         )
         return FailoverGroup(dto.id, dto.name.trim(), dto.profiles, policy, source, dto.locked)
     }

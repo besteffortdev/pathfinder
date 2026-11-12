@@ -1,42 +1,78 @@
 package com.example.pathfinder_vpn.feature.adblock
 
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Column
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.FlowRow
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxSize
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.imePadding
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.padding
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.rememberScrollState
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.selectable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.toggleable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.text.KeyboardOptions
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.verticalScroll
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.AssistChip
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.HorizontalDivider
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.MaterialTheme
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.OutlinedTextField
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.RadioButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Text
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.TextButton
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.Composable
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.getValue
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Alignment
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Modifier
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.semantics.Role
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.unit.dp
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.DnsFilterSettings.Mode
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import java.text.DateFormat
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import java.util.Date
 
 /** Design section 7.3: a filtering resolver (Mode A) or local blocklists (Mode B), plus allow and deny lists. */
@@ -178,7 +214,7 @@ private fun Toggle(label: String, checked: Boolean, enabled: Boolean, onChange: 
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        PathfinderSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -96,6 +98,31 @@ fun CompassNeedle(color: Color, modifier: Modifier = Modifier, rotation: Float =
 }
 
 /** The few icons the app needs, drawn here rather than pulling in an icon library. */
+/**
+ * Material's switch with a visible "off" state: by default the unchecked thumb uses `outline`, which
+ * the brand palette sets to the same color as the track (`surfaceContainerHighest`), so it vanished.
+ */
+@Composable
+fun PathfinderSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            uncheckedThumbColor = colors.onSurfaceVariant,
+            uncheckedBorderColor = colors.onSurfaceVariant,
+            uncheckedTrackColor = colors.surfaceContainerHighest,
+        ),
+    )
+}
+
 object PathfinderIcons {
     /** Three vertical dots: the overflow ("More") menu. */
     val MoreVert: ImageVector by lazy {

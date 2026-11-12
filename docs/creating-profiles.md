@@ -93,23 +93,75 @@ the default. Your organization can set it (`default_connect_target`) or stop you
 
 ## Failover groups
 
-With two profiles or more, tap **New group** on Home:
+With two profiles or more, tap **New group** on Home. The editor has one card per stage, in the
+order they happen.
 
-- **Profiles, tried in this order**: add profiles and order them with **Up** and **Down**.
-- **How to tell a profile works**:
-  - *The server answers*: the WireGuard handshake. Other protocols use their own connection
-    state.
-  - *A web address answers through the VPN*: the address must answer `204 No Content`.
-  - *A name resolves through the VPN*: for example an intranet name.
-- **Seconds per attempt**: the time each profile has to connect and pass the check (default 15).
-- **When a connected profile stops working**: try the next profile, reconnect the same one first,
-  or stop.
-- **Return to a higher profile**: every 5 minutes, try the profiles above the current one again.
-  Traffic pauses briefly while it does.
+### 1 · Profiles
+
+Add profiles and order them with **Up** and **Down**. They are tried from the top; the first one
+that connects is used.
+
+### 2 · Health check
+
+How the app tells that a profile works. The same check is used in stage 3 (once, to accept a new
+connection) and in stage 4 (over and over, to notice one that stops working).
+
+- *The server answers*: the WireGuard handshake. Other protocols use their own connection state.
+- *A web address answers through the VPN*: the address must answer `204 No Content`.
+- *A name resolves through the VPN*: for example an intranet name. Android's DNS cache is never
+  used, so a cached answer can't hide a dead tunnel.
+- *An address answers a ping through the VPN*: for example the router at the other end
+  (`192.168.1.1`), or a name. Up to 3 pings; the first reply passes.
+
+A single check gives up after 10 seconds.
+
+### 3 · Connecting: Seconds per attempt
+
+**Seconds per attempt** (default 15) is how long one profile gets to come up **and** pass the
+health check once. If it doesn't make it in time, that attempt failed and the next profile is
+tried. It only matters while connecting: it has no effect once a profile is connected.
+
+### 4 · While connected: Seconds between checks, Failed checks before switching
+
+Once a profile is connected, the health check repeats every **Seconds between checks**
+(default 30). When **Failed checks before switching** (default 2) checks fail in a row, the
+connection counts as lost and the group does what **Then** says: try the next profile, reconnect
+the same one first, or stop. The card shows how soon a server that goes down is noticed with the
+values you entered: with 5 seconds and 1 failure, about 1 to 15 seconds; with the defaults, about
+31 to 80 seconds.
+
+| | Seconds per attempt | Seconds between checks |
+|---|---|---|
+| When | Connecting to a profile | After it connected |
+| Question | Did it come up and pass the check in time? | Does it still pass the check? |
+| On failure | Try the next profile | After *Failed checks before switching* failures in a row, do what **Then** says |
+| Example | 15: WireGuard gets 15 s to handshake and answer the ping | 5: ping every 5 s while connected |
+
+Turning a server off while connected is a stage 4 situation: only **Seconds between checks** and
+**Failed checks before switching** decide how fast the group switches.
+
+On Home, a box under the graph shows the check, when it last passed, and while it fails, how many
+more failures (and about how long) until the group switches.
+
+### 5 · Returning to a higher profile
+
+**Return to a higher profile**: while a lower profile is in use, try the profiles above it again
+every 5 minutes. Traffic pauses briefly while it does.
 
 When every profile has failed, the group starts over after a pause that grows each time. Without
 a network the app waits instead of failing over. Turn on the [kill switch](settings.md#kill-switch)
 so nothing leaks between attempts.
 
 A single profile behaves like a group of one: if its first connection fails it stops. Once it
-has connected, it keeps retrying when it drops.
+has connected, it keeps retrying when it drops. It always uses *The server answers*, 15
+seconds per attempt and the default check timing; to change them, put the profile alone in a
+group and connect to the group. An MDM's
+`health_check_url` and `failover_connect_timeout_sec` override both, for profiles and groups.
+
+## Servers on your local network
+
+On Android 17, the app needs the **local network** permission (asked on first launch) to reach a
+server on the same network as the phone, for example a home router such as OPNsense reached by
+its LAN address, or by a name your router resolves to one. Without it every attempt times out
+(logcat shows `sendmsg: operation not permitted`). If you denied it, allow it in Android's
+Settings → Apps → Pathfinder VPN → Permissions.

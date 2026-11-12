@@ -21,6 +21,8 @@ import com.example.pathfinder_vpn.core.model.mapSecretRefs
 import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
+import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatus
+import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatusSource
 import com.example.pathfinder_vpn.tunnel.orchestrator.Throughput
 import com.example.pathfinder_vpn.tunnel.orchestrator.ThroughputMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -64,7 +66,11 @@ class HomeViewModel @Inject constructor(
     private val secrets: SecretStore,
     policy: ManagedPolicyRepository,
     throughputMonitor: ThroughputMonitor,
+    healthSource: HealthStatusSource,
 ) : ViewModel() {
+    /** The connected profile's checks, for the box under the graph. */
+    val health: StateFlow<HealthStatus?> = healthSource.status
+
     /** Sampled only while Home is visible (and for 5 s after). */
     val throughput: StateFlow<Throughput?> = throughputMonitor.throughput
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.0.1 (2026-11-12)
+
+First fixes from testing against a real OPNsense server on a Galaxy S23 (Android 17).
+
+### Fixed
+- **Servers on the local network** (Android 17): the app now asks for the local network
+  permission. Without it every packet to a LAN server failed (`sendmsg: operation not permitted`),
+  so a VPN server on the home network never connected.
+- **OpenVPN with a client certificate** from Android's credential store: TLS 1.3 servers failed
+  ("RSA padding mode not supported by management-client <pss>"). Signatures now use standard
+  algorithms (e.g. SHA256withRSA/PSS), which MDM-enrolled keys also allow.
+- **OpenVPN routes**: every pushed route was treated as excluded from the VPN, so a pushed
+  default route sent nothing through the tunnel ("Your internet access is blocked").
+- **Health checks** could run far past their time limit on a dead tunnel (DNS lookups cannot be
+  interrupted): every check now gives up after 10 seconds, and name checks skip Android's DNS
+  cache.
+- Switches that are off now show their knob.
+
+### Added
+- **Ping** health check: an address or name must answer an ICMP echo through the VPN.
+- **Seconds between checks** and **Failed checks before switching** per failover group (also
+  `checkIntervalSec` and `failuresBeforeLost` in provisioning files), for faster switching.
+- A **health box** under the graph on Home: the check, when it last passed, and while it fails,
+  how many failures and about how long until the group switches.
+- **Hide from the home screen and app list** (Settings → App icon): the app keeps running and
+  opens from Android Settings → Apps → Pathfinder VPN, a long press on the Quick Settings tile, or
+  the notification.
+
+### Changed
+- The failover group editor is split into numbered cards: profiles, health check, connecting,
+  while connected, returning to a higher profile. The docs explain "Seconds per attempt" versus
+  "Seconds between checks".
+
 ## 1.0.0 (2026-11-12)
 
 First release. Android 11 or later, 64-bit devices (arm64-v8a, x86_64).

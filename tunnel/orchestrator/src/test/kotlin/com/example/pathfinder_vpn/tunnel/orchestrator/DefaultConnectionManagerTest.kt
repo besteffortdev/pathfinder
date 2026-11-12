@@ -101,7 +101,8 @@ class DefaultConnectionManagerTest {
 
     private val healthy = object : HealthMonitor {
         override suspend fun verify(engine: TunnelEngine, check: HealthCheck) = Unit
-        override suspend fun watch(engine: TunnelEngine, check: HealthCheck): String = awaitCancellation()
+        override suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int): String =
+            awaitCancellation()
     }
 
     private val network = object : NetworkMonitor {

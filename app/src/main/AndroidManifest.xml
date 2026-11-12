@@ -18,6 +18,23 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <!-- Always enabled: opens the app from its App info page (Android Settings → Apps) and from a
+             long press on the Quick Settings tile, also while the launcher entry is hidden. -->
+        <activity-alias
+            android:name=".AppInfoEntry"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Launcher entries (design section 10.2): AppIconSwitcher keeps exactly one enabled.
              The names are also in AppIconSwitcher.alias(). -->
         <activity-alias

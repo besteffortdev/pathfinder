@@ -229,6 +229,19 @@ class ProvisioningParserTest {
     }
 
     @Test
+    fun `ping check and check timing`() {
+        val file = """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"failoverGroups":[""" +
+            """{"id":"g","name":"G","profiles":["a"],"policy":{"healthCheck":{"type":"ping","hostname":"192.168.1.1"},"checkIntervalSec":5,"failuresBeforeLost":1}},""" +
+            """{"id":"fast","name":"Fast","profiles":["a"],"policy":{"checkIntervalSec":1}}]}}"""
+        val parsed = parse(file).getOrThrow()
+        assertEquals(
+            FailoverPolicy(healthCheck = HealthCheck.Ping("192.168.1.1"), checkIntervalSec = 5, failuresBeforeLost = 1),
+            parsed.groups.single().policy,
+        )
+        assertEquals(listOf("Failover group 'fast': policy.checkIntervalSec must be from 5 to 3600"), parsed.errors)
+    }
+
+    @Test
     fun `failover groups are validated one by one`() {
         fun group(json: String) =
             """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"failoverGroups":[$json],"settings":{"defaultConnectTarget":"group:auto"}}}"""

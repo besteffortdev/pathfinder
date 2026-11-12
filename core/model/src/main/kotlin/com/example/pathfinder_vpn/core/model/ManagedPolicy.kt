@@ -53,6 +53,10 @@ fun effectiveKillSwitch(settings: AppSettings, policy: ManagedPolicy) =
 
 fun effectiveAppIcon(settings: AppSettings, policy: ManagedPolicy) = policy.appIcon ?: settings.appIcon
 
+/** The launcher entry, or null when hidden. An icon set by the organization is always shown. */
+fun effectiveLauncherIcon(settings: AppSettings, policy: ManagedPolicy): AppIcon? =
+    if (settings.hideLauncherIcon && policy.appIcon == null) null else effectiveAppIcon(settings, policy)
+
 /**
  * What Home shows as selected and what always-on and the QS tile connect to.
  * [chosen] is the last choice stored on the device (by the user or an imported file).

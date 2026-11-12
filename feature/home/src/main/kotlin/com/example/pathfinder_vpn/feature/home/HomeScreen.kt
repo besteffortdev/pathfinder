@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -80,6 +81,7 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.label
+import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.Throughput
 import kotlinx.coroutines.launch
 
@@ -96,6 +98,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val throughput by viewModel.throughput.collectAsStateWithLifecycle()
+    val health by viewModel.health.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Any?>(null) }
     // Bulk selection: null outside selection mode, else the checked profile ids.
@@ -118,11 +121,14 @@ fun HomeScreen(
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) viewModel.connect()
     }
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        val wanted = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+            // Android 17: without it, servers on the local network (a home router) are unreachable.
+            if (Build.VERSION.SDK_INT >= ANDROID_17) add(ACCESS_LOCAL_NETWORK)
+        }.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (wanted.isNotEmpty()) permissions.launch(wanted.toTypedArray())
     }
 
     Scaffold(
@@ -174,6 +180,7 @@ fun HomeScreen(
                 Status(
                     state,
                     throughput = throughput.takeIf { state.tunnel is TunnelState.Connected },
+                    health = health,
                     onConnect = { VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect() },
                     onDisconnect = viewModel::disconnect,
                 )
@@ -311,6 +318,9 @@ private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismi
 }
 
 /** A KeyChain certificate, or none inline that one could replace. */
+private const val ANDROID_17 = 37
+private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
 private val Profile.usesKeyChain: Boolean
     get() = keyChainAlias != null ||
         (settings as? ProtocolSettings.OpenVpn)?.let { "<cert>" !in it.ovpnConfig } == true
@@ -322,7 +332,13 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun Status(state: HomeUiState, throughput: Throughput?, onConnect: () -> Unit, onDisconnect: () -> Unit) {
+private fun Status(
+    state: HomeUiState,
+    throughput: Throughput?,
+    health: HealthStatus?,
+    onConnect: () -> Unit,
+    onDisconnect: () -> Unit,
+) {
     val hero = when (state.tunnel) {
         is TunnelState.Connected -> HeroState.CONNECTED
         is TunnelState.Connecting, is TunnelState.FailingOver -> HeroState.CONNECTING
@@ -378,6 +394,7 @@ private fun Status(state: HomeUiState, throughput: Throughput?, onConnect: () ->
             Text("Your organization does not allow disconnecting.", style = MaterialTheme.typography.bodySmall)
         }
         throughput?.let { ThroughputChart(it, Modifier.fillMaxWidth().padding(top = 8.dp)) }
+        if (state.tunnel is TunnelState.Connected) health?.let { HealthBox(it, state.whenLost(), Modifier.fillMaxWidth()) }
     }
 }
 

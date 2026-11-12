@@ -29,6 +29,7 @@ private val BLOCK_ON_STOP = booleanPreferencesKey("block_on_stop")
 private val APPLIED_MANAGED_KILL_SWITCH = stringPreferencesKey("applied_managed_kill_switch")
 private val APP_ICON = stringPreferencesKey("app_icon")
 private val DISCREET_TEXT = stringPreferencesKey("discreet_notification_text")
+private val HIDE_LAUNCHER = booleanPreferencesKey("hide_launcher_icon")
 private val DNS_FILTER = stringPreferencesKey("dns_filter")
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -38,6 +39,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         AppSettings(
             theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: AppSettings().theme,
             appIcon = AppIcon.entries.firstOrNull { it.name == prefs[APP_ICON] } ?: AppIcon.DEFAULT,
+            hideLauncherIcon = prefs[HIDE_LAUNCHER] ?: false,
             discreetNotificationText = prefs[DISCREET_TEXT] ?: AppSettings.DEFAULT_DISCREET_TEXT,
             // A bare id was stored before failover groups existed.
             defaultTarget = prefs[DEFAULT_TARGET]?.let { ConnectTarget.parse(it) ?: ConnectTarget.Single(it) },
@@ -86,6 +88,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setAppIcon(icon: AppIcon) {
         context.dataStore.edit { it[APP_ICON] = icon.name }
+    }
+
+    suspend fun setHideLauncherIcon(hide: Boolean) {
+        context.dataStore.edit { it[HIDE_LAUNCHER] = hide }
     }
 
     /** Blank restores the default text. */

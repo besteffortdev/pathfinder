@@ -17,6 +17,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,7 +87,7 @@ internal class DefaultConnectionManager @Inject constructor(
                     lastProfileId = state.profileId() ?: lastProfileId
                     _state.value = state
                 }
-                FailoverController(SessionLink(tun, policy), report)
+                FailoverController(SessionLink(tun, policy, it.policy), report)
                     .run(it.profiles, it.groupId, it.policy, it.check, keepTryingOnceConnected = it.groupId == null)
             },
             onFailure = { it.message ?: "Cannot connect" },
@@ -142,7 +143,11 @@ internal class DefaultConnectionManager @Inject constructor(
     }
 
     /** Runs under [mutex], inside [start]. */
-    private inner class SessionLink(private val tun: HostTun, private val policy: TunnelPolicy) : Link {
+    private inner class SessionLink(
+        private val tun: HostTun,
+        private val policy: TunnelPolicy,
+        private val failover: FailoverPolicy,
+    ) : Link {
         override fun networkAvailable() = network.available.value
 
         override suspend fun awaitNetwork() {
@@ -171,9 +176,17 @@ internal class DefaultConnectionManager @Inject constructor(
         }
 
         override suspend fun monitor(profile: Profile, check: HealthCheck): String =
-            health.watch(engine ?: return "The tunnel stopped", check)
+            health.watch(
+                engine ?: return "The tunnel stopped",
+                check,
+                every = failover.checkIntervalSec.coerceAtLeast(MIN_CHECK_INTERVAL_SEC).seconds,
+                failuresAllowed = failover.failuresBeforeLost.coerceAtLeast(1),
+            )
     }
 }
+
+/** A check can take up to 10 s; more often than this would overlap. */
+private const val MIN_CHECK_INTERVAL_SEC = 5
 
 private fun TunnelState.profileId(): String? = when (this) {
     is TunnelState.Connecting -> profileId

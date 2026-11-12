@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class CheckType { HANDSHAKE, HTTP, DNS }
+enum class CheckType { HANDSHAKE, HTTP, DNS, PING }
 
 data class GroupEditorUiState(
     val loaded: Boolean = false,
@@ -38,7 +38,11 @@ data class GroupEditorUiState(
     val check: CheckType = CheckType.HANDSHAKE,
     val url: String = "",
     val hostname: String = "",
+    /** Ping target: an address or a name. */
+    val pingHost: String = "",
     val connectTimeout: String = "15",
+    val checkInterval: String = "30",
+    val failuresBeforeLost: String = "2",
     val onRuntimeFailure: RuntimeFailureAction = RuntimeFailureAction.NEXT,
     val failBack: Boolean = false,
     val error: String? = null,
@@ -82,10 +86,14 @@ class GroupEditorViewModel @Inject constructor(
                         HealthCheck.Handshake -> CheckType.HANDSHAKE
                         is HealthCheck.HttpProbe -> CheckType.HTTP
                         is HealthCheck.DnsProbe -> CheckType.DNS
+                        is HealthCheck.Ping -> CheckType.PING
                     },
                     url = (check as? HealthCheck.HttpProbe)?.url.orEmpty(),
                     hostname = (check as? HealthCheck.DnsProbe)?.hostname.orEmpty(),
+                    pingHost = (check as? HealthCheck.Ping)?.host.orEmpty(),
                     connectTimeout = group.policy.connectTimeoutSec.toString(),
+                    checkInterval = group.policy.checkIntervalSec.toString(),
+                    failuresBeforeLost = group.policy.failuresBeforeLost.toString(),
                     onRuntimeFailure = group.policy.onRuntimeFailure,
                     failBack = group.policy.failBack,
                 )
@@ -122,6 +130,9 @@ class GroupEditorViewModel @Inject constructor(
             state.check == CheckType.HTTP && !state.url.trim().let { it.startsWith("https://") || it.startsWith("http://") } ->
                 "The web address must start with https:// or http://"
             state.check == CheckType.DNS && state.hostname.isBlank() -> "Enter a name to resolve"
+            state.check == CheckType.PING && (state.pingHost.isBlank() || ' ' in state.pingHost.trim()) -> "Enter an address or a name to ping"
+            state.checkInterval.toIntOrNull() !in 5..3_600 -> "The time between checks must be from 5 to 3600 seconds"
+            state.failuresBeforeLost.toIntOrNull() !in 1..10 -> "The failed checks before switching must be from 1 to 10"
             else -> null
         }
         if (problem != null) {
@@ -139,7 +150,10 @@ class GroupEditorViewModel @Inject constructor(
                     CheckType.HANDSHAKE -> HealthCheck.Handshake
                     CheckType.HTTP -> HealthCheck.HttpProbe(state.url.trim())
                     CheckType.DNS -> HealthCheck.DnsProbe(state.hostname.trim())
+                    CheckType.PING -> HealthCheck.Ping(state.pingHost.trim())
                 },
+                checkIntervalSec = state.checkInterval.toInt(),
+                failuresBeforeLost = state.failuresBeforeLost.toInt(),
                 onRuntimeFailure = state.onRuntimeFailure,
                 failBack = state.failBack,
             ),

@@ -116,7 +116,7 @@
               "required": ["type"],
               "additionalProperties": false,
               "properties": {
-                "type": { "enum": ["handshake", "http", "dns"], "description": "handshake: the protocol's own liveness (WireGuard handshakes). http: GET url through the tunnel. dns: resolve hostname through the tunnel." },
+                "type": { "enum": ["handshake", "http", "dns", "ping"], "description": "handshake: the protocol's own liveness (WireGuard handshakes). http: GET url through the tunnel. dns: resolve hostname through the tunnel. ping: ICMP echo to hostname (an address or a name) through the tunnel." },
                 "url": { "type": "string", "pattern": "^https?://" },
                 "expectStatus": { "type": "integer", "minimum": 100, "maximum": 599, "default": 204 },
                 "hostname": { "type": "string" }
@@ -126,7 +126,9 @@
             "onRuntimeFailure": { "enum": ["next", "retry_same", "stop"], "default": "next", "description": "What to do when a connected profile stops working." },
             "failBack": { "type": "boolean", "default": false, "description": "Periodically try higher-priority profiles again (briefly interrupts traffic)." },
             "failBackIntervalSec": { "type": "integer", "minimum": 30, "maximum": 86400, "default": 300 },
-            "loop": { "type": "boolean", "default": true, "description": "Start over, with a growing pause, when every profile failed." }
+            "loop": { "type": "boolean", "default": true, "description": "Start over, with a growing pause, when every profile failed." },
+            "checkIntervalSec": { "type": "integer", "minimum": 5, "maximum": 3600, "default": 30, "description": "While connected: seconds between health checks." },
+            "failuresBeforeLost": { "type": "integer", "minimum": 1, "maximum": 10, "default": 2, "description": "While connected: failed checks in a row before the connection counts as lost." }
           }
         }
       }
