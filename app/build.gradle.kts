@@ -39,6 +39,7 @@ dependencies {
     implementation(project(":tunnel:wireguard"))
     implementation(project(":tunnel:openvpn"))
     implementation(project(":tunnel:ikev2"))
+    implementation(project(":tunnel:openconnect"))
     implementation(project(":core:certs"))
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))

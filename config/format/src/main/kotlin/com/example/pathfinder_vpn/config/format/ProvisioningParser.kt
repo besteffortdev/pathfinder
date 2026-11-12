@@ -6,6 +6,7 @@ import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
 import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.ServerCertPin
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.HealthCheck
@@ -347,7 +348,9 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
     private fun sslVpn(dto: SslVpnDto, secret: (String) -> SecretRef): ProtocolSettings.SslVpn {
         host(dto.server, "sslvpn.server")
         credentials(dto.username, dto.password, "sslvpn")
-        dto.serverCertPin?.let { if (!it.startsWith("pin-sha256:")) fail("sslvpn.serverCertPin must start with \"pin-sha256:\"") }
+        dto.serverCertPin?.let {
+            if (!ServerCertPin.isValid(it.trim())) fail("sslvpn.serverCertPin must be a complete fingerprint, e.g. \"pin-sha256:<base64>\"")
+        }
         return ProtocolSettings.SslVpn(
             flavor = ProtocolSettings.SslVpn.Flavor.valueOf(dto.flavor.name),
             server = dto.server.trim(),
@@ -355,7 +358,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             passwordRef = dto.password?.let(secret),
             group = dto.group,
             clientCert = dto.keyChainAlias?.let { CertRef(required(it, "sslvpn.keyChainAlias")) },
-            serverCertPin = dto.serverCertPin,
+            serverCertPin = dto.serverCertPin?.trim(),
         )
     }
 }

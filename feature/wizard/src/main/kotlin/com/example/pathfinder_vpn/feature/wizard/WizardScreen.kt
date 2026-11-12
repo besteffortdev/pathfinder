@@ -136,7 +136,9 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                         onManual = viewModel::openManual,
                     )
                 }
-                WizardStep.MANUAL -> if (state.protocol == Protocol.IKEV2) {
+                WizardStep.MANUAL -> if (state.protocol == Protocol.SSL_VPN) {
+                    SslVpnStep(state.sslVpn, viewModel::updateSslVpn, viewModel::submitSslVpn)
+                } else if (state.protocol == Protocol.IKEV2) {
                     Ikev2Step(
                         form = state.ikev2,
                         onChange = viewModel::updateIkev2,
@@ -190,14 +192,17 @@ private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
         return
     }
     Text("Which kind of VPN?")
-    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2)) {
+    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN)) {
         val allowed = policy.allows(protocol)
-        val label = if (protocol == Protocol.IKEV2) "IPsec / IKEv2" else protocol.label()
+        val label = when (protocol) {
+            Protocol.IKEV2 -> "IPsec / IKEv2"
+            Protocol.SSL_VPN -> "SSL VPN (AnyConnect, Fortinet, GlobalProtect…)"
+            else -> protocol.label()
+        }
         Button(onClick = { onPick(protocol) }, enabled = allowed, modifier = Modifier.fillMaxWidth()) {
             Text(if (allowed) label else "$label (not allowed by your organization)")
         }
     }
-    OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("SSL VPN (not available yet)") }
 }
 
 /** Servers, then only the fields this .ovpn needs: credentials, key passphrase, device certificate. */

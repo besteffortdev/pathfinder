@@ -19,7 +19,8 @@ val prepareStrongswan = tasks.register<PrepareStrongswan>("prepareStrongswan") {
     stamp = strongswanDir.file(".prepared-" + libs.versions.strongswan.get())
 }
 
-val strongswanJava = tasks.register<StrongswanJavaSources>("strongswanJavaSources") {
+val strongswanJava = tasks.register<JavaSources>("strongswanJavaSources") {
+    packageName = "org.strongswan.android.logic"
     dependsOn(prepareStrongswan)
     sources.from(PrepareStrongswan.JAVA_HELPERS.map {
         strongswanDir.file("src/frontends/android/app/src/main/java/org/strongswan/android/logic/$it")
@@ -50,7 +51,7 @@ android {
 }
 
 androidComponents.onVariants { variant ->
-    variant.sources.java?.addGeneratedSourceDirectory(strongswanJava, StrongswanJavaSources::outputDir)
+    variant.sources.java?.addGeneratedSourceDirectory(strongswanJava, JavaSources::outputDir)
 }
 
 tasks.configureEach {

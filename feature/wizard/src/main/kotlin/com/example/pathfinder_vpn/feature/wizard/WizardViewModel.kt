@@ -84,6 +84,7 @@ data class WizardUiState(
     val conf: WireGuardConf? = null,
     val ovpn: OvpnForm? = null,
     val ikev2: Ikev2Form = Ikev2Form(),
+    val sslVpn: SslVpnForm = SslVpnForm(),
     val name: String = "",
     val connectAfterSave: Boolean = false,
     val saving: Boolean = false,
@@ -121,9 +122,9 @@ class WizardViewModel @Inject constructor(
         val previous = when (uiState.step) {
             WizardStep.PROTOCOL -> return false
             WizardStep.SOURCE -> WizardStep.PROTOCOL
-            WizardStep.MANUAL -> WizardStep.SOURCE
+            WizardStep.MANUAL -> if (uiState.protocol == Protocol.SSL_VPN) WizardStep.PROTOCOL else WizardStep.SOURCE
             WizardStep.NAME -> when {
-                uiState.protocol == Protocol.IKEV2 -> WizardStep.MANUAL
+                uiState.protocol == Protocol.IKEV2 || uiState.protocol == Protocol.SSL_VPN -> WizardStep.MANUAL
                 confFromManual && uiState.protocol == Protocol.WIREGUARD -> WizardStep.MANUAL
                 else -> WizardStep.SOURCE
             }
@@ -134,7 +135,9 @@ class WizardViewModel @Inject constructor(
 
     fun pickProtocol(protocol: Protocol) {
         if (protocol in SUPPORTED && policy.value.allows(protocol)) {
-            uiState = uiState.copy(step = WizardStep.SOURCE, protocol = protocol, error = null)
+            // SSL VPN has no profile file format: straight to the form.
+            val step = if (protocol == Protocol.SSL_VPN) WizardStep.MANUAL else WizardStep.SOURCE
+            uiState = uiState.copy(step = step, protocol = protocol, error = null)
         }
     }
 
@@ -167,6 +170,19 @@ class WizardViewModel @Inject constructor(
         }
         val name = uiState.name.ifBlank { form.suggestedName ?: form.server.trim() }
         uiState = uiState.copy(step = WizardStep.NAME, name = name, error = null)
+    }
+
+    fun updateSslVpn(transform: (SslVpnForm) -> SslVpnForm) {
+        uiState = uiState.copy(sslVpn = transform(uiState.sslVpn))
+    }
+
+    fun submitSslVpn() {
+        val form = uiState.sslVpn
+        form.missing?.let {
+            uiState = uiState.copy(error = it)
+            return
+        }
+        uiState = uiState.copy(step = WizardStep.NAME, name = uiState.name.ifBlank { form.suggestedName }, error = null)
     }
 
     fun openManual() {
@@ -234,8 +250,9 @@ class WizardViewModel @Inject constructor(
         val form = state.ovpn.takeIf { state.protocol == Protocol.OPENVPN }
         val conf = state.conf.takeIf { state.protocol == Protocol.WIREGUARD }
         val ikev2 = state.ikev2.takeIf { state.protocol == Protocol.IKEV2 }
-        if (form == null && conf == null && ikev2 == null) return
-        (form?.missing ?: ikev2?.missing)?.let {
+        val sslVpn = state.sslVpn.takeIf { state.protocol == Protocol.SSL_VPN }
+        if (form == null && conf == null && ikev2 == null && sslVpn == null) return
+        (form?.missing ?: ikev2?.missing ?: sslVpn?.missing)?.let {
             uiState = state.copy(error = it)
             return
         }
@@ -248,7 +265,7 @@ class WizardViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val name = state.name.trim()
-                val profile = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: conf!!.toProfile(name)
+                val profile = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: conf!!.toProfile(name)
                 profiles.upsert(profile)
                 settings.setDefaultTarget(ConnectTarget.Single(profile.id))
                 uiState = uiState.copy(saved = WizardUiState.Saved(profile.id, state.connectAfterSave && canConnectNow.value))
@@ -311,6 +328,17 @@ class WizardViewModel @Inject constructor(
         updatedAt = Instant.now(),
     )
 
+    private suspend fun SslVpnForm.toProfile(name: String) = Profile(
+        id = UUID.randomUUID().toString(),
+        name = name,
+        protocol = Protocol.SSL_VPN,
+        source = ProfileSource.USER,
+        locked = false,
+        network = NetworkOptions(),
+        settings = toSettings { secrets.put(it) },
+        updatedAt = Instant.now(),
+    )
+
     private suspend fun OvpnForm.toProfile(name: String) = Profile(
         id = UUID.randomUUID().toString(),
         name = name,
@@ -357,7 +385,7 @@ class WizardViewModel @Inject constructor(
 
 private fun TunnelState.isIdle() = this is TunnelState.Disconnected || this is TunnelState.Error
 
-private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2)
+private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN)
 
 /** PEM text and subject of the first certificate in a PEM or DER file. */
 private fun toPem(bytes: ByteArray): Pair<String, String> {

@@ -1,24 +1,17 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ArchiveOperations
-import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.file.RelativePath
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.PathSensitive
-import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import java.io.File
-import java.net.URI
-import java.security.MessageDigest
 import javax.inject.Inject
 
 /**
@@ -57,7 +50,7 @@ abstract class PrepareStrongswan : DefaultTask() {
         fs.copy {
             from(archives.tarTree(archives.bzip2(tarball)))
             into(target)
-            eachFile { relativePath = RelativePath(true, *relativePath.segments.drop(1).toTypedArray()) }
+            eachFile { relativePath = stripFirst(relativePath) }
             includeEmptyDirs = false
         }
         fs.copy {
@@ -66,41 +59,13 @@ abstract class PrepareStrongswan : DefaultTask() {
                 include(JAVA_HELPERS.map { "$android/java/org/strongswan/android/logic/$it" })
             }
             into(target)
-            eachFile { relativePath = RelativePath(true, *relativePath.segments.drop(1).toTypedArray()) }
+            eachFile { relativePath = stripFirst(relativePath) }
             includeEmptyDirs = false
         }
         stamp.get().asFile.writeText("strongswan $v\n")
     }
 
-    private fun download(url: String, file: File, sha256: String): File {
-        if (!file.isFile || sha256(file) != sha256) {
-            file.parentFile.mkdirs()
-            logger.lifecycle("Downloading $url")
-            val partial = File(file.path + ".part")
-            URI(url).toURL().openStream().use { input -> partial.outputStream().use { input.copyTo(it) } }
-            val actual = sha256(partial)
-            if (actual != sha256) {
-                partial.delete()
-                error("$url: SHA-256 $actual, expected $sha256")
-            }
-            file.delete()
-            check(partial.renameTo(file)) { "cannot rename $partial" }
-        }
-        return file
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(1 shl 16)
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                digest.update(buffer, 0, n)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun download(url: String, file: File, sha256: String) = downloadVerified(url, file, sha256, logger)
 
     companion object {
         /**
@@ -108,22 +73,6 @@ abstract class PrepareStrongswan : DefaultTask() {
          * androidx.annotation). Scheduler has its own version in tunnel/ikev2.
          */
         val JAVA_HELPERS = listOf("NetworkManager.java", "SimpleFetcher.java")
-    }
-}
-
-/** Copies the strongSwan Java helpers into a generated source directory. */
-abstract class StrongswanJavaSources : DefaultTask() {
-    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val sources: ConfigurableFileCollection
-    @get:OutputDirectory abstract val outputDir: DirectoryProperty
-    @get:Inject abstract val fs: FileSystemOperations
-
-    @TaskAction
-    fun copy() {
-        fs.sync {
-            from(sources)
-            into(outputDir.dir("org/strongswan/android/logic"))
-        }
     }
 }
 

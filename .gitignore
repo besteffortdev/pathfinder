@@ -17,3 +17,6 @@ local.properties
 # fetched by :tunnel:ikev2:prepareStrongswan
 /third_party/strongswan/
 /third_party/.downloads/
+# fetched by :tunnel:openconnect:prepareOpenconnect
+/third_party/openconnect/
+/third_party/libxml2/

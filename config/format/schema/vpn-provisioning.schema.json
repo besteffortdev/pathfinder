@@ -245,12 +245,16 @@
       "dependentRequired": { "username": ["password"], "password": ["username"] },
       "properties": {
         "flavor": { "enum": ["anyconnect", "fortinet", "globalprotect", "pulse", "f5", "array"] },
-        "server": { "$ref": "#/$defs/nonEmpty" },
-        "group": { "type": "string" },
+        "server": { "$ref": "#/$defs/nonEmpty", "description": "Host name, host:port, or a URL with a path (e.g. an AnyConnect group URL)" },
+        "group": { "type": "string", "description": "AnyConnect auth group, GlobalProtect gateway or realm, chosen automatically at sign-in" },
         "username": { "$ref": "#/$defs/nonEmpty" },
         "password": { "type": "string" },
-        "keyChainAlias": { "$ref": "#/$defs/nonEmpty" },
-        "serverCertPin": { "type": "string", "pattern": "^pin-sha256:" }
+        "keyChainAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate: not supported by the SSL VPN engine yet (the connection fails)" },
+        "serverCertPin": {
+          "type": "string",
+          "description": "Accept only this server certificate (OpenConnect's format); nothing else is trusted then",
+          "pattern": "^(pin-sha256:[A-Za-z0-9+/]{43}=|sha256:[0-9a-fA-F]{64}|sha1:[0-9a-fA-F]{40}|[0-9a-fA-F]{40})$"
+        }
       }
     }
   }

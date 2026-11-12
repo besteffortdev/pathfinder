@@ -28,6 +28,13 @@ cmake = "3.31.6"
 strongswan = "6.1.0"
 strongswanTarballSha256 = "fe6c97481298767213cfc2e9a1da29fdd8018d481ff4cb9cf0283099654f20d4"
 strongswanFrontendSha256 = "1fddc160f46f1c1dc6647b6b3dfad7fe98e25f8f7793987f1128aecedb8577cd"
+# OpenConnect (tunnel/openconnect): release tarball (GPG-verified once: David Woodhouse,
+# BE07D9FD54809AB2C4B0FF5F63762CDA67E2F359) and libxml2.
+openconnect = "9.21"
+openconnectSha256 = "5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc300944a58"
+# GitLab tag archive (the release is .tar.xz only, which Gradle cannot extract); same files as the release.
+libxml2 = "2.15.4"
+libxml2Sha256 = "a569ee9c59eabb197a0d5047046d757ee14c86fb2d4a734555b633cb5584ad25"
 annotation = "1.9.1"
 
 [libraries]

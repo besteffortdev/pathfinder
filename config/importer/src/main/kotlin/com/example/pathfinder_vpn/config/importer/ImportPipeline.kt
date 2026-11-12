@@ -237,14 +237,21 @@ class ImportPipeline @Inject internal constructor(
     }
 
     /**
-     * An admin often provisions OpenVPN profiles without the user's own username and password,
-     * which the user then enters in the app. Importing the profile again must not drop them.
+     * An admin often provisions OpenVPN and SSL VPN profiles without the user's own username and
+     * password, which the user then enters in the app. Importing the profile again must not drop them.
      */
     private fun keepUserCredentials(old: Profile?, draft: ProfileDraft): ProfileDraft {
-        val new = draft.profile.settings as? ProtocolSettings.OpenVpn ?: return draft
-        val previous = old?.settings as? ProtocolSettings.OpenVpn ?: return draft
-        if (new.usernameRef != null || previous.usernameRef == null) return draft
-        val kept = new.copy(usernameRef = previous.usernameRef, passwordRef = previous.passwordRef)
+        val new = draft.profile.settings
+        val previous = old?.settings
+        val kept = when {
+            new is ProtocolSettings.OpenVpn && previous is ProtocolSettings.OpenVpn ->
+                if (new.usernameRef != null || previous.usernameRef == null) return draft
+                else new.copy(usernameRef = previous.usernameRef, passwordRef = previous.passwordRef)
+            new is ProtocolSettings.SslVpn && previous is ProtocolSettings.SslVpn ->
+                if (new.usernameRef != null || previous.usernameRef == null) return draft
+                else new.copy(usernameRef = previous.usernameRef, passwordRef = previous.passwordRef)
+            else -> return draft
+        }
         return draft.copy(profile = draft.profile.copy(settings = kept))
     }
 

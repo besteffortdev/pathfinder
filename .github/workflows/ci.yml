@@ -23,11 +23,11 @@ jobs:
       # buildStrongswanOpenSsl calls the SDK's CMake directly (versions as in libs.versions.toml).
       - name: NDK and CMake
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
-      - name: strongSwan downloads
+      - name: Source downloads (strongSwan, OpenConnect, libxml2)
         uses: actions/cache@v4
         with:
           path: third_party/.downloads
-          key: strongswan-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: sources-${{ hashFiles('gradle/libs.versions.toml') }}
       - run: chmod +x gradlew
       - name: Lint, unit tests, debug APK
         run: ./gradlew lintDebug testDebugUnitTest :core:model:test :config:parsers:test :config:format:test assembleDebug

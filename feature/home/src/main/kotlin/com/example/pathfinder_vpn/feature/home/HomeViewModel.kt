@@ -82,14 +82,20 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { groups.delete(group.id) }
     }
 
-    /** The user's own OpenVPN sign-in, also on admin-provisioned profiles, which often come without it. */
+    /** The user's own OpenVPN or SSL VPN sign-in, also on admin-provisioned profiles, which often come without it. */
     fun setSignIn(profile: Profile, username: String, password: String) {
-        val settings = profile.settings as? ProtocolSettings.OpenVpn ?: return
-        if (username.isBlank()) return
+        val settings = profile.settings
+        if (username.isBlank() || !profile.asksSignIn) return
         viewModelScope.launch {
-            val updated = settings.copy(usernameRef = secrets.put(username.trim()), passwordRef = secrets.put(password))
+            val user = secrets.put(username.trim())
+            val pass = secrets.put(password)
+            val (updated, old) = when (settings) {
+                is ProtocolSettings.OpenVpn -> settings.copy(usernameRef = user, passwordRef = pass) to listOf(settings.usernameRef, settings.passwordRef)
+                is ProtocolSettings.SslVpn -> settings.copy(usernameRef = user, passwordRef = pass) to listOf(settings.usernameRef, settings.passwordRef)
+                else -> return@launch
+            }
             profiles.upsert(profile.copy(settings = updated, updatedAt = Instant.now()))
-            listOfNotNull(settings.usernameRef, settings.passwordRef).forEach { secrets.delete(it) }
+            old.filterNotNull().forEach { secrets.delete(it) }
         }
     }
 
@@ -124,6 +130,10 @@ internal val Profile.keyChainAlias: String?
         else -> null
     }
 
-/** The .ovpn asks for a username and password (see OvpnParser, which normalises the line). */
+/** The .ovpn asks for a username and password (see OvpnParser, which normalises the line); SSL VPNs always do. */
 internal val Profile.asksSignIn: Boolean
-    get() = (settings as? ProtocolSettings.OpenVpn)?.ovpnConfig?.lineSequence()?.any { it.trim() == "auth-user-pass" } == true
+    get() = when (val settings = settings) {
+        is ProtocolSettings.OpenVpn -> settings.ovpnConfig.lineSequence().any { it.trim() == "auth-user-pass" }
+        is ProtocolSettings.SslVpn -> true
+        else -> false
+    }
