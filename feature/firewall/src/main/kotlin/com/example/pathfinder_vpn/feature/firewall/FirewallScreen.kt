@@ -26,7 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +54,7 @@ fun FirewallScreen(onBack: () -> Unit, viewModel: FirewallViewModel = hiltViewMo
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            PathfinderTopBar(
                 title = { Text("Firewall") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
                 actions = { TextButton(onClick = { viewModel.edit(null) }) { Text("Add rule") } },

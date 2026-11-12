@@ -139,6 +139,8 @@ class ImportPipeline @Inject internal constructor(
         val accepted = parsed.profiles
             .map { if (managed) it.copy(profile = it.profile.copy(locked = true)) else it }
             .map { keepUserCredentials(existing[it.profile.id], it) }
+            // Disabling is the user's choice, which a new import keeps.
+            .map { draft -> existing[draft.profile.id]?.let { draft.copy(profile = draft.profile.copy(enabled = it.enabled)) } ?: draft }
             .filter { draft ->
                 val id = draft.profile.id
                 val problem = conflict(existing[id]?.source, source, "profile")

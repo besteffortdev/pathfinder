@@ -62,7 +62,7 @@ class VpnTileService : TileService() {
         val discreet = icon != AppIcon.DEFAULT
         tile.state = if (state.isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = icon.label
-        tile.icon = Icon.createWithResource(this, if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_vpn_key)
+        tile.icon = Icon.createWithResource(this, if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_stat_vpn)
         tile.subtitle = if (discreet) (if (state.isActive) "On" else "Off") else state.label()
         tile.updateTile()
     }

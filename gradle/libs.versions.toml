@@ -45,6 +45,7 @@ goSha256DarwinAmd64 = "2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e5
 goSha256DarwinArm64 = "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4"
 annotation = "1.9.1"
 glance = "1.2.0"
+vico = "3.3.1"
 
 [libraries]
 # Gradle plugins, consumed by build-logic only
@@ -82,6 +83,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version.ref = "zxingEmbedded" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
+vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
 work-runtime ={ module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }

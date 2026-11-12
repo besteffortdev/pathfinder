@@ -31,7 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -75,10 +75,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setTheme(mode) }
     }
 
-    fun setDynamicColor(enabled: Boolean) {
-        viewModelScope.launch { repository.setDynamicColor(enabled) }
-    }
-
     fun setKillSwitch(enabled: Boolean) {
         if (policy.value.killSwitch == KillSwitchMode.ON_LOCKED) return
         viewModelScope.launch { repository.setKillSwitch(enabled) }
@@ -115,7 +111,7 @@ fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            PathfinderTopBar(
                 title = { Text("Settings") },
                 navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
             )
@@ -147,21 +143,6 @@ fun SettingsScreen(
                         },
                     )
                 }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = settings.dynamicColor,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setDynamicColor,
-                    )
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Dynamic color (Android 12+)")
-                Switch(checked = settings.dynamicColor, onCheckedChange = null)
             }
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText)

@@ -10,4 +10,5 @@ dependencies {
     implementation(project(":core:certs"))
     implementation(project(":tunnel:orchestrator"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.vico.compose.m3)
 }

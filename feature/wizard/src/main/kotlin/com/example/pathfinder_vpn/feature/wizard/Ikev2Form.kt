@@ -26,6 +26,8 @@ data class Ikev2Form(
     /** PEM of the CA (or server) certificate to trust; null = system and user-installed CAs. */
     val caPem: String? = null,
     val caLabel: String? = null,
+    /** An AndroidCAStore alias from a provisioning file, kept when editing such a profile. */
+    val keyChainCa: String? = null,
     val authType: Ikev2AuthType = Ikev2AuthType.EAP_MSCHAPV2,
     val username: String = "",
     val password: String = "",
@@ -69,7 +71,7 @@ data class Ikev2Form(
             port = port.toInt(),
             remoteId = remoteId.trim().ifEmpty { null },
             localId = localId.trim().ifEmpty { null },
-            serverCa = caPem?.let(Ikev2.ServerCa::Pem) ?: Ikev2.ServerCa.SystemStore,
+            serverCa = caPem?.let(Ikev2.ServerCa::Pem) ?: keyChainCa?.let(Ikev2.ServerCa::KeyChainCa) ?: Ikev2.ServerCa.SystemStore,
             auth = auth,
             ikeProposal = ikeProposal.trim().ifEmpty { null },
             espProposal = espProposal.trim().ifEmpty { null },
@@ -78,6 +80,36 @@ data class Ikev2Form(
     }
 
     companion object {
+        /** A saved profile, for editing; [secrets] holds the values of its secret references. */
+        fun from(settings: Ikev2, network: NetworkOptions, caLabel: String?, secrets: Map<SecretRef, String>): Ikev2Form {
+            val form = Ikev2Form(
+                server = settings.server,
+                port = settings.port.toString(),
+                remoteId = settings.remoteId.orEmpty(),
+                localId = settings.localId.orEmpty(),
+                caPem = (settings.serverCa as? Ikev2.ServerCa.Pem)?.pem,
+                caLabel = caLabel,
+                keyChainCa = (settings.serverCa as? Ikev2.ServerCa.KeyChainCa)?.alias,
+                ikeProposal = settings.ikeProposal.orEmpty(),
+                espProposal = settings.espProposal.orEmpty(),
+                mobike = settings.mobike,
+                network = network,
+            )
+            return when (val auth = settings.auth) {
+                is Auth.Psk -> form.copy(authType = Ikev2AuthType.PSK, psk = secrets[auth.pskRef].orEmpty())
+                is Auth.EapMschapv2 -> form.copy(authType = Ikev2AuthType.EAP_MSCHAPV2, username = auth.username, password = secrets[auth.passwordRef].orEmpty())
+                is Auth.EapMd5 -> form.copy(authType = Ikev2AuthType.EAP_MD5, username = auth.username, password = secrets[auth.passwordRef].orEmpty())
+                is Auth.Certificate -> form.copy(authType = Ikev2AuthType.CERTIFICATE, certAlias = auth.clientCert.keyChainAlias)
+                is Auth.EapTls -> form.copy(authType = Ikev2AuthType.EAP_TLS, certAlias = auth.clientCert.keyChainAlias)
+                is Auth.CertificateAndEap -> form.copy(
+                    authType = Ikev2AuthType.CERTIFICATE_EAP,
+                    certAlias = auth.clientCert.keyChainAlias,
+                    username = auth.username,
+                    password = secrets[auth.passwordRef].orEmpty(),
+                )
+            }
+        }
+
         fun from(profile: SswanProfile, caLabel: String?): Ikev2Form {
             val split = SplitTunnel(
                 appMode = when {

@@ -107,6 +107,7 @@ internal class DefaultConnectionManager @Inject constructor(
     private suspend fun plan(target: ConnectTarget, policy: TunnelPolicy): Result<Plan> {
         fun fail(message: String) = Result.failure<Plan>(IllegalStateException(message))
         fun problem(profile: Profile) = when {
+            !profile.enabled -> "${profile.name} is disabled"
             policy.allowedProtocols?.contains(profile.protocol) == false -> "${profile.protocol.label()} is not allowed by your organization"
             engines[profile.protocol] == null -> "No engine for ${profile.protocol.label()} yet"
             else -> null

@@ -20,7 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +43,7 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            PathfinderTopBar(
                 title = { Text(if (state.isNew) "New failover group" else state.name.ifBlank { "Failover group" }) },
                 navigationIcon = { TextButton(onClick = onDone) { Text("Back") } },
                 actions = { if (editable && state.loaded) TextButton(onClick = viewModel::save) { Text("Save") } },

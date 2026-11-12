@@ -11,15 +11,21 @@ import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
+import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.copyName
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
 import com.example.pathfinder_vpn.core.model.isActive
+import com.example.pathfinder_vpn.core.model.mapSecretRefs
 import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
+import com.example.pathfinder_vpn.tunnel.orchestrator.Throughput
+import com.example.pathfinder_vpn.tunnel.orchestrator.ThroughputMonitor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +44,15 @@ data class HomeUiState(
 
     fun name(profileId: String) = profiles.firstOrNull { it.id == profileId }?.name ?: profileId
     fun groupName(groupId: String) = groups.firstOrNull { it.id == groupId }?.name ?: groupId
+
+    /** The user's own profiles can be edited while no tunnel uses their secrets. */
+    fun canEdit(profile: Profile) = !profile.locked && !active && policy.allowUserProfiles && policy.allows(profile.protocol)
+
+    /** A copy is a new user profile; admin-provisioned ones are not copied (the copy would be editable). */
+    fun canClone(profile: Profile) = !profile.locked && policy.allowUserProfiles && policy.allows(profile.protocol)
+
+    /** Bulk selection: unlocked profiles, while no tunnel runs. */
+    fun canSelect(profile: Profile) = !profile.locked && !active
 }
 
 @HiltViewModel
@@ -48,7 +63,12 @@ class HomeViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val secrets: SecretStore,
     policy: ManagedPolicyRepository,
+    throughputMonitor: ThroughputMonitor,
 ) : ViewModel() {
+    /** Sampled only while Home is visible (and for 5 s after). */
+    val throughput: StateFlow<Throughput?> = throughputMonitor.throughput
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     // The selection is the default connect target, shared with the QS tile and always-on.
     val uiState: StateFlow<HomeUiState> = combine(
         connectionManager.state, profiles.observeAll(), groups.observeAll(), settings.settings, policy.policy,
@@ -74,6 +94,45 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             profiles.delete(profile.id)
             profile.settings.secretRefs().forEach { secrets.delete(it) }
+        }
+    }
+
+    /** Deletes the unlocked profiles among [ids] in one transaction, then their secrets. */
+    fun delete(ids: Collection<String>) {
+        val state = uiState.value
+        if (state.active) return
+        val doomed = state.profiles.filter { it.id in ids && !it.locked }
+        if (doomed.isEmpty()) return
+        viewModelScope.launch {
+            profiles.applyImport(upsert = emptyList(), delete = doomed.map { it.id })
+            doomed.flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
+        }
+    }
+
+    fun setEnabled(ids: Collection<String>, enabled: Boolean) {
+        val state = uiState.value
+        if (state.active) return
+        val changed = state.profiles.filter { it.id in ids && !it.locked && it.enabled != enabled }
+        if (changed.isEmpty()) return
+        val now = Instant.now()
+        viewModelScope.launch { profiles.applyImport(upsert = changed.map { it.copy(enabled = enabled, updatedAt = now) }, delete = emptyList()) }
+    }
+
+    /** A user copy with its own copies of the secrets, so deleting one never breaks the other. */
+    fun clone(profile: Profile) {
+        val state = uiState.value
+        if (!state.canClone(profile)) return
+        viewModelScope.launch {
+            val copies = profile.settings.secretRefs().associateWith { secrets.put(secrets.get(it).orEmpty()) }
+            val copy = profile.copy(
+                id = UUID.randomUUID().toString(),
+                name = copyName(profile.name, state.profiles.map { it.name }),
+                source = ProfileSource.USER,
+                locked = false,
+                settings = profile.settings.mapSecretRefs { copies.getValue(it) },
+                updatedAt = Instant.now(),
+            )
+            profiles.upsert(copy)
         }
     }
 

@@ -25,6 +25,7 @@ data class Profile(
     val network: NetworkOptions,
     val settings: ProtocolSettings,
     val updatedAt: Instant,
+    val enabled: Boolean = true,    // a disabled profile is kept but never connects
 )
 
 @Serializable
@@ -143,6 +144,36 @@ sealed interface ProtocolSettings {
         enum class Flavor { ANYCONNECT, FORTINET, GLOBALPROTECT, PULSE, F5, ARRAY }
     }
 }
+
+/** The same settings with every secret reference replaced by [map] (e.g. to copies of the secrets). */
+fun ProtocolSettings.mapSecretRefs(map: (SecretRef) -> SecretRef): ProtocolSettings = when (this) {
+    is ProtocolSettings.WireGuard -> copy(
+        privateKeyRef = map(privateKeyRef),
+        peers = peers.map { it.copy(presharedKeyRef = it.presharedKeyRef?.let(map)) },
+    )
+    is ProtocolSettings.OpenVpn -> copy(
+        usernameRef = usernameRef?.let(map),
+        passwordRef = passwordRef?.let(map),
+        keyMaterialRef = keyMaterialRef?.let(map),
+        keyPasswordRef = keyPasswordRef?.let(map),
+    )
+    is ProtocolSettings.SslVpn -> copy(usernameRef = usernameRef?.let(map), passwordRef = passwordRef?.let(map))
+    is ProtocolSettings.Ikev2 -> copy(
+        auth = when (val auth = auth) {
+            is ProtocolSettings.Ikev2.Auth.Psk -> auth.copy(pskRef = map(auth.pskRef))
+            is ProtocolSettings.Ikev2.Auth.EapMschapv2 -> auth.copy(passwordRef = map(auth.passwordRef))
+            is ProtocolSettings.Ikev2.Auth.EapMd5 -> auth.copy(passwordRef = map(auth.passwordRef))
+            is ProtocolSettings.Ikev2.Auth.CertificateAndEap -> auth.copy(passwordRef = map(auth.passwordRef))
+            is ProtocolSettings.Ikev2.Auth.EapTls, is ProtocolSettings.Ikev2.Auth.Certificate -> auth
+        },
+    )
+}
+
+/** "Office (copy)", or "Office (copy 2)" and so on when that name is taken. */
+fun copyName(name: String, taken: Collection<String>): String =
+    generateSequence(1) { it + 1 }
+        .map { if (it == 1) "$name (copy)" else "$name (copy $it)" }
+        .first { it !in taken }
 
 /** Every secret a profile owns in core/secrets, so they can be deleted with it. */
 fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {

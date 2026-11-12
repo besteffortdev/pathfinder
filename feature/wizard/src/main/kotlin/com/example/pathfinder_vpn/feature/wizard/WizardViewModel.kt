@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.parsers.OvpnConfig
@@ -25,6 +26,7 @@ import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.api.WireGuardKeys
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
@@ -90,6 +92,10 @@ data class WizardUiState(
     val saving: Boolean = false,
     val error: String? = null,
     val saved: Saved? = null,
+    /** The profile being edited; null when adding one. */
+    val editing: Profile? = null,
+    /** False while the edited profile loads, and for good if it cannot be (see [error]). */
+    val ready: Boolean = true,
 ) {
     data class Saved(val profileId: String, val connect: Boolean)
 }
@@ -102,6 +108,7 @@ class WizardViewModel @Inject constructor(
     private val keys: WireGuardKeys,
     private val connectionManager: ConnectionManager,
     policyRepository: ManagedPolicyRepository,
+    savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     val policy: StateFlow<ManagedPolicy> = policyRepository.policy
 
@@ -116,9 +123,108 @@ class WizardViewModel @Inject constructor(
 
     private var confFromManual = false
 
+    init {
+        // The "edit/{profileId}" route.
+        savedStateHandle.get<String>("profileId")?.let(::loadForEdit)
+    }
+
+    private fun loadForEdit(id: String) {
+        uiState = uiState.copy(ready = false)
+        viewModelScope.launch {
+            uiState = try {
+                val profile = profiles.get(id)
+                when {
+                    profile == null -> uiState.copy(error = "This profile no longer exists")
+                    profile.locked -> uiState.copy(error = "Your organization manages this profile, so it cannot be edited")
+                    else -> editState(profile)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                uiState.copy(error = "Could not open the profile: ${e.message}")
+            }
+        }
+    }
+
+    /** The wizard filled from a saved profile, on the step that shows its settings. */
+    private suspend fun editState(profile: Profile): WizardUiState {
+        val values = profile.settings.secretRefs().associateWith { secrets.get(it) ?: error("one of its saved secrets is missing") }
+        val base = WizardUiState(protocol = profile.protocol, name = profile.name, editing = profile)
+        return when (val s = profile.settings) {
+            is ProtocolSettings.WireGuard -> {
+                val conf = WireGuardConf(
+                    privateKey = values.getValue(s.privateKeyRef),
+                    addresses = s.addresses,
+                    dnsServers = profile.network.dnsServers,
+                    searchDomains = profile.network.searchDomains,
+                    listenPort = s.listenPort,
+                    mtu = profile.network.mtu,
+                    peers = s.peers.map {
+                        WireGuardConf.Peer(it.publicKey, it.presharedKeyRef?.let(values::getValue), it.endpoint, it.allowedIps, it.persistentKeepalive)
+                    },
+                )
+                // The manual form has one peer; a profile with more can be renamed or replaced by a new file.
+                val peer = conf.peers.singleOrNull()
+                confFromManual = peer != null
+                if (peer == null) {
+                    base.copy(step = WizardStep.NAME, conf = conf)
+                } else {
+                    base.copy(
+                        step = WizardStep.MANUAL,
+                        conf = conf,
+                        manual = ManualForm(
+                            privateKey = conf.privateKey,
+                            publicKey = keys.publicKey(conf.privateKey),
+                            addresses = conf.addresses.joinToString(", "),
+                            dns = (conf.dnsServers + conf.searchDomains).joinToString(", "),
+                            peerPublicKey = peer.publicKey,
+                            presharedKey = peer.presharedKey.orEmpty(),
+                            endpoint = peer.endpoint,
+                            allowedIps = peer.allowedIps.joinToString(", "),
+                            keepalive = peer.persistentKeepalive?.toString().orEmpty(),
+                        ),
+                    )
+                }
+            }
+            is ProtocolSettings.OpenVpn -> {
+                // The secret inline blocks were split off at import; parsing them back gives the same config.
+                val text = listOfNotNull(s.ovpnConfig, s.keyMaterialRef?.let(values::getValue)).joinToString("\n")
+                val config = OvpnParser.parse(text).getOrThrow()
+                base.copy(
+                    step = WizardStep.NAME,
+                    ovpn = OvpnForm(
+                        config = config,
+                        username = s.usernameRef?.let(values::getValue).orEmpty(),
+                        password = s.passwordRef?.let(values::getValue).orEmpty(),
+                        keyPassword = s.keyPasswordRef?.let(values::getValue).orEmpty(),
+                        certAlias = s.clientCert?.keyChainAlias,
+                    ),
+                )
+            }
+            is ProtocolSettings.Ikev2 -> {
+                val caLabel = (s.serverCa as? ProtocolSettings.Ikev2.ServerCa.Pem)?.let { runCatching { toPem(it.pem.toByteArray()).second }.getOrNull() }
+                base.copy(step = WizardStep.MANUAL, ikev2 = Ikev2Form.from(s, profile.network, caLabel, values))
+            }
+            is ProtocolSettings.SslVpn -> base.copy(
+                step = WizardStep.MANUAL,
+                sslVpn = SslVpnForm(
+                    flavor = s.flavor,
+                    server = s.server,
+                    group = s.group.orEmpty(),
+                    username = s.usernameRef?.let(values::getValue).orEmpty(),
+                    password = s.passwordRef?.let(values::getValue).orEmpty(),
+                    serverCertPin = s.serverCertPin.orEmpty(),
+                ),
+            )
+        }
+    }
+
     /** False when already on the first step: the caller leaves the wizard. */
     fun back(): Boolean {
         if (uiState.saving) return true
+        // Editing never goes back to choosing the protocol.
+        if (uiState.editing != null && (uiState.step == WizardStep.SOURCE || !uiState.ready)) return false
+        if (uiState.editing != null && uiState.step == WizardStep.MANUAL && uiState.protocol == Protocol.SSL_VPN) return false
         val previous = when (uiState.step) {
             WizardStep.PROTOCOL -> return false
             WizardStep.SOURCE -> WizardStep.PROTOCOL
@@ -226,6 +332,11 @@ class WizardViewModel @Inject constructor(
             appendLine("PrivateKey = ${form.privateKey.trim()}")
             appendLine("Address = ${form.addresses}")
             if (form.dns.isNotBlank()) appendLine("DNS = ${form.dns}")
+            // Not on the form: an edited profile keeps them.
+            uiState.conf?.takeIf { uiState.editing != null }?.let { old ->
+                old.mtu?.let { appendLine("MTU = $it") }
+                old.listenPort?.let { appendLine("ListenPort = $it") }
+            }
             appendLine("[Peer]")
             appendLine("PublicKey = ${form.peerPublicKey.trim()}")
             if (form.presharedKey.isNotBlank()) appendLine("PresharedKey = ${form.presharedKey.trim()}")
@@ -257,17 +368,40 @@ class WizardViewModel @Inject constructor(
             return
         }
         // The MDM can change the policy while the wizard is open.
+        val original = state.editing
         if (!policy.value.allowUserProfiles || !policy.value.allows(state.protocol)) {
-            uiState = state.copy(error = "Your organization does not allow adding this profile")
+            uiState = state.copy(error = "Your organization does not allow ${if (original == null) "adding" else "changing"} this profile")
+            return
+        }
+        // A running session may read the old secrets again when it reconnects.
+        if (original != null && !connectionManager.state.value.isIdle()) {
+            uiState = state.copy(error = "Disconnect first to save changes to this profile")
             return
         }
         uiState = state.copy(saving = true, error = null)
         viewModelScope.launch {
             try {
                 val name = state.name.trim()
-                val profile = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: conf!!.toProfile(name)
+                val created = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: conf!!.toProfile(name)
+                val profile = if (original == null) created else created.copy(
+                    id = original.id,
+                    source = original.source,
+                    enabled = original.enabled,
+                    // Split tunneling is edited on its own screen; WireGuard files also carry DNS and MTU.
+                    network = when (state.protocol) {
+                        Protocol.WIREGUARD -> original.network.copy(
+                            dnsServers = created.network.dnsServers,
+                            searchDomains = created.network.searchDomains,
+                            mtu = created.network.mtu,
+                        )
+                        Protocol.IKEV2 -> created.network
+                        else -> original.network
+                    },
+                )
                 profiles.upsert(profile)
-                settings.setDefaultTarget(ConnectTarget.Single(profile.id))
+                // The new values were stored under new references.
+                if (original == null) settings.setDefaultTarget(ConnectTarget.Single(profile.id))
+                else original.settings.secretRefs().forEach { secrets.delete(it) }
                 uiState = uiState.copy(saved = WizardUiState.Saved(profile.id, state.connectAfterSave && canConnectNow.value))
             } catch (e: CancellationException) {
                 throw e

@@ -17,8 +17,8 @@ enum class AppIcon(val label: String) {
 
 /** User-facing global settings (DataStore). The managed policy overrides some of them. */
 data class AppSettings(
-    val theme: ThemeMode = ThemeMode.SYSTEM,
-    val dynamicColor: Boolean = true,
+    /** Dark is the brand's main look (icon&style guide); there is no dynamic color, so the brand stays. */
+    val theme: ThemeMode = ThemeMode.DARK,
     val appIcon: AppIcon = AppIcon.DEFAULT,
     /** The notification's only text while a discreet icon is in use. */
     val discreetNotificationText: String = DEFAULT_DISCREET_TEXT,

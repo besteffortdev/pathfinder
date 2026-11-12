@@ -62,7 +62,7 @@ internal fun widgetState(
         is TunnelState.Error -> WidgetStatus.ERROR to "Error"
     }
 
-    val usable = profiles.filter { policy.allows(it.protocol) }
+    val usable = profiles.filter { it.enabled && policy.allows(it.protocol) }
     val usableIds = usable.mapTo(HashSet()) { it.id }
     val items = if (!policy.allowProfileSwitch) emptyList() else {
         groups.filter { group -> group.profileIds.any(usableIds::contains) }

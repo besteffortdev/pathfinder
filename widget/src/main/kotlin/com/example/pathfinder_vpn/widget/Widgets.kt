@@ -4,7 +4,24 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.glance.color.ColorProvider as DayNight
+import androidx.glance.material3.ColorProviders
+import com.example.pathfinder_vpn.core.designsystem.ConnectedDark
+import com.example.pathfinder_vpn.core.designsystem.ConnectedLight
+import com.example.pathfinder_vpn.core.designsystem.ConnectingDark
+import com.example.pathfinder_vpn.core.designsystem.ConnectingLight
+import com.example.pathfinder_vpn.core.designsystem.DisconnectedDark
+import com.example.pathfinder_vpn.core.designsystem.DisconnectedLight
+import com.example.pathfinder_vpn.core.designsystem.ErrorDark
+import com.example.pathfinder_vpn.core.designsystem.ErrorLight
+import com.example.pathfinder_vpn.core.designsystem.Mist50
+import com.example.pathfinder_vpn.core.designsystem.Navy500
+import com.example.pathfinder_vpn.core.designsystem.Navy700
+import com.example.pathfinder_vpn.core.designsystem.Navy900
+import com.example.pathfinder_vpn.core.designsystem.Steel300
 import androidx.compose.ui.graphics.Color
+import com.example.pathfinder_vpn.core.designsystem.PathfinderDarkColors
+import com.example.pathfinder_vpn.core.designsystem.PathfinderLightColors
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
@@ -114,7 +131,7 @@ class ProfilesWidget : VpnWidget() {
                         ) {
                             Column(
                                 GlanceModifier.fillMaxWidth().cornerRadius(8.dp)
-                                    .background(if (current) GlanceTheme.colors.secondaryContainer else GlanceTheme.colors.widgetBackground)
+                                    .background(if (current) CurrentRow else OtherRow)
                                     .padding(horizontal = 8.dp, vertical = 6.dp)
                                     .clickable(action),
                             ) {
@@ -138,7 +155,7 @@ abstract class VpnWidget : GlanceAppWidget() {
         val initial = data.state.first()
         provideContent {
             val state by data.state.collectAsState(initial)
-            GlanceTheme { Content(state) }
+            GlanceTheme(colors = Brand) { Content(state) }
         }
     }
 
@@ -160,7 +177,7 @@ class ProfilesWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 private fun background(): GlanceModifier =
-    GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(16.dp).background(GlanceTheme.colors.widgetBackground)
+    GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(16.dp).background(WidgetBackground)
 
 @Composable
 private fun textStyle(size: Int, bold: Boolean = false) = TextStyle(
@@ -172,18 +189,25 @@ private fun textStyle(size: Int, bold: Boolean = false) = TextStyle(
 @Composable
 private fun StatusDot(status: WidgetStatus, size: Int) {
     val color = when (status) {
-        WidgetStatus.CONNECTED -> Color(0xFF2E7D32)
-        WidgetStatus.CONNECTING, WidgetStatus.FAILING_OVER -> Color(0xFFF9A825)
-        WidgetStatus.BLOCKED, WidgetStatus.ERROR -> Color(0xFFC62828)
-        WidgetStatus.OFF -> Color(0xFF9E9E9E)
+        WidgetStatus.CONNECTED -> DayNight(ConnectedLight, ConnectedDark)
+        WidgetStatus.CONNECTING, WidgetStatus.FAILING_OVER -> DayNight(ConnectingLight, ConnectingDark)
+        WidgetStatus.BLOCKED, WidgetStatus.ERROR -> DayNight(ErrorLight, ErrorDark)
+        WidgetStatus.OFF -> DayNight(DisconnectedLight, DisconnectedDark)
     }
     Image(
         provider = ImageProvider(R.drawable.widget_dot),
         contentDescription = null,
         modifier = GlanceModifier.size(size.dp),
-        colorFilter = ColorFilter.tint(ColorProvider(color)),
+        colorFilter = ColorFilter.tint(color),
     )
 }
+
+// Brand colors (core/designsystem), following the launcher's light or dark mode.
+private val Brand = ColorProviders(light = PathfinderLightColors, dark = PathfinderDarkColors)
+private val WidgetBackground = DayNight(Mist50, Navy900)
+// Layered tones (no borders in Glance): the current target one step stronger than the others.
+private val OtherRow = DayNight(Color.White, Navy700)
+private val CurrentRow = DayNight(Steel300, Navy500)
 
 @Composable
 private fun Status(state: WidgetState) {

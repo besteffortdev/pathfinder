@@ -1,7 +1,10 @@
 package com.example.pathfinder_vpn
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.compose.runtime.DisposableEffect
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -43,7 +46,13 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            PathfinderTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
+            // Status bar icons follow the app's theme (dark by default), not the system's.
+            DisposableEffect(darkTheme) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            PathfinderTheme(darkTheme = darkTheme) {
                 val navController = rememberNavController()
                 NavHost(navController, startDestination = "home") {
                     composable("home") {
@@ -53,6 +62,7 @@ class MainActivity : ComponentActivity() {
                             onOpenImport = { navController.navigate("import") },
                             onOpenSplitTunnel = { navController.navigate("split/$it") },
                             onEditGroup = { navController.navigate("group/${it ?: GroupEditorViewModel.NEW}") },
+                            onEditProfile = { navController.navigate("edit/$it") },
                         )
                     }
                     composable("import") { ImportScreen(onBack = { navController.popBackStack() }) }
@@ -69,6 +79,8 @@ class MainActivity : ComponentActivity() {
                     composable("split/{profileId}") { SplitTunnelScreen(onDone = { navController.popBackStack() }) }
                     composable("group/{groupId}") { GroupEditorScreen(onDone = { navController.popBackStack() }) }
                     composable("wizard") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
+                    // The same wizard, filled from the profile (WizardViewModel reads profileId).
+                    composable("edit/{profileId}") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
                 }
             }
         }

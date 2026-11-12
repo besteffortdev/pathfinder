@@ -41,6 +41,7 @@ private fun ProfileEntity.toModel() = Profile(
     network = json.decodeFromString(NetworkOptions.serializer(), networkJson),
     settings = json.decodeFromString(ProtocolSettings.serializer(), settingsJson),
     updatedAt = Instant.ofEpochMilli(updatedAt),
+    enabled = enabled,
 )
 
 private fun Profile.toEntity() = ProfileEntity(
@@ -52,4 +53,5 @@ private fun Profile.toEntity() = ProfileEntity(
     networkJson = json.encodeToString(NetworkOptions.serializer(), network),
     settingsJson = json.encodeToString(ProtocolSettings.serializer(), settings),
     updatedAt = updatedAt.toEpochMilli(),
+    enabled = enabled,
 )

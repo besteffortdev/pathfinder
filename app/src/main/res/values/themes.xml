@@ -1,4 +1,8 @@
-<resources>
-    <!-- Window theme only; all UI is Compose (core/designsystem PathfinderTheme). -->
-    <style name="Theme.Pathfinder" parent="android:Theme.Material.Light.NoActionBar" />
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Window theme only; all UI is Compose (core/designsystem PathfinderTheme). Navy, as dark is
+         the default look, so the window and the system splash screen don't flash white. -->
+    <style name="Theme.Pathfinder" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/ic_launcher_background</item>
+    </style>
 </resources>

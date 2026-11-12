@@ -22,6 +22,9 @@ contains GPLv2-only code (OpenVPN). Bundled third-party code:
 | wireguard-go (`golang.zx2c4.com/wireguard`) | WireGuard engine, built from source into `libwg-go.so` with our own glue (`tunnel/wireguard/src/main/go`) | MIT | Go module pinned by `tunnel/wireguard/src/main/go/go.sum` |
 | Go standard library and runtime | Inside `libwg-go.so` (built with a pinned Go toolchain, runtime clock patched to CLOCK_BOOTTIME) | BSD-3-Clause | https://go.dev/dl/, fetched into `third_party/go` by `:tunnel:wireguard:prepareGo` |
 | golang.org/x/crypto, x/sys, x/net | wireguard-go dependencies | BSD-3-Clause | Go modules pinned by the same `go.sum` |
+| Vico (`com.patrykandpatrick.vico:compose-m3`) | Throughput graph on Home | Apache-2.0 | Maven |
+| Space Grotesk (variable) | Display and title font (`core/designsystem/src/main/res/font/space_grotesk.ttf`) | OFL-1.1 | https://github.com/floriankarsten/space-grotesk via google/fonts; license in `core/designsystem/licenses/OFL-SpaceGrotesk.txt` |
+| Inter (variable) | Body and label font (`core/designsystem/src/main/res/font/inter.ttf`) | OFL-1.1 | https://github.com/rsms/inter via google/fonts; license in `core/designsystem/licenses/OFL-Inter.txt` |
 | ZXing Android Embedded | QR code scanning | Apache-2.0 | `com.journeyapps:zxing-android-embedded` (Maven) |
 | AndroidX, Kotlin, kotlinx, Dagger/Hilt | App framework | Apache-2.0 | Maven |
 

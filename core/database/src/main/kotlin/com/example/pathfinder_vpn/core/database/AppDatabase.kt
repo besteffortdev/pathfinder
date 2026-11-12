@@ -24,6 +24,7 @@ internal data class ProfileEntity(
     @ColumnInfo(name = "network_json") val networkJson: String,
     @ColumnInfo(name = "settings_json") val settingsJson: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(defaultValue = "1") val enabled: Boolean,
 )
 
 @Dao
@@ -91,10 +92,10 @@ internal const val HISTORY_LIMIT = 100
 // Secrets live in core/secrets, not here.
 @Database(
     entities = [ProfileEntity::class, ImportHistoryEntity::class, FailoverGroupEntity::class, FirewallRuleEntity::class],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
     ],
 )
 internal abstract class AppDatabase : RoomDatabase() {

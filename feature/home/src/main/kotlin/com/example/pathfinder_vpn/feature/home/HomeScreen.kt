@@ -6,11 +6,31 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.net.VpnService
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import com.example.pathfinder_vpn.core.designsystem.LocalVpnStatusColors
+import com.example.pathfinder_vpn.core.designsystem.PathfinderIcons
+import com.example.pathfinder_vpn.core.designsystem.Wordmark
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,29 +38,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,6 +80,7 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.label
+import com.example.pathfinder_vpn.tunnel.orchestrator.Throughput
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,11 +91,20 @@ fun HomeScreen(
     onOpenImport: () -> Unit,
     onOpenSplitTunnel: (profileId: String) -> Unit,
     onEditGroup: (groupId: String?) -> Unit,
+    onEditProfile: (profileId: String) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val throughput by viewModel.throughput.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Any?>(null) }
+    // Bulk selection: null outside selection mode, else the checked profile ids.
+    var selection by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var confirmBulkDelete by remember { mutableStateOf(false) }
+    val selectable = state.profiles.filter(state::canSelect)
+    val picked = selection?.let { ids -> selectable.filter { it.id in ids } }.orEmpty()
+    LaunchedEffect(state.active) { if (state.active) selection = null }
+    BackHandler(enabled = selection != null) { selection = null }
     var signIn by remember { mutableStateOf<Profile?>(null) }
     val scope = rememberCoroutineScope()
     // The system picker also grants the app the alias, which a provisioned profile needs once.
@@ -95,30 +127,64 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Pathfinder VPN") },
-                actions = {
-                    TextButton(onClick = onOpenImport) { Text("Import") }
-                    TextButton(onClick = onOpenSettings) { Text("Settings") }
-                },
-            )
+            if (selection == null) {
+                PathfinderTopBar(
+                    title = { Wordmark() },
+                    actions = {
+                        TextButton(onClick = onOpenImport, colors = quietButton()) { Text("Import") }
+                        TextButton(onClick = onOpenSettings, colors = quietButton()) { Text("Settings") }
+                    },
+                )
+            } else {
+                // Enable when every checked profile is disabled, else disable.
+                val enable = picked.isNotEmpty() && picked.none { it.enabled }
+                PathfinderTopBar(
+                    title = { Text("${picked.size} selected") },
+                    navigationIcon = { TextButton(onClick = { selection = null }, colors = quietButton()) { Text("Cancel") } },
+                    actions = {
+                        TextButton(onClick = { viewModel.setEnabled(picked.map { it.id }, enable); selection = null }, enabled = picked.isNotEmpty()) {
+                            Text(if (enable) "Enable" else "Disable")
+                        }
+                        TextButton(onClick = { confirmBulkDelete = true }, enabled = picked.isNotEmpty()) { Text("Delete") }
+                    },
+                )
+            }
         },
         floatingActionButton = {
-            if (state.policy.allowUserProfiles) ExtendedFloatingActionButton(onClick = onAddProfile) { Text("Add profile") }
+            if (state.policy.allowUserProfiles && selection == null) {
+                // Navy, not amber: the Connect button is the screen's one amber element.
+                ExtendedFloatingActionButton(
+                    onClick = onAddProfile,
+                    icon = { Icon(PathfinderIcons.Add, contentDescription = null) },
+                    text = { Text("Add profile") },
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            // Room below the last row, so the floating button never covers its "More".
+            contentPadding = PaddingValues(bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Status(state, onConnect = { VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect() }, onDisconnect = viewModel::disconnect) }
+            item {
+                Status(
+                    state,
+                    throughput = throughput.takeIf { state.tunnel is TunnelState.Connected },
+                    onConnect = { VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect() },
+                    onDisconnect = viewModel::disconnect,
+                )
+            }
 
             if (state.groups.isNotEmpty() || state.policy.allowUserProfiles) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Failover groups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (state.policy.allowUserProfiles && state.profiles.size > 1) {
-                            TextButton(onClick = { onEditGroup(null) }) { Text("New group") }
+                            TextButton(onClick = { onEditGroup(null) }, colors = quietButton()) { Text("New group") }
                         }
                     }
                 }
@@ -140,7 +206,19 @@ fun HomeScreen(
                 }
             }
 
-            item { Text("Profiles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Profiles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (selection != null) {
+                        val all = picked.size == selectable.size
+                        TextButton(onClick = { selection = if (all) emptyList() else selectable.map { it.id } }, colors = quietButton()) {
+                            Text(if (all) "Select none" else "Select all")
+                        }
+                    } else if (selectable.isNotEmpty()) {
+                        TextButton(onClick = { selection = emptyList() }, colors = quietButton()) { Text("Select") }
+                    }
+                }
+            }
             if (state.profiles.isEmpty()) {
                 item {
                     Text(
@@ -150,16 +228,26 @@ fun HomeScreen(
                 }
             }
             items(state.profiles, key = { "profile:${it.id}" }) { profile ->
+                val ids = selection
                 TargetRow(
                     title = profile.name,
                     subtitle = profile.subtitle(state.policy),
                     selected = state.selected == ConnectTarget.Single(profile.id),
-                    enabled = !state.active && state.policy.allowProfileSwitch && state.policy.allows(profile.protocol),
+                    enabled = !state.active && state.policy.allowProfileSwitch && state.policy.allows(profile.protocol) && profile.enabled,
                     onSelect = { viewModel.select(ConnectTarget.Single(profile.id)) },
+                    icon = { ProtocolIcon(profile.protocol) },
+                    dimmed = !profile.enabled,
+                    checked = ids?.let { profile.id in it && state.canSelect(profile) },
+                    checkable = state.canSelect(profile),
+                    onCheck = { selection = ids?.let { if (profile.id in it) it - profile.id else it + profile.id } },
                     actions = listOfNotNull(
+                        ("Edit" to { onEditProfile(profile.id) }).takeIf { state.canEdit(profile) },
+                        ("Clone" to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
                         "Split tunneling" to { onOpenSplitTunnel(profile.id) },
                         ("Sign-in details" to { signIn = profile }).takeIf { profile.asksSignIn },
                         ("Certificate" to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
+                        ((if (profile.enabled) "Disable" else "Enable") to { viewModel.setEnabled(listOf(profile.id), !profile.enabled) })
+                            .takeIf { state.canSelect(profile) },
                         ("Delete" to { pendingDelete = profile }).takeUnless { profile.locked || state.active },
                     ),
                 )
@@ -167,6 +255,14 @@ fun HomeScreen(
         }
     }
 
+    if (confirmBulkDelete) {
+        val ids = picked.map { it.id }
+        ConfirmDelete(
+            name = if (ids.size == 1) picked.first().name else "${ids.size} profiles",
+            text = "The profiles and their keys are removed from this device.",
+            onConfirm = { viewModel.delete(ids); selection = null },
+        ) { confirmBulkDelete = false }
+    }
     when (val item = pendingDelete) {
         is Profile -> ConfirmDelete(item.name, "The profile and its keys are removed from this device.", { viewModel.delete(item) }) { pendingDelete = null }
         is FailoverGroup -> ConfirmDelete(item.name, "Its profiles stay.", { viewModel.delete(item) }) { pendingDelete = null }
@@ -175,6 +271,10 @@ fun HomeScreen(
         SignInDialog(profile.name, onSave = { user, password -> viewModel.setSignIn(profile, user, password) }) { signIn = null }
     }
 }
+
+/** Steel, not amber: amber is kept for the Connect button and the chosen row (style guide section 1). */
+@Composable
+private fun quietButton() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
 
 @Composable
 private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
@@ -222,20 +322,62 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun Status(state: HomeUiState, onConnect: () -> Unit, onDisconnect: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        Text(state.headline(), style = MaterialTheme.typography.headlineSmall)
-        state.detail()?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        Button(
-            onClick = if (state.active) onDisconnect else onConnect,
+private fun Status(state: HomeUiState, throughput: Throughput?, onConnect: () -> Unit, onDisconnect: () -> Unit) {
+    val hero = when (state.tunnel) {
+        is TunnelState.Connected -> HeroState.CONNECTED
+        is TunnelState.Connecting, is TunnelState.FailingOver -> HeroState.CONNECTING
+        else -> HeroState.OFF
+    }
+    val status = LocalVpnStatusColors.current
+    val statusColor = when (state.tunnel) {
+        is TunnelState.Connected -> status.connected
+        is TunnelState.Connecting, is TunnelState.FailingOver -> status.connecting
+        is TunnelState.Blocking, is TunnelState.Error -> status.error
+        TunnelState.Disconnected -> status.disconnected
+    }
+    // Connecting pulses (style guide section 2); other states hold still.
+    val pulse = if (hero == HeroState.CONNECTING) {
+        val alpha by rememberInfiniteTransition(label = "pulse").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.45f,
+            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "alpha",
+        )
+        alpha
+    } else {
+        1f
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    ) {
+        ConnectButton(
+            state = hero,
+            label = when {
+                hero == HeroState.CONNECTED -> "Protected"
+                hero == HeroState.CONNECTING -> "Tap to cancel"
+                state.active -> "Tap to disconnect"
+                else -> "Tap to connect"
+            },
+            actionLabel = if (state.active) "Disconnect" else "Connect",
             enabled = if (state.active) state.policy.allowUserDisconnect else state.selected != null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (state.active) "Disconnect" else "Connect")
+            onClick = if (state.active) onDisconnect else onConnect,
+        )
+        Text(
+            state.headline(),
+            style = MaterialTheme.typography.titleMedium,
+            color = statusColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.alpha(pulse),
+        )
+        state.detail()?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (state.active && !state.policy.allowUserDisconnect) {
             Text("Your organization does not allow disconnecting.", style = MaterialTheme.typography.bodySmall)
         }
+        throughput?.let { ThroughputChart(it, Modifier.fillMaxWidth().padding(top = 8.dp)) }
     }
 }
 
@@ -247,23 +389,42 @@ private fun TargetRow(
     enabled: Boolean,
     onSelect: () -> Unit,
     actions: List<Pair<String, () -> Unit>>,
+    icon: (@Composable () -> Unit)? = null,
+    dimmed: Boolean = false,
+    checked: Boolean? = null,   // non-null in bulk selection mode
+    checkable: Boolean = false,
+    onCheck: () -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
+    val click = if (checked != null) {
+        Modifier.toggleable(value = checked, enabled = checkable, role = Role.Checkbox, onValueChange = { onCheck() })
+    } else {
+        Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+    }
+    // A card per row; the default target gets the amber outline (style guide section 6).
+    val colors = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.medium
+    val outline = if (selected && checked == null) Modifier.border(2.dp, colors.primary, shape) else Modifier
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
-            .padding(vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .clip(shape)
+            .background(colors.surfaceVariant)
+            .then(outline)
+            .then(click)
+            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = if (checked == null) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+        if (checked != null) Checkbox(checked = checked, onCheckedChange = null, enabled = checkable)
+        icon?.let { Box(Modifier.alpha(if (dimmed) 0.4f else 1f)) { it() } }
+        Column(modifier = Modifier.weight(1f).alpha(if (dimmed) 0.6f else 1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        Box {
-            TextButton(onClick = { menu = true }) { Text("More") }
+        if (checked == null) Box {
+            IconButton(onClick = { menu = true }) { Icon(PathfinderIcons.MoreVert, contentDescription = "More options for $title") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 actions.forEach { (label, action) ->
                     DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; action() })
@@ -318,6 +479,7 @@ private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(
         ProfileSource.FILE_IMPORT -> "provisioned"
         ProfileSource.USER -> null
     },
+    "disabled".takeUnless { enabled },
     "split tunnel".takeIf { network.splitTunnel != SplitTunnel() },
     "not allowed by your organization".takeUnless { policy.allows(protocol) },
 ).joinToString(" · ")

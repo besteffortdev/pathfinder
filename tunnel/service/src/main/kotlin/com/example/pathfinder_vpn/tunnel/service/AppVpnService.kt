@@ -324,7 +324,7 @@ class AppVpnService : VpnService(), HostTun {
         )
         val discreet = effectiveAppIcon(settings, policy.policy.value) != AppIcon.DEFAULT
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_vpn_key)
+            .setSmallIcon(if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_stat_vpn)
             .setContentTitle(if (discreet) settings.discreetNotificationText else state.label())
             .setContentIntent(openApp)
             .setOngoing(true)

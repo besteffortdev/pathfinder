@@ -64,7 +64,7 @@ fun effectiveDefaultTarget(
     chosen: ConnectTarget?,
     policy: ManagedPolicy,
 ): ConnectTarget? {
-    val usable = profiles.filter { policy.allows(it.protocol) }.mapTo(HashSet()) { it.id }
+    val usable = profiles.filter { it.enabled && policy.allows(it.protocol) }.mapTo(HashSet()) { it.id }
     fun valid(target: ConnectTarget?) = target?.takeIf {
         when (it) {
             is ConnectTarget.Single -> it.profileId in usable

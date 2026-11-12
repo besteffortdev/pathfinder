@@ -20,7 +20,6 @@ import kotlinx.serialization.json.Json
 
 private val Context.dataStore by preferencesDataStore("settings")
 private val THEME = stringPreferencesKey("theme")
-private val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
 private val DEFAULT_TARGET = stringPreferencesKey("default_profile") // name kept from when it held a profile id
 private val DELETE_IMPORTED = booleanPreferencesKey("delete_imported_files")
 private val PROVISIONING_TREE = stringPreferencesKey("provisioning_tree_uri")
@@ -37,8 +36,7 @@ private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
-            theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.SYSTEM,
-            dynamicColor = prefs[DYNAMIC_COLOR] ?: true,
+            theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: AppSettings().theme,
             appIcon = AppIcon.entries.firstOrNull { it.name == prefs[APP_ICON] } ?: AppIcon.DEFAULT,
             discreetNotificationText = prefs[DISCREET_TEXT] ?: AppSettings.DEFAULT_DISCREET_TEXT,
             // A bare id was stored before failover groups existed.
@@ -84,10 +82,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setTheme(mode: ThemeMode) {
         context.dataStore.edit { it[THEME] = mode.name }
-    }
-
-    suspend fun setDynamicColor(enabled: Boolean) {
-        context.dataStore.edit { it[DYNAMIC_COLOR] = enabled }
     }
 
     suspend fun setAppIcon(icon: AppIcon) {

@@ -28,7 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -101,8 +101,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(state.step.title(state.protocol)) },
+            PathfinderTopBar(
+                title = { Text(if (state.editing != null) "Edit ${state.editing.name}" else state.step.title(state.protocol), maxLines = 1) },
                 navigationIcon = { TextButton(onClick = goBack) { Text("Back") } },
             )
         },
@@ -117,7 +117,7 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            when (state.step) {
+            if (state.ready) when (state.step) {
                 WizardStep.PROTOCOL -> ProtocolStep(policy, viewModel::pickProtocol)
                 // .conf and .ovpn have no registered MIME type, so the picker cannot be filtered.
                 WizardStep.SOURCE -> when (state.protocol) {

@@ -31,6 +31,26 @@ class ManagedPolicyTest {
     }
 
     @Test
+    fun `disabled profiles are never the default, and a group needs an enabled member`() {
+        val list = listOf(profile("a").copy(enabled = false), profile("b"), profile("o", Protocol.OPENVPN).copy(enabled = false))
+        assertEquals(Single("b"), default(Single("a"), list = list))
+        assertEquals(Single("b"), default(Group("ovpn"), list = list))
+        assertEquals(Group("auto"), default(Group("auto"), list = list))
+    }
+
+    @Test
+    fun `a clone gets its own secret references`() {
+        val settings = ProtocolSettings.WireGuard(
+            privateKeyRef = SecretRef("k"),
+            addresses = listOf("10.0.0.2/32"),
+            peers = listOf(ProtocolSettings.WireGuard.Peer("pub", SecretRef("p"), "h:51820", listOf("0.0.0.0/0"))),
+        )
+        val copy = settings.mapSecretRefs { SecretRef(it.id + "2") }
+        assertEquals(listOf(SecretRef("k2"), SecretRef("p2")), copy.secretRefs())
+        assertEquals("Office (copy 2)", copyName("Office", listOf("Office", "Office (copy)")))
+    }
+
+    @Test
     fun `a managed default yields to the user's choice only while switching is allowed`() {
         val policy = ManagedPolicy(defaultTarget = Group("auto"))
         assertEquals(Single("a"), default(Single("a"), policy))
