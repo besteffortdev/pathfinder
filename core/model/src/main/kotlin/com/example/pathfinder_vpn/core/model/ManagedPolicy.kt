@@ -34,6 +34,13 @@ data class ManagedPolicy(
     val failoverConnectTimeoutSec: Int? = null,
     /** Forces the launcher icon; the user cannot change it. */
     val appIcon: AppIcon? = null,
+    /** Null: the user's DNS filter. */
+    val dnsFilterMode: DnsFilterMode? = null,
+    /** Replace the user's lists when not empty. */
+    val dnsFilterUpstream: List<String> = emptyList(),
+    val dnsBlocklistUrls: List<String> = emptyList(),
+    /** Locked, evaluated before every other rule. */
+    val firewallRules: List<FirewallRule> = emptyList(),
 ) {
     val isManaged: Boolean get() = this != ManagedPolicy()
 

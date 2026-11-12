@@ -6,6 +6,8 @@ import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
 import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterSettings
+import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.ServerCertPin
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
@@ -24,7 +26,6 @@ import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -44,6 +45,10 @@ data class ParsedProvisioning(
     val defaultTarget: ConnectTarget? = null,
     /** settings.killSwitch: sets the user's switch, which the managed policy may still override. */
     val killSwitch: Boolean? = null,
+    /** Null: the file has no firewallRules, leave the stored ones. Otherwise this source's rules (bad ones left out). */
+    val firewallRules: List<FirewallRule>? = null,
+    /** Replaces the user's DNS filter settings. */
+    val dnsFilter: DnsFilterSettings? = null,
     /** Per item: one bad profile does not block the others. */
     val errors: List<String>,
     val warnings: List<String>,
@@ -88,7 +93,7 @@ private object NoneDecryptor : PayloadDecryptor {
 
 private val DECRYPTORS = listOf<PayloadDecryptor>(NoneDecryptor).associateBy { it.alg }
 
-private val ID = Regex("[A-Za-z0-9._-]{1,64}")
+internal val ID = Regex("[A-Za-z0-9._-]{1,64}")
 private val DOMAIN = Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*")
 private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
@@ -142,9 +147,15 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             }
         }
 
-        listOf("firewallRules" to payload.firewallRules, "dnsFilter" to payload.dnsFilter)
-            .filter { (_, value) -> value != null && value !is JsonNull }
-            .forEach { (key, _) -> warnings += "'$key' is not supported yet and was ignored" }
+        val rules = payload.firewallRules?.let { FilterParsing.rules(it, source) }
+        rules?.errors?.let(errors::addAll)
+        val dnsFilter = payload.dnsFilter?.takeIf { it !is kotlinx.serialization.json.JsonNull }?.let {
+            try {
+                FilterParsing.dnsFilter(it)
+            } catch (e: ProvisioningException) {
+                null.also { errors += e.message.orEmpty() }
+            }
+        }
         payload.settings?.autoConnectOnBoot?.let { warnings += "settings.autoConnectOnBoot is not supported yet and was ignored" }
 
         return ParsedProvisioning(
@@ -157,6 +168,8 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
                 ConnectTarget.parse(it) ?: null.also { errors += "settings.defaultConnectTarget must be \"profile:<id>\" or \"group:<id>\"" }
             },
             killSwitch = payload.settings?.killSwitch,
+            firewallRules = rules?.rules,
+            dnsFilter = dnsFilter,
             errors = errors,
             warnings = warnings.toList(),
         )
@@ -377,11 +390,11 @@ private fun required(value: String?, where: String): String = value?.trim()?.tak
 private fun <T> decode(serializer: KSerializer<T>, element: JsonElement, what: String?): T = try {
     json.decodeFromJsonElement(serializer, element)
 } catch (e: IllegalArgumentException) { // includes SerializationException
-    fail(listOfNotNull(what, describe(e)).joinToString(": "))
+    fail(listOfNotNull(what, describeDecoding(e)).joinToString(": "))
 }
 
 /** kotlinx.serialization messages name internal classes: keep only what an admin can act on. */
-private fun describe(e: Exception): String {
+internal fun describeDecoding(e: Exception): String {
     val message = e.message.orEmpty()
     val first = message.lineSequence().first()
     val path = Regex("""at path: \$\.?(\S*)""").find(message)?.groupValues?.get(1)?.trimEnd('.')?.takeIf { it.isNotEmpty() }
@@ -392,4 +405,4 @@ private fun describe(e: Exception): String {
     return if (path != null) "$text (in $path)" else text
 }
 
-private fun fail(message: String): Nothing = throw ProvisioningException(message)
+internal fun fail(message: String): Nothing = throw ProvisioningException(message)

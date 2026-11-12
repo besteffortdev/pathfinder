@@ -21,8 +21,9 @@ import java.security.MessageDigest
 import javax.inject.Inject
 
 /**
- * Fetches a source release (.tar.gz) into [sourceDir] (like a submodule, but from the release
- * archive), dropping its top-level directory. The download is checked against a pinned SHA-256.
+ * Fetches a source release (.tar.gz or .zip) into [sourceDir] (like a submodule, but from the
+ * release archive), dropping its top-level directory. The download is checked against a pinned
+ * SHA-256. Also used for the Go toolchain.
  */
 abstract class FetchSourceArchive : DefaultTask() {
     @get:Input abstract val url: Property<String>
@@ -42,7 +43,7 @@ abstract class FetchSourceArchive : DefaultTask() {
         val target = sourceDir.get().asFile
         fs.delete { delete(target) }
         fs.copy {
-            from(archives.tarTree(archives.gzip(file)))
+            from(if (file.name.endsWith(".zip")) archives.zipTree(file) else archives.tarTree(archives.gzip(file)))
             into(target)
             eachFile { relativePath = stripFirst(relativePath) }
             includeEmptyDirs = false

@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":tunnel:api"))
     implementation(project(":tunnel:orchestrator"))
+    implementation(project(":tunnel:packet"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.coroutines.android)
 }

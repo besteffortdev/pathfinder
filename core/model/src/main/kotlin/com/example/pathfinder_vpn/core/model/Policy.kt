@@ -1,32 +1,5 @@
 package com.example.pathfinder_vpn.core.model
 
-data class FirewallRule(
-    val id: String,
-    val enabled: Boolean,
-    val action: Action,
-    val direction: Direction = Direction.OUTBOUND,
-    val appPackage: String? = null,         // null = any app
-    val protocol: L4 = L4.ANY,
-    val destination: String? = null,        // CIDR or hostname
-    val ports: String? = null,              // "443", "8000-8100"
-    val priority: Int,
-    val source: ProfileSource,
-) {
-    enum class Action { ALLOW, BLOCK }
-    enum class Direction { OUTBOUND, INBOUND }
-    enum class L4 { ANY, TCP, UDP, ICMP }
-}
-
-data class DnsFilterSettings(
-    val enabled: Boolean,
-    val mode: Mode,
-    val upstream: List<String>,             // e.g. AdGuard DNS, NextDNS, Pi-hole/AdGuard Home; DoH URLs allowed
-    val blocklistUrls: List<String>,        // hosts / AdBlock-style lists (LOCAL_BLOCKLIST mode)
-    val allowlist: List<String>,
-    val denylist: List<String>,
-) {
-    enum class Mode { UPSTREAM_FILTERING_DNS, LOCAL_BLOCKLIST }
-}
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -63,6 +36,8 @@ data class AppSettings(
     val provisioningTreeUri: String? = null,
     /** The managed default_connect_target last pushed into [defaultTarget], so it is pushed once. */
     val appliedManagedDefault: String? = null,
+    /** Ad blocking (design section 7.3); a provisioning file's dnsFilter replaces it. */
+    val dnsFilter: DnsFilterSettings = DnsFilterSettings(),
 ) {
     companion object {
         const val DEFAULT_DISCREET_TEXT = "Running"

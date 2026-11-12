@@ -2,8 +2,11 @@ package com.example.pathfinder_vpn.config.managed
 
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterMode
+import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.ThemeMode
@@ -40,6 +43,10 @@ class PolicyParserTest {
                 "health_check_url" to "https://intranet.example.com/204",
                 "failover_connect_timeout_sec" to 20,
                 "app_icon" to "calculator",
+                "dns_filter_mode" to "local",
+                "dns_filter_upstream" to "1.1.1.2, 2606:4700:4700::1112",
+                "dns_blocklist_urls" to "https://lists.example.com/hosts.txt",
+                "firewall_rules" to """[{"id":"t","action":"block","destination":"telemetry.example.com"}]""",
             ),
         )
         val expected = ManagedPolicy(
@@ -61,6 +68,12 @@ class PolicyParserTest {
             healthCheckUrl = "https://intranet.example.com/204",
             failoverConnectTimeoutSec = 20,
             appIcon = AppIcon.CALCULATOR,
+            dnsFilterMode = DnsFilterMode.LOCAL,
+            dnsFilterUpstream = listOf("1.1.1.2", "2606:4700:4700::1112"),
+            dnsBlocklistUrls = listOf("https://lists.example.com/hosts.txt"),
+            firewallRules = listOf(
+                FirewallRule("t", action = FirewallRule.Action.BLOCK, destination = "telemetry.example.com", source = ProfileSource.MANAGED_CONFIG),
+            ),
         )
         assertEquals(ParsedPolicy(expected), parsed)
     }
@@ -85,6 +98,10 @@ class PolicyParserTest {
                 "allow_lan" to false,
                 "failover_connect_timeout_sec" to 0,
                 "app_icon" to "user",
+                "dns_filter_mode" to "user",
+                "dns_filter_upstream" to "",
+                "dns_blocklist_urls" to "",
+                "firewall_rules" to "",
             ),
         )
         assertEquals(ParsedPolicy(ManagedPolicy(deleteAfterImport = true)), parsed)
@@ -106,6 +123,8 @@ class PolicyParserTest {
                 "health_check_url" to "ftp://x",
                 "failover_connect_timeout_sec" to 400,
                 "app_icon" to "clock",
+                "dns_filter_upstream" to "http://dns.example.com",
+                "firewall_rules" to """[{"id":"p","action":"block","ports":"0"}]""",
             ),
         )
         assertEquals(
@@ -125,6 +144,8 @@ class PolicyParserTest {
                 "health_check_url must be an http:// or https:// URL",
                 "failover_connect_timeout_sec must be from 1 to 300",
                 "app_icon: unknown value 'clock'",
+                "dns_filter_upstream: 'http://dns.example.com' is not an IP address or https:// URL",
+                "firewall_rules: Firewall rule 'p': '0' is not a port, a range like 8000-8100, or a list of them",
             ).sorted(),
             parsed.problems.sorted(),
         )

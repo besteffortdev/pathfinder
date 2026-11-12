@@ -104,6 +104,26 @@
         <item>weather</item>
         <item>plain</item>
     </string-array>
+    <string name="mc_dns_filter_mode_title">Ad blocking</string>
+    <string name="mc_dns_filter_mode_desc">Force DNS filtering on or off. Upstream: a filtering resolver (DNS filter upstream). Local: the app blocks the domains of the blocklists itself.</string>
+    <string-array name="mc_dns_filter_mode_entries">
+        <item>Let the user choose</item>
+        <item>Off</item>
+        <item>Filtering DNS (upstream)</item>
+        <item>Local blocklists</item>
+    </string-array>
+    <string-array name="mc_dns_filter_mode_values" translatable="false">
+        <item>user</item>
+        <item>off</item>
+        <item>upstream</item>
+        <item>local</item>
+    </string-array>
+    <string name="mc_dns_filter_upstream_title">DNS filter upstream</string>
+    <string name="mc_dns_filter_upstream_desc">IP addresses of a filtering resolver, or one https:// DNS-over-HTTPS URL, separated by commas or spaces. Replaces the user\'s choice.</string>
+    <string name="mc_dns_blocklist_urls_title">DNS blocklists</string>
+    <string name="mc_dns_blocklist_urls_desc">https:// URLs of hosts files or AdBlock-style domain lists for local blocking, separated by commas or spaces.</string>
+    <string name="mc_firewall_rules_title">Firewall rules</string>
+    <string name="mc_firewall_rules_desc">A JSON array of rules in the provisioning file format, e.g. [{\"id\":\"no-telemetry\",\"action\":\"block\",\"destination\":\"telemetry.example.com\"}]. Evaluated before every other rule; the user cannot change them.</string>
 
     <!-- Launcher names of the discreet icons (activity-aliases in the manifest). -->
     <string name="icon_calculator">Calculator</string>

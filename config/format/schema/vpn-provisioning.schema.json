@@ -42,9 +42,46 @@
         },
         "profiles": { "type": "array", "items": { "$ref": "#/$defs/profile" } },
         "failoverGroups": { "type": "array", "items": { "$ref": "#/$defs/failoverGroup" } },
-        "firewallRules": { "type": "array", "description": "Reserved for a later version: currently ignored with a warning." },
-        "dnsFilter": { "type": "object", "description": "Reserved for a later version: currently ignored with a warning." },
+        "firewallRules": {
+          "type": "array", "items": { "$ref": "#/$defs/firewallRule" },
+          "description": "Replaces every rule earlier files imported (an empty list removes them). Leave it out to keep them. Rules from files are locked; managed rules are evaluated first, user rules last."
+        },
+        "dnsFilter": { "$ref": "#/$defs/dnsFilter" },
         "settings": { "$ref": "#/$defs/settings" }
+      }
+    },
+    "firewallRule": {
+      "type": "object",
+      "required": ["id", "action"],
+      "additionalProperties": false,
+      "description": "The first matching rule decides; traffic no rule matches is allowed.",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+        "enabled": { "type": "boolean", "default": true },
+        "action": { "enum": ["allow", "block"] },
+        "direction": { "enum": ["outbound", "inbound"], "default": "outbound" },
+        "appPackage": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$", "description": "Only this app. Leave out for every app." },
+        "protocol": { "enum": ["any", "tcp", "udp", "icmp"], "default": "any" },
+        "destination": { "type": "string", "minLength": 1, "description": "An IP address, a CIDR, or a host name (also matches its subdomains). Leave out for anywhere." },
+        "ports": { "type": "string", "pattern": "^\\s*[0-9]{1,5}(\\s*-\\s*[0-9]{1,5})?(\\s*,\\s*[0-9]{1,5}(\\s*-\\s*[0-9]{1,5})?)*\\s*$", "description": "\"443\", \"8000-8100\" or a comma-separated list. Not with icmp." },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 10000, "default": 100, "description": "Lower first, within the rules of one source." }
+      }
+    },
+    "dnsFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Sets the device's ad blocking. The user can change it unless the managed configuration sets dns_filter_mode.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "mode": {
+          "enum": ["upstream_filtering_dns", "local_blocklist"],
+          "default": "upstream_filtering_dns",
+          "description": "upstream_filtering_dns: use a filtering resolver (upstream). local_blocklist: the app blocks the domains of blocklistUrls itself."
+        },
+        "upstream": { "type": "array", "items": { "type": "string", "pattern": "^(https://\\S+|[0-9A-Fa-f:.]+)$" }, "description": "IP addresses (become the tunnel's DNS) or one https:// DNS-over-HTTPS URL." },
+        "blocklistUrls": { "type": "array", "items": { "type": "string", "pattern": "^https://\\S+$" }, "description": "Hosts files or AdBlock-style domain lists, refreshed daily." },
+        "allowlist": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Never blocked, with their subdomains." },
+        "denylist": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Always blocked, with their subdomains." }
       }
     },
     "settings": {

@@ -8,10 +8,16 @@ import android.util.Log
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
 import com.example.pathfinder_vpn.config.importer.ProtocolPolicy
 import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
+import com.example.pathfinder_vpn.core.database.FirewallRuleRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.FilterPolicy
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
+import com.example.pathfinder_vpn.core.model.effectiveDnsFilter
+import com.example.pathfinder_vpn.core.model.effectiveRules
+import com.example.pathfinder_vpn.core.model.filterPolicy
+import com.example.pathfinder_vpn.tunnel.packet.FilterPolicySource
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
@@ -33,6 +39,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -136,6 +144,17 @@ internal class ManagedTunnelPolicy @Inject constructor(
     }
 }
 
+/** User settings, file and managed rules, managed DNS filter keys: what the packet filter enforces. */
+internal class ManagedFilterPolicy @Inject constructor(
+    settings: SettingsRepository,
+    rules: FirewallRuleRepository,
+    repository: ManagedPolicyRepository,
+) : FilterPolicySource {
+    override val policy: Flow<FilterPolicy> = combine(settings.settings, rules.observeAll(), repository.policy) { user, stored, managed ->
+        filterPolicy(effectiveDnsFilter(user.dnsFilter, managed), effectiveRules(stored, managed.firewallRules))
+    }.distinctUntilChanged()
+}
+
 /** auto_connect_on_boot. Always-on VPN set by the MDM is the stronger option; this covers the rest. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -170,6 +189,9 @@ internal abstract class ManagedModule {
 
     @Binds
     abstract fun tunnelPolicy(impl: ManagedTunnelPolicy): TunnelPolicySource
+
+    @Binds
+    abstract fun filterPolicy(impl: ManagedFilterPolicy): FilterPolicySource
 
     companion object {
         @Provides

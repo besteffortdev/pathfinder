@@ -5,10 +5,13 @@ import com.example.pathfinder_vpn.config.format.ParsedProvisioning
 import com.example.pathfinder_vpn.config.format.ProfileDraft
 import com.example.pathfinder_vpn.config.format.ProvisioningParser
 import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
+import com.example.pathfinder_vpn.core.database.FirewallRuleRepository
 import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterSettings
+import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
 import com.example.pathfinder_vpn.core.model.Profile
@@ -44,6 +47,7 @@ import kotlinx.serialization.json.Json
 interface ImportSettingsStore {
     suspend fun setDefaultTarget(target: ConnectTarget)
     suspend fun setKillSwitch(enabled: Boolean)
+    suspend fun setDnsFilter(settings: DnsFilterSettings)
 }
 
 /** The managed allowed_protocols policy, bound by config/managed. */
@@ -62,6 +66,7 @@ fun interface ProtocolPolicy {
 class ImportPipeline @Inject internal constructor(
     private val profiles: ProfileRepository,
     private val groups: FailoverGroupRepository,
+    private val rules: FirewallRuleRepository,
     private val history: ImportHistoryRepository,
     private val secrets: SecretStore,
     private val settings: ImportSettingsStore,
@@ -111,7 +116,8 @@ class ImportPipeline @Inject internal constructor(
     suspend fun removeAll(source: ProfileSource, label: String): ImportRecord? = mutex.withLock {
         val gone = profiles.observeAll().first().filter { it.source == source }
         val goneGroups = groups.observeAll().first().filter { it.source == source }
-        if (gone.isEmpty() && goneGroups.isEmpty()) return@withLock null
+        val goneRules = rules.replaceSource(source, emptyList())
+        if (gone.isEmpty() && goneGroups.isEmpty() && goneRules == 0) return@withLock null
         profiles.applyImport(emptyList(), gone.map { it.id })
         groups.applyImport(emptyList(), goneGroups.map { it.id })
         gone.flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
@@ -197,6 +203,10 @@ class ImportPipeline @Inject internal constructor(
             if (known) settings.setDefaultTarget(target) else warnings += "settings.defaultConnectTarget: there is no ${target.key.replace(':', ' ')}"
         }
         parsed.killSwitch?.let { settings.setKillSwitch(it) }
+        parsed.dnsFilter?.let { settings.setDnsFilter(it) }
+        // A managed payload is the whole desired state: no firewallRules means none.
+        val newRules = parsed.firewallRules ?: emptyList<FirewallRule>().takeIf { managed }
+        val rulesChanged = newRules?.let { rules.replaceSource(source, it) } ?: 0
         reconnectIfAffected(
             changed.map { it.profile.id }.toSet(), removed.map { it.id }.toSet(),
             changedGroups.map { it.id }.toSet(), removedGroups.map { it.id }.toSet(),
@@ -204,7 +214,8 @@ class ImportPipeline @Inject internal constructor(
 
         val status = when {
             errors.isEmpty() -> ImportStatus.SUCCESS
-            accepted.isEmpty() && removed.isEmpty() && acceptedGroups.isEmpty() && removedGroups.isEmpty() -> ImportStatus.FAILED
+            accepted.isEmpty() && removed.isEmpty() && acceptedGroups.isEmpty() && removedGroups.isEmpty() &&
+                newRules.isNullOrEmpty() && rulesChanged == 0 && parsed.dnsFilter == null -> ImportStatus.FAILED
             else -> ImportStatus.PARTIAL
         }
         return base.copy(
@@ -293,8 +304,9 @@ private fun sha256(bytes: ByteArray): String =
 @InstallIn(SingletonComponent::class)
 internal object ImporterModule {
     @Provides
-    fun importSettingsStore(settings: SettingsRepository) = object : ImportSettingsStore {
-        override suspend fun setDefaultTarget(target: ConnectTarget) = settings.setDefaultTarget(target)
-        override suspend fun setKillSwitch(enabled: Boolean) = settings.setKillSwitch(enabled)
+    fun importSettingsStore(repository: SettingsRepository) = object : ImportSettingsStore {
+        override suspend fun setDefaultTarget(target: ConnectTarget) = repository.setDefaultTarget(target)
+        override suspend fun setKillSwitch(enabled: Boolean) = repository.setKillSwitch(enabled)
+        override suspend fun setDnsFilter(settings: DnsFilterSettings) = repository.setDnsFilter(settings)
     }
 }

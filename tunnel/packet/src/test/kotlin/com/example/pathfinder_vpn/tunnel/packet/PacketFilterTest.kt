@@ -1,0 +1,196 @@
+package com.example.pathfinder_vpn.tunnel.packet
+
+import com.example.pathfinder_vpn.core.model.FilterPolicy
+import com.example.pathfinder_vpn.core.model.FirewallRule
+import com.example.pathfinder_vpn.core.model.FirewallRule.Action.ALLOW
+import com.example.pathfinder_vpn.core.model.FirewallRule.Action.BLOCK
+import com.example.pathfinder_vpn.tunnel.packet.TestPackets.dnsQuery
+import com.example.pathfinder_vpn.tunnel.packet.TestPackets.dnsResponse
+import com.example.pathfinder_vpn.tunnel.packet.TestPackets.ip4
+import com.example.pathfinder_vpn.tunnel.packet.TestPackets.ip6
+import com.example.pathfinder_vpn.tunnel.packet.TestPackets.tcp
+import com.example.pathfinder_vpn.tunnel.packet.TestPackets.udp
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class PacketFilterTest {
+    private val apps = mapOf("com.example.browser" to 10_100, "com.example.game" to 10_200)
+    private var owner = 10_100
+    private var lookups = 0
+    private val uids = UidResolver { _, _, _, _, _ -> lookups++; owner }
+
+    private fun filter(policy: FilterPolicy, blocklist: DomainSet = DomainSet.EMPTY) =
+        PacketFilter(CompiledPolicy(policy, blocklist) { apps[it] }, uids)
+
+    private fun rule(id: String, action: FirewallRule.Action, block: FirewallRule.() -> FirewallRule = { this }) =
+        FirewallRule(id, action = action).block()
+
+    private fun query(name: String, type: Int = Dns.TYPE_A) = ip4("10.0.0.2", "10.0.0.1", Proto.UDP, udp(40000, 53, dnsQuery(0x1234, name, type)))
+
+    private fun Verdict.reply(): PacketView {
+        assertTrue(this is Verdict.Reply, "expected a reply, got $this")
+        val packet = (this as Verdict.Reply).packet
+        return PacketView().also { assertTrue(it.parse(packet, packet.size)) }
+    }
+
+    /** IP header and UDP/TCP checksums of a packet the filter built are valid. */
+    private fun assertChecksums(p: PacketView) {
+        val l4Length = p.length - p.l4
+        val pseudo = if (p.version == 4) {
+            assertEquals(0, PacketBuilder.fold(PacketBuilder.add(0, p.buf, 0, 20)))
+            PacketBuilder.add(0, p.buf, 12, 8) + p.protocol + l4Length
+        } else {
+            PacketBuilder.add(0, p.buf, 8, 32) + l4Length + p.protocol
+        }
+        assertEquals(0, PacketBuilder.fold(PacketBuilder.add(pseudo, p.buf, p.l4, l4Length)))
+    }
+
+    @Test
+    fun `blocked names get 0_0_0_0 locally, the allowlist wins, other names go on`() {
+        val f = filter(FilterPolicy(denylist = listOf("ads.example.com"), allowlist = listOf("ok.ads.example.com")))
+
+        val blocked = query("tracker.ads.example.com")
+        val reply = f.outbound(blocked, blocked.size).reply()
+        assertChecksums(reply)
+        assertEquals(53, reply.srcPort)
+        assertEquals(40000, reply.dstPort)
+        assertArrayEquals(byteArrayOf(10, 0, 0, 1), reply.srcAddress())
+        val dns = reply.buf.copyOfRange(reply.udpPayload, reply.length)
+        assertEquals(0x1234, ((dns[0].toInt() and 0xFF) shl 8) or (dns[1].toInt() and 0xFF))
+        assertEquals(1, dns[7].toInt()) // one answer
+        assertArrayEquals(ByteArray(4), dns.copyOfRange(dns.size - 4, dns.size))
+
+        val allowed = query("ok.ads.example.com")
+        assertEquals(Verdict.Forward, f.outbound(allowed, allowed.size))
+        val other = query("example.com")
+        assertEquals(Verdict.Forward, f.outbound(other, other.size))
+        assertEquals(1L, f.blockedQueries)
+    }
+
+    @Test
+    fun `IPv6 AAAA queries get an empty address and other types no records`() {
+        val f = filter(FilterPolicy(denylist = listOf("ads.example.com")))
+        val packet = ip6("fd00::2", "fd00::1", Proto.UDP, udp(40000, 53, dnsQuery(7, "ads.example.com", Dns.TYPE_AAAA)))
+        val reply = f.outbound(packet, packet.size).reply()
+        assertChecksums(reply)
+        val dns = reply.buf.copyOfRange(reply.udpPayload, reply.length)
+        assertArrayEquals(ByteArray(16), dns.copyOfRange(dns.size - 16, dns.size))
+
+        val https = query("ads.example.com", type = 65)
+        val noData = f.outbound(https, https.size).reply()
+        assertEquals(0, noData.buf[noData.udpPayload + 7].toInt()) // no answers
+        assertEquals(0x80, noData.buf[noData.udpPayload + 3].toInt() and 0xFF) // NOERROR
+    }
+
+    @Test
+    fun `blocklists block their domains, DoH takes the rest except the DoH server's own name`() {
+        val f = filter(
+            FilterPolicy(blockLists = true, dohUrl = "https://dns.example.net/dns-query"),
+            blocklist = DomainSet.of(listOf("doubleclick.example")),
+        )
+        assertTrue(query("x.doubleclick.example").let { f.outbound(it, it.size) } is Verdict.Reply)
+        assertTrue(query("www.example.org").let { f.outbound(it, it.size) } is Verdict.Resolve)
+        assertEquals(Verdict.Forward, query("dns.example.net").let { f.outbound(it, it.size) })
+        // DNS over TLS would bypass all of this.
+        val dot = ip4("10.0.0.2", "1.1.1.1", Proto.TCP, tcp(40001, 853, PacketView.TCP_SYN))
+        assertTrue(f.outbound(dot, dot.size) is Verdict.Reply)
+    }
+
+    @Test
+    fun `the first matching rule decides, and blocked TCP gets a reset`() {
+        val f = filter(
+            FilterPolicy(
+                rules = listOf(
+                    rule("allow-intranet", ALLOW) { copy(destination = "10.1.2.3") },
+                    rule("block-net", BLOCK) { copy(destination = "10.1.0.0/16", protocol = FirewallRule.L4.TCP, ports = "443,8000-8100") },
+                ),
+            ),
+        )
+        val intranet = ip4("10.0.0.2", "10.1.2.3", Proto.TCP, tcp(40000, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(intranet, intranet.size))
+
+        val syn = ip4("10.0.0.2", "10.1.9.9", Proto.TCP, tcp(40000, 8080, PacketView.TCP_SYN, seq = 5000))
+        val rst = f.outbound(syn, syn.size).reply()
+        assertChecksums(rst)
+        assertEquals(PacketView.TCP_RST or PacketView.TCP_ACK, rst.tcpFlags)
+        assertEquals(5001, rst.u32(rst.l4 + 8)) // acknowledges the SYN
+        assertEquals(8080, rst.srcPort)
+
+        val otherPort = ip4("10.0.0.2", "10.1.9.9", Proto.TCP, tcp(40000, 22, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(otherPort, otherPort.size))
+        val udp = ip4("10.0.0.2", "10.1.9.9", Proto.UDP, udp(40000, 443, ByteArray(10)))
+        assertEquals(Verdict.Forward, f.outbound(udp, udp.size))
+    }
+
+    @Test
+    fun `app rules use the connection owner, looked up once per flow`() {
+        val f = filter(FilterPolicy(rules = listOf(rule("game", BLOCK) { copy(appPackage = "com.example.game") }, rule("gone", BLOCK) { copy(appPackage = "com.missing") })))
+        val packet = ip4("10.0.0.2", "93.184.216.34", Proto.UDP, udp(40000, 3478, ByteArray(20)))
+        owner = 10_100
+        repeat(3) { assertEquals(Verdict.Forward, f.outbound(packet, packet.size)) }
+        assertEquals(1, lookups)
+
+        owner = 10_200
+        val game = ip4("10.0.0.2", "93.184.216.34", Proto.UDP, udp(40001, 3478, ByteArray(20)))
+        assertEquals(Verdict.Drop, f.outbound(game, game.size))
+
+        // Unknown owner: not cached, asked again next time.
+        owner = -1
+        val unknown = ip4("10.0.0.2", "93.184.216.34", Proto.UDP, udp(40002, 3478, ByteArray(20)))
+        f.outbound(unknown, unknown.size)
+        f.outbound(unknown, unknown.size)
+        assertEquals(4, lookups)
+    }
+
+    @Test
+    fun `host name rules match the addresses DNS answers gave, through CNAMEs`() {
+        val f = filter(FilterPolicy(rules = listOf(rule("telemetry", BLOCK) { copy(destination = "telemetry.example.com", ports = "443") })))
+        val answer = ip4("10.0.0.1", "10.0.0.2", Proto.UDP, udp(53, 40000, dnsResponse(1, "eu.telemetry.example.com", "203.0.113.7", cname = "edge.cdn.example.net")))
+        assertEquals(Verdict.Forward, f.inbound(answer, answer.size))
+
+        val https = ip4("10.0.0.2", "203.0.113.7", Proto.TCP, tcp(40000, 443, PacketView.TCP_SYN))
+        assertTrue(f.outbound(https, https.size) is Verdict.Reply)
+        val elsewhere = ip4("10.0.0.2", "203.0.113.8", Proto.TCP, tcp(40000, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(elsewhere, elsewhere.size))
+    }
+
+    @Test
+    fun `inbound rules stop new connections from outside but not replies`() {
+        val f = filter(FilterPolicy(rules = listOf(rule("no-inbound", BLOCK) { copy(direction = FirewallRule.Direction.INBOUND) })))
+        val synIn = ip4("198.51.100.1", "10.0.0.2", Proto.TCP, tcp(5555, 22, PacketView.TCP_SYN))
+        assertEquals(Verdict.Drop, f.inbound(synIn, synIn.size))
+        val synAck = ip4("198.51.100.1", "10.0.0.2", Proto.TCP, tcp(443, 40000, PacketView.TCP_SYN or PacketView.TCP_ACK))
+        assertEquals(Verdict.Forward, f.inbound(synAck, synAck.size))
+
+        val udpOut = ip4("10.0.0.2", "198.51.100.1", Proto.UDP, udp(40000, 4500, ByteArray(4)))
+        assertEquals(Verdict.Forward, f.outbound(udpOut, udpOut.size))
+        val udpReply = ip4("198.51.100.1", "10.0.0.2", Proto.UDP, udp(4500, 40000, ByteArray(4)))
+        assertEquals(Verdict.Forward, f.inbound(udpReply, udpReply.size))
+        val udpNew = ip4("198.51.100.1", "10.0.0.2", Proto.UDP, udp(4500, 40001, ByteArray(4)))
+        assertEquals(Verdict.Drop, f.inbound(udpNew, udpNew.size))
+
+        val ping = ip4("198.51.100.1", "10.0.0.2", Proto.ICMP, TestPackets.icmpEcho(request = true))
+        assertEquals(Verdict.Drop, f.inbound(ping, ping.size))
+    }
+
+    @Test
+    fun `a new policy judges existing flows again`() {
+        val f = filter(FilterPolicy(rules = listOf(rule("x", ALLOW))))
+        val packet = ip4("10.0.0.2", "192.0.2.1", Proto.TCP, tcp(40000, 80, PacketView.TCP_ACK))
+        assertEquals(Verdict.Forward, f.outbound(packet, packet.size))
+        f.policy = CompiledPolicy(FilterPolicy(rules = listOf(rule("y", BLOCK) { copy(destination = "192.0.2.0/24") })), DomainSet.EMPTY) { null }
+        val reset = f.outbound(packet, packet.size).reply()
+        assertEquals(PacketView.TCP_RST, reset.tcpFlags) // the segment had ACK: RST with its ack as seq
+    }
+
+    @Test
+    fun `garbage is forwarded untouched`() {
+        val f = filter(FilterPolicy(denylist = listOf("ads.example.com"), rules = listOf(rule("all", BLOCK) { copy(protocol = FirewallRule.L4.TCP) })))
+        val junk = byteArrayOf(0x45, 0, 0)
+        assertEquals(Verdict.Forward, f.outbound(junk, junk.size))
+        val notDns = ip4("10.0.0.2", "10.0.0.1", Proto.UDP, udp(40000, 53, byteArrayOf(1, 2, 3)))
+        assertEquals(Verdict.Forward, f.outbound(notDns, notDns.size))
+    }
+}

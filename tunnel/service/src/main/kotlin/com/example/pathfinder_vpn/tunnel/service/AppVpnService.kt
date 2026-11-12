@@ -26,6 +26,7 @@ import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppSettings
+import com.example.pathfinder_vpn.core.model.FilterPolicy
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveAppIcon
 import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
@@ -37,6 +38,14 @@ import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelHost
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelSession
+import com.example.pathfinder_vpn.tunnel.packet.BlocklistStore
+import com.example.pathfinder_vpn.tunnel.packet.CompiledPolicy
+import com.example.pathfinder_vpn.tunnel.packet.ConnectivityUidResolver
+import com.example.pathfinder_vpn.tunnel.packet.DohClient
+import com.example.pathfinder_vpn.tunnel.packet.DomainSet
+import com.example.pathfinder_vpn.tunnel.packet.FilterPolicySource
+import com.example.pathfinder_vpn.tunnel.packet.PacketFilter
+import com.example.pathfinder_vpn.tunnel.packet.PacketPipeline
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -46,6 +55,7 @@ import dagger.hilt.components.SingletonComponent
 import java.net.InetAddress
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -70,8 +80,15 @@ class AppVpnService : VpnService(), HostTun {
     /** For the notification: a discreet app icon hides what the app is (design section 10.2). */
     @Volatile private var settings = AppSettings()
     @Volatile private var sessionJob: Job? = null // written on the main thread only
+    @Inject lateinit var filterSource: FilterPolicySource
+    @Inject lateinit var blocklists: BlocklistStore
+
     private var tun: ParcelFileDescriptor? = null // guarded by this
     private var stopped = false                   // guarded by this
+    private var pipeline: PacketPipeline? = null  // guarded by this
+    /** The filter the current tun was built with; null without a tun or on the blocking tun. Guarded by this. */
+    private var appliedFilter: FilterPolicy? = null
+    @Volatile private var latestFilter: FilterPolicy? = null
     @Volatile private var foreground = false
 
     override fun onCreate() {
@@ -91,6 +108,7 @@ class AppVpnService : VpnService(), HostTun {
                 if (foreground) notificationManager.notify(NOTIFICATION_ID, buildNotification(state))
             }
         }
+        followFilterPolicy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -137,6 +155,7 @@ class AppVpnService : VpnService(), HostTun {
         sessionJob?.cancel()
         synchronized(this) {
             stopped = true
+            stopPipeline()
             tun?.close()
             tun = null
         }
@@ -148,7 +167,14 @@ class AppVpnService : VpnService(), HostTun {
      * Called on the engine's thread. The orchestrator has already merged the profile and the managed
      * policy into [config] (DNS, MTU, split tunnel).
      */
-    override fun establish(config: TunConfig): ParcelFileDescriptor {
+    override fun establish(config: TunConfig): ParcelFileDescriptor = open(config, filtered = true)
+
+    /**
+     * With a packet filter (design 7.3/7.4) the engine gets one end of a socketpair and
+     * [PacketPipeline] moves packets between it and the tun; otherwise the engine gets the tun.
+     */
+    private fun open(config: TunConfig, filtered: Boolean): ParcelFileDescriptor {
+        val filter = if (filtered) latestFilter ?: runBlocking { filterSource.policy.first() } else FilterPolicy()
         val builder = Builder().setSession(config.sessionName).setMetered(false)
         config.addresses.forEach { val (address, prefix) = it.toCidr(); builder.addAddress(address, prefix) }
         val routes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -159,7 +185,8 @@ class AppVpnService : VpnService(), HostTun {
         }
         routes.forEach { val (address, prefix) = it.toRoute(); builder.addRoute(address, prefix) }
         applyApps(builder, config)
-        config.dnsServers.forEach { builder.addDnsServer(it) }
+        // Mode A: a filtering resolver replaces the profile's DNS.
+        filter.dnsServers.ifEmpty { config.dnsServers }.forEach { builder.addDnsServer(it) }
         config.searchDomains.forEach { builder.addSearchDomain(it) }
         config.mtu?.let { builder.setMtu(it) }
         if (config.allowUnroutedFamilies) {
@@ -169,10 +196,60 @@ class AppVpnService : VpnService(), HostTun {
         synchronized(this) {
             check(!stopped) { "The VPN service is stopping" }
             val fd = builder.establish() ?: error("VPN permission not granted")
+            pipeline?.stop()
+            pipeline = null
             tun?.close()
             tun = fd
+            appliedFilter = if (filtered) filter else null
             reportSystemVpn()
-            return fd
+            if (!filtered || !filter.usesPacketFilter) return fd
+            val packets = PacketPipeline(
+                fd,
+                PacketFilter(compile(filter, blocklists.domains.value), ConnectivityUidResolver(this)),
+                filter.dohUrl?.let(::DohClient),
+            )
+            pipeline = packets
+            packets.start()
+            Log.i(TAG, "Packet filter on: ${filter.rules.size} rules, DNS ${if (filter.dohUrl != null) "over HTTPS" else "as configured"}")
+            return packets.engineEnd
+        }
+    }
+
+    private fun compile(filter: FilterPolicy, blocklist: DomainSet) = CompiledPolicy(filter, blocklist) { pkg ->
+        try {
+            packageManager.getPackageUid(pkg, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+    }
+
+    /**
+     * Rule and list changes apply to the running filter at once. Turning the filter on or off, or a
+     * new DNS server, needs a new tun: the session restarts on the same target.
+     */
+    private fun followFilterPolicy() {
+        scope.launch(Dispatchers.Default) {
+            combine(filterSource.policy, blocklists.domains) { policy, domains -> policy to domains }.collect { (policy, domains) ->
+                latestFilter = policy
+                val restart = synchronized(this@AppVpnService) {
+                    pipeline?.filter?.policy = compile(policy, domains)
+                    val applied = appliedFilter
+                    applied != null && tun != null &&
+                        (applied.usesPacketFilter != policy.usesPacketFilter || applied.dnsServers != policy.dnsServers || applied.dohUrl != policy.dohUrl)
+                }
+                if (restart) {
+                    Log.i(TAG, "Filter settings changed: reconnecting")
+                    startSession()
+                }
+            }
+        }
+    }
+
+    private fun stopPipeline() {
+        synchronized(this) {
+            pipeline?.stop()
+            pipeline = null
+            appliedFilter = null
         }
     }
 
@@ -197,7 +274,7 @@ class AppVpnService : VpnService(), HostTun {
 
     override fun block(config: TunConfig) {
         try {
-            establish(config)
+            open(config, filtered = false)
         } catch (e: Exception) { // stopping, or consent revoked: nothing to block with
             Log.w(TAG, "Could not establish the blocking tun", e)
         }
@@ -205,6 +282,7 @@ class AppVpnService : VpnService(), HostTun {
 
     override fun release() {
         synchronized(this) {
+            stopPipeline()
             tun?.close()
             tun = null
         }
@@ -222,6 +300,7 @@ class AppVpnService : VpnService(), HostTun {
     override fun onDestroy() {
         scope.cancel()
         synchronized(this) {
+            stopPipeline()
             tun?.close()
             tun = null
         }

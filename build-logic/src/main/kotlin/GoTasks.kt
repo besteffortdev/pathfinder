@@ -1,0 +1,137 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
+import java.io.File
+import javax.inject.Inject
+
+/** The Go toolchain archive for the build machine, as named on https://go.dev/dl/. */
+object GoHost {
+    private val os = System.getProperty("os.name").lowercase()
+    private val arm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
+    val isWindows = os.startsWith("windows")
+
+    /** "windows-amd64", "linux-amd64", "darwin-arm64", ... */
+    val platform = when {
+        isWindows -> "windows"
+        os.contains("mac") || os.contains("darwin") -> "darwin"
+        else -> "linux"
+    } + if (arm) "-arm64" else "-amd64"
+
+    val archiveExtension = if (isWindows) "zip" else "tar.gz"
+
+    /** The NDK ships x86_64 host tools only (Rosetta on Apple silicon). */
+    val ndkHostTag = when {
+        isWindows -> "windows-x86_64"
+        platform.startsWith("darwin") -> "darwin-x86_64"
+        else -> "linux-x86_64"
+    }
+}
+
+/**
+ * Makes the Go runtime's monotonic clock CLOCK_BOOTTIME on Linux/Android (as WireGuard's own Android
+ * build does): with CLOCK_MONOTONIC, time stops while the phone sleeps, so WireGuard's handshake
+ * and keepalive timers go stale after deep sleep. Fails if the runtime no longer has the expected
+ * instruction, so a Go update gets re-checked.
+ */
+abstract class PatchGoRuntimeClock : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val toolchainStamp: RegularFileProperty
+    @get:Internal abstract val goRoot: DirectoryProperty
+    @get:org.gradle.api.tasks.OutputFile abstract val stamp: RegularFileProperty
+
+    @TaskAction
+    fun patch() {
+        val runtime = goRoot.get().dir("src/runtime").asFile
+        val edits = mapOf(
+            "sys_linux_arm64.s" to ("MOVW\t\$CLOCK_MONOTONIC, R0" to "MOVW\t\$7, R0 // CLOCK_BOOTTIME"),
+            "sys_linux_amd64.s" to ("MOVL\t\$1, DI // CLOCK_MONOTONIC" to "MOVL\t\$7, DI // CLOCK_BOOTTIME"),
+        )
+        for ((name, edit) in edits) {
+            val file = File(runtime, name)
+            val text = file.readText()
+            if (edit.second in text) continue
+            check(text.split(edit.first).size == 2) { "$file: expected exactly one '${edit.first}'; re-check the boottime patch for this Go version" }
+            file.writeText(text.replace(edit.first, edit.second))
+        }
+        stamp.get().asFile.writeText("CLOCK_BOOTTIME\n")
+    }
+}
+
+/**
+ * Builds a Go package as an Android JNI library (`go build -buildmode=c-shared`) for each ABI,
+ * with the NDK's clang as the cgo compiler. Output: `<outputDir>/<abi>/lib<name>.so`, a jniLibs tree.
+ * Modules come from the Go proxy and are checked against the package's go.sum.
+ */
+abstract class GoSharedLibrary : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val goSources: DirectoryProperty
+
+    /** Written by the toolchain fetch task once the toolchain is complete. */
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val toolchainStamp: RegularFileProperty
+    @get:Internal abstract val goRoot: DirectoryProperty
+    /** Module and build caches, kept between builds. */
+    @get:Internal abstract val cacheDir: DirectoryProperty
+
+    @get:Input abstract val ndkDir: Property<String>
+    @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val minSdk: Property<Int>
+    @get:Input abstract val libraryName: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @get:Inject abstract val exec: ExecOperations
+    @get:Inject abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun build() {
+        val out = outputDir.get().asFile
+        fs.delete { delete(out) }
+        val go = goRoot.get().file(if (GoHost.isWindows) "bin/go.exe" else "bin/go").asFile
+        val clang = File(ndkDir.get(), "toolchains/llvm/prebuilt/${GoHost.ndkHostTag}/bin/clang" + if (GoHost.isWindows) ".exe" else "")
+        check(clang.isFile) { "NDK clang not found: $clang" }
+        val cache = cacheDir.get().asFile
+        val name = libraryName.get()
+        for (abi in abis.get()) {
+            val (goArch, triple) = when (abi) {
+                "arm64-v8a" -> "arm64" to "aarch64-linux-android"
+                "x86_64" -> "amd64" to "x86_64-linux-android"
+                "armeabi-v7a" -> "arm" to "armv7a-linux-androideabi"
+                "x86" -> "386" to "i686-linux-android"
+                else -> error("unsupported ABI $abi")
+            }
+            val library = File(out, "$abi/lib$name.so")
+            exec.exec {
+                workingDir = goSources.get().asFile
+                executable = go.path
+                args("build", "-buildmode=c-shared", "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=", "-o", library.path, ".")
+                environment("GOOS", "android")
+                environment("GOARCH", goArch)
+                if (goArch == "arm") environment("GOARM", "7")
+                environment("CGO_ENABLED", "1")
+                environment("CC", "${clang.path} --target=$triple${minSdk.get()}")
+                // Android 15+ devices may use 16 KB pages.
+                environment("CGO_LDFLAGS", "-Wl,-soname=lib$name.so -Wl,-z,max-page-size=16384")
+                environment("GOROOT", goRoot.get().asFile.path)
+                environment("GOPATH", File(cache, "path").path)
+                environment("GOMODCACHE", File(cache, "mod").path)
+                environment("GOCACHE", File(cache, "build").path)
+                environment("GOTOOLCHAIN", "local")
+                environment("GOFLAGS", "-mod=readonly")
+                environment("GOTELEMETRY", "off")
+            }
+            File(out, "$abi/lib$name.h").delete()
+        }
+    }
+}

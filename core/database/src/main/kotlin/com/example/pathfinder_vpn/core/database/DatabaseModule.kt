@@ -22,6 +22,9 @@ internal abstract class DatabaseModule {
     @Binds
     abstract fun failoverGroupRepository(impl: RoomFailoverGroupRepository): FailoverGroupRepository
 
+    @Binds
+    abstract fun firewallRuleRepository(impl: RoomFirewallRuleRepository): FirewallRuleRepository
+
     companion object {
         @Provides
         @Singleton
@@ -39,5 +42,8 @@ internal abstract class DatabaseModule {
 
         @Provides
         fun failoverGroupDao(db: AppDatabase): FailoverGroupDao = db.failoverGroupDao()
+
+        @Provides
+        fun firewallRuleDao(db: AppDatabase): FirewallRuleDao = db.firewallRuleDao()
     }
 }

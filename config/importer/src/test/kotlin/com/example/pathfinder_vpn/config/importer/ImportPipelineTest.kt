@@ -1,10 +1,13 @@
 package com.example.pathfinder_vpn.config.importer
 
 import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
+import com.example.pathfinder_vpn.core.database.FirewallRuleRepository
 import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterSettings
 import com.example.pathfinder_vpn.core.model.FailoverGroup
+import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
@@ -42,10 +45,13 @@ class ImportPipelineTest {
     private val settingsStore = object : ImportSettingsStore {
         override suspend fun setDefaultTarget(target: ConnectTarget) { defaultTarget = target }
         override suspend fun setKillSwitch(enabled: Boolean) { killSwitch = enabled }
+        override suspend fun setDnsFilter(settings: DnsFilterSettings) { dnsFilter = settings }
     }
+    private var dnsFilter: DnsFilterSettings? = null
+    private val rules = FakeRules()
     private val wireGuardOnly = EngineRegistry(mapOf(Protocol.WIREGUARD to StubEngine))
     private var allowed: Set<Protocol> = Protocol.entries.toSet()
-    private val pipeline = ImportPipeline(profiles, groups, history, secrets, settingsStore, { it in allowed }, connection, wireGuardOnly)
+    private val pipeline = ImportPipeline(profiles, groups, rules, history, secrets, settingsStore, { it in allowed }, connection, wireGuardOnly)
 
     private fun key(fill: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { fill.toByte() })
 
@@ -248,6 +254,44 @@ class ImportPipelineTest {
         assertEquals(ImportStatus.FAILED, record.status)
         assertEquals(listOf("Profile 'wg1': WireGuard is not allowed by your organization"), record.errors)
         assertEquals(emptySet<String>(), profiles.all.keys)
+    }
+
+    @Test
+    fun `firewall rules replace their source's rules, and the DNS filter sets the user's`() = runTest {
+        rules.all["mine"] = FirewallRule("mine", action = FirewallRule.Action.BLOCK, destination = "x.example")
+        fun withRules(rules: String, extra: String = "") =
+            """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"firewallRules":$rules$extra}}""".toByteArray()
+
+        val first = pipeline.import(
+            "a.vpnconf.json",
+            withRules("""[{"id":"r1","action":"block","destination":"ads.example"},{"id":"r2","action":"allow","ports":"443"}]""", ""","dnsFilter":{"upstream":["1.1.1.2"]}"""),
+        )
+        assertEquals(ImportStatus.SUCCESS, first.status)
+        assertEquals(setOf("mine", "r1", "r2"), rules.all.keys)
+        assertEquals(ProfileSource.FILE_IMPORT, rules.all.getValue("r1").source)
+        assertEquals(DnsFilterSettings(enabled = true, upstream = listOf("1.1.1.2")), dnsFilter)
+
+        pipeline.import("b.vpnconf.json", withRules("""[{"id":"r2","action":"block"}]"""))
+        assertEquals(setOf("mine", "r2"), rules.all.keys)
+
+        // A managed payload without rules removes the managed ones only.
+        pipeline.import("Managed configuration", withRules("""[{"id":"m","action":"block"}]"""), ProfileSource.MANAGED_CONFIG)
+        assertEquals(setOf("mine", "r2", "m"), rules.all.keys)
+        pipeline.import("Managed configuration", file(wireGuard("m1")), ProfileSource.MANAGED_CONFIG)
+        assertEquals(setOf("mine", "r2"), rules.all.keys)
+    }
+
+    private class FakeRules : FirewallRuleRepository {
+        val all = linkedMapOf<String, FirewallRule>()
+        override fun observeAll() = MutableStateFlow(all.values.toList())
+        override suspend fun upsert(rule: FirewallRule) { all[rule.id] = rule }
+        override suspend fun delete(id: String) { all.remove(id) }
+        override suspend fun replaceSource(source: ProfileSource, rules: List<FirewallRule>): Int {
+            val gone = all.values.filter { it.source == source }.map { it.id }
+            gone.forEach { all.remove(it) }
+            rules.forEach { all[it.id] = it.copy(source = source) }
+            return gone.size + rules.size
+        }
     }
 
     private class FakeGroups : FailoverGroupRepository {

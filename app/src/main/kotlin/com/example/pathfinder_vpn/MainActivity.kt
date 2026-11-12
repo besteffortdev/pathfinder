@@ -15,7 +15,9 @@ import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTheme
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.feature.adblock.AdBlockScreen
 import com.example.pathfinder_vpn.feature.failover.GroupEditorScreen
+import com.example.pathfinder_vpn.feature.firewall.FirewallScreen
 import com.example.pathfinder_vpn.feature.failover.GroupEditorViewModel
 import com.example.pathfinder_vpn.feature.home.HomeScreen
 import com.example.pathfinder_vpn.feature.importing.ImportScreen
@@ -54,7 +56,15 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable("import") { ImportScreen(onBack = { navController.popBackStack() }) }
-                    composable("settings") { SettingsScreen(onBack = { navController.popBackStack() }) }
+                    composable("settings") {
+                        SettingsScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenAdBlock = { navController.navigate("adblock") },
+                            onOpenFirewall = { navController.navigate("firewall") },
+                        )
+                    }
+                    composable("adblock") { AdBlockScreen(onBack = { navController.popBackStack() }) }
+                    composable("firewall") { FirewallScreen(onBack = { navController.popBackStack() }) }
                     // Ids reach the view models through SavedStateHandle.
                     composable("split/{profileId}") { SplitTunnelScreen(onDone = { navController.popBackStack() }) }
                     composable("group/{groupId}") { GroupEditorScreen(onDone = { navController.popBackStack() }) }

@@ -9,12 +9,14 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
 private val Context.dataStore by preferencesDataStore("settings")
 private val THEME = stringPreferencesKey("theme")
@@ -28,6 +30,8 @@ private val BLOCK_ON_STOP = booleanPreferencesKey("block_on_stop")
 private val APPLIED_MANAGED_KILL_SWITCH = stringPreferencesKey("applied_managed_kill_switch")
 private val APP_ICON = stringPreferencesKey("app_icon")
 private val DISCREET_TEXT = stringPreferencesKey("discreet_notification_text")
+private val DNS_FILTER = stringPreferencesKey("dns_filter")
+private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -45,7 +49,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             killSwitch = prefs[KILL_SWITCH] ?: false,
             blockOnStop = prefs[BLOCK_ON_STOP] ?: false,
             appliedManagedKillSwitch = prefs[APPLIED_MANAGED_KILL_SWITCH],
+            dnsFilter = prefs[DNS_FILTER]?.let { runCatching { json.decodeFromString(DnsFilterSettings.serializer(), it) }.getOrNull() }
+                ?: DnsFilterSettings(),
         )
+    }
+
+    suspend fun setDnsFilter(settings: DnsFilterSettings) {
+        context.dataStore.edit { it[DNS_FILTER] = json.encodeToString(DnsFilterSettings.serializer(), settings) }
     }
 
     suspend fun setAppliedManagedDefault(key: String?) = setOrRemove(APPLIED_MANAGED_DEFAULT, key)

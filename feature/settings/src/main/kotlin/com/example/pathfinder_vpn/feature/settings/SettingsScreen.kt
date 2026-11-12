@@ -4,6 +4,8 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.platform.LocalContext
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import androidx.compose.foundation.clickable
+import com.example.pathfinder_vpn.core.model.DnsFilterMode
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
@@ -99,7 +101,12 @@ class SettingsViewModel @Inject constructor(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenAdBlock: () -> Unit,
+    onOpenFirewall: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val problems by viewModel.problems.collectAsStateWithLifecycle()
@@ -160,6 +167,10 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
             AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            Text("Filtering", style = MaterialTheme.typography.titleMedium)
+            NavigationRow("Ad blocking", "Filtering DNS or local blocklists", onOpenAdBlock)
+            NavigationRow("Firewall", "Block or allow traffic by app, address or port", onOpenFirewall)
             ManagedSection(policy, problems)
         }
     }
@@ -270,6 +281,14 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChang
     }
 }
 
+@Composable
+private fun NavigationRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp)) {
+        Text(title)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** The effective managed policy, so support can see what the MDM set (design section 10.1). */
 @Composable
 private fun ManagedSection(policy: ManagedPolicy, problems: List<String>) {
@@ -312,4 +331,14 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     healthCheckUrl?.let { "Health check: $it" },
     failoverConnectTimeoutSec?.let { "$it s per connection attempt" },
     appIcon?.let { "App icon: ${it.label}" },
+    dnsFilterMode?.let {
+        when (it) {
+            DnsFilterMode.OFF -> "Ad blocking off"
+            DnsFilterMode.UPSTREAM -> "Ad blocking with a filtering DNS"
+            DnsFilterMode.LOCAL -> "Ad blocking with local blocklists"
+        }
+    },
+    dnsFilterUpstream.takeIf { it.isNotEmpty() }?.let { "Filtering DNS: ${it.joinToString()}" },
+    dnsBlocklistUrls.takeIf { it.isNotEmpty() }?.let { "Blocklists: ${it.joinToString()}" },
+    firewallRules.takeIf { it.isNotEmpty() }?.let { "${it.size} firewall rules" },
 )

@@ -1,6 +1,5 @@
 package com.example.pathfinder_vpn.tunnel.wireguard
 
-import android.content.Context
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
@@ -13,13 +12,9 @@ import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
 import com.example.pathfinder_vpn.tunnel.api.TunnelEngine
 import com.example.pathfinder_vpn.tunnel.api.WireGuardKeys
-import com.wireguard.crypto.Key
-import com.wireguard.crypto.KeyFormatException
-import com.wireguard.crypto.KeyPair
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoMap
 import java.io.IOException
@@ -40,7 +35,6 @@ import kotlinx.coroutines.withContext
 /** wireguard-go running on the tun that AppVpnService establishes. */
 @Singleton
 internal class WireGuardEngine @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val secrets: SecretStore,
 ) : TunnelEngine {
     override val protocol = Protocol.WIREGUARD
@@ -74,7 +68,7 @@ internal class WireGuardEngine @Inject constructor(
 
     override suspend fun statistics(): EngineStats? = withContext(Dispatchers.IO) {
         synchronized(this@WireGuardEngine) {
-            if (handle == NO_TUNNEL) null else WgNative.config(handle)?.let(::parseStats)
+            if (handle == NO_TUNNEL) null else WgNative.wgGetConfig(handle)?.let(::parseStats)
         }
     }
 
@@ -95,22 +89,22 @@ internal class WireGuardEngine @Inject constructor(
             },
         )
         val config = settings.toTunConfig(profile.name)
-        WgNative.load(context)
+        WgNative.load()
         // The service keeps its descriptor; wireguard-go owns (and closes) this duplicate.
         val tunFd = tun.establish(config).dup().detachFd()
-        turnOn(tunFd, uapi, tun)
+        turnOn(tunFd, config.mtu ?: DEFAULT_MTU, uapi, tun)
         return config
     }
 
     @Synchronized
-    private fun turnOn(tunFd: Int, uapi: String, tun: TunFdProvider) {
+    private fun turnOn(tunFd: Int, mtu: Int, uapi: String, tun: TunFdProvider) {
         turnOffLocked()
-        val started = WgNative.turnOn(INTERFACE_NAME, tunFd, uapi)
+        val started = WgNative.wgTurnOn(tunFd, mtu, uapi)
         check(started >= 0) { "wireguard-go could not start the tunnel (code $started)" }
         handle = started
         // Keep the encrypted UDP packets themselves out of the tunnel.
-        tun.protect(WgNative.socketV4(started))
-        tun.protect(WgNative.socketV6(started))
+        tun.protect(WgNative.wgGetSocketV4(started))
+        tun.protect(WgNative.wgGetSocketV6(started))
     }
 
     @Synchronized
@@ -118,7 +112,7 @@ internal class WireGuardEngine @Inject constructor(
 
     private fun turnOffLocked() {
         if (handle == NO_TUNNEL) return
-        WgNative.turnOff(handle)
+        WgNative.wgTurnOff(handle)
         handle = NO_TUNNEL
     }
 
@@ -150,16 +144,20 @@ internal class WireGuardEngine @Inject constructor(
         const val NO_TUNNEL = -1
         const val INTERFACE_NAME = "pathfinder"
         const val DNS_ATTEMPTS = 10
+        const val DEFAULT_MTU = 1280
     }
 }
 
+/** Curve25519 from libwg-go (Go's x/crypto). */
 internal class LibWireGuardKeys @Inject constructor() : WireGuardKeys {
-    override fun generatePrivateKey(): String = KeyPair().privateKey.toBase64()
+    override fun generatePrivateKey(): String {
+        WgNative.load()
+        return WgNative.wgGeneratePrivateKey() ?: error("No random source for a key")
+    }
 
-    override fun publicKey(privateKey: String): String? = try {
-        KeyPair(Key.fromBase64(privateKey)).publicKey.toBase64()
-    } catch (_: KeyFormatException) {
-        null
+    override fun publicKey(privateKey: String): String? {
+        WgNative.load()
+        return WgNative.wgPublicKey(privateKey)
     }
 }
 

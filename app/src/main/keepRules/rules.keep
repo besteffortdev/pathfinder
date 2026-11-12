@@ -1,8 +1,3 @@
-# tunnel/wireguard calls wireguard-go's JNI entry points by reflection (see WgNative).
--keepclasseswithmembers class com.wireguard.android.backend.GoBackend {
-    native <methods>;
-}
-
 # Add project specific R8 rules here.
 # AGP will combine all keep rule files in src/main/keepRules to pass to R8
 #

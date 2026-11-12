@@ -1,7 +1,9 @@
 package com.example.pathfinder_vpn.config.format
 
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterSettings
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
@@ -47,13 +49,20 @@ class ProvisioningParserTest {
         )
         assertEquals(ConnectTarget.Group("default"), parsed.defaultTarget)
         assertEquals(true, parsed.killSwitch)
+        assertEquals(setOf("settings.autoConnectOnBoot is not supported yet and was ignored"), parsed.warnings.toSet())
         assertEquals(
-            setOf(
-                "'firewallRules' is not supported yet and was ignored",
-                "'dnsFilter' is not supported yet and was ignored",
-                "settings.autoConnectOnBoot is not supported yet and was ignored",
+            listOf(
+                FirewallRule("block-telemetry", action = FirewallRule.Action.BLOCK, destination = "telemetry.example.com", priority = 10, source = ProfileSource.FILE_IMPORT),
+                FirewallRule(
+                    "browser-no-quic", action = FirewallRule.Action.BLOCK, appPackage = "com.android.chrome",
+                    protocol = FirewallRule.L4.UDP, ports = "443", priority = 20, source = ProfileSource.FILE_IMPORT,
+                ),
             ),
-            parsed.warnings.toSet(),
+            parsed.firewallRules,
+        )
+        assertEquals(
+            DnsFilterSettings(enabled = true, upstream = listOf("https://dns.adguard-dns.com/dns-query"), denylist = listOf("ads.example.net")),
+            parsed.dnsFilter,
         )
         val group = parsed.groups.single()
         assertEquals(listOf("wg-montreal-1", "ovpn-toronto", "ikev2-hq-cert", "ssl-anyconnect"), group.profileIds)
@@ -185,6 +194,38 @@ class ProvisioningParserTest {
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"ikev2","ikev2":{"server":"h","auth":{"type":"psk"}}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"openvpn","openvpn":{"config":"c","usrname":"u"}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"wireguard"}""")).isNotEmpty())
+    }
+
+    @Test
+    fun `bad firewall rules and DNS filters are reported without rejecting the file`() {
+        fun payload(json: String) = """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{$json}}"""
+        val parsed = parse(
+            payload(
+                """"profiles":[${wireGuard("a")}],"firewallRules":[{"id":"ok","action":"allow","destination":"10.0.0.0/8","ports":"80, 443"},""" +
+                    """{"id":"icmp","action":"block","protocol":"icmp","ports":"1"},{"id":"cidr","action":"block","destination":"10.0.0.0/33"},""" +
+                    """{"id":"ok","action":"block"},{"id":"x","action":"drop"}],"dnsFilter":{"upstream":["dns.example.com"]}""",
+            ),
+        ).getOrThrow()
+        assertEquals(1, parsed.profiles.size)
+        assertEquals(listOf("ok"), parsed.firewallRules?.map { it.id })
+        assertEquals(null, parsed.dnsFilter)
+        assertEquals(
+            listOf(
+                "Firewall rule 'icmp': ICMP has no ports",
+                "Firewall rule 'cidr': '10.0.0.0/33' is not an IP address, CIDR or host name",
+                "Firewall rule 'ok': an earlier rule has the same id",
+                "Firewall rule 'x': 'drop' is not an allowed value",
+                "dnsFilter.upstream: 'dns.example.com' is neither an IP address nor an https:// URL",
+            ),
+            parsed.errors,
+        )
+        // An empty list is "no rules from files", absent is "leave them".
+        assertEquals(emptyList<FirewallRule>(), parse(payload(""""firewallRules":[]""")).getOrThrow().firewallRules)
+        assertEquals(null, parse(payload(""""profiles":[]""")).getOrThrow().firewallRules)
+        assertEquals(
+            ParsedRules(emptyList(), listOf("firewall_rules must be a JSON array of rules")),
+            FilterParsing.parseRules("{}", ProfileSource.MANAGED_CONFIG),
+        )
     }
 
     @Test

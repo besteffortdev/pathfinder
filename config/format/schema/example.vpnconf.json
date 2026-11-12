@@ -67,9 +67,15 @@
       }
     ],
     "firewallRules": [
-      { "id": "block-telemetry", "action": "block", "destination": "telemetry.example.com", "priority": 10 }
+      { "id": "block-telemetry", "action": "block", "destination": "telemetry.example.com", "priority": 10 },
+      { "id": "browser-no-quic", "action": "block", "appPackage": "com.android.chrome", "protocol": "udp", "ports": "443", "priority": 20 }
     ],
-    "dnsFilter": { "enabled": true, "mode": "upstream_filtering_dns", "upstream": ["https://dns.adguard-dns.com/dns-query"] },
+    "dnsFilter": {
+      "enabled": true,
+      "mode": "upstream_filtering_dns",
+      "upstream": ["https://dns.adguard-dns.com/dns-query"],
+      "denylist": ["ads.example.net"]
+    },
     "settings": { "killSwitch": true, "defaultConnectTarget": "group:default", "autoConnectOnBoot": true }
   }
 }

@@ -1,9 +1,13 @@
 package com.example.pathfinder_vpn.config.managed
 
+import com.example.pathfinder_vpn.config.format.FilterParsing
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.DnsFilterMode
+import com.example.pathfinder_vpn.core.model.IpBytes
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.ThemeMode
@@ -36,6 +40,11 @@ object PolicyParser {
     const val HEALTH_CHECK_URL = "health_check_url"
     const val FAILOVER_CONNECT_TIMEOUT_SEC = "failover_connect_timeout_sec"
     const val APP_ICON = "app_icon"
+    const val DNS_FILTER_MODE = "dns_filter_mode"
+    const val DNS_FILTER_UPSTREAM = "dns_filter_upstream"
+    const val DNS_BLOCKLIST_URLS = "dns_blocklist_urls"
+    const val FIREWALL_RULES = "firewall_rules"
+    private val DNS_MODES = mapOf("off" to DnsFilterMode.OFF, "upstream" to DnsFilterMode.UPSTREAM, "local" to DnsFilterMode.LOCAL)
 
     private const val USER = "user"
     private val PROTOCOLS = mapOf(
@@ -123,6 +132,12 @@ object PolicyParser {
             healthCheckUrl = healthUrl,
             failoverConnectTimeoutSec = timeout,
             appIcon = choice(APP_ICON, ICONS),
+            dnsFilterMode = choice(DNS_FILTER_MODE, DNS_MODES),
+            dnsFilterUpstream = list(DNS_FILTER_UPSTREAM, { FilterParsing.isHttpsUrl(it) || IpBytes.parse(it) != null }, "an IP address or https:// URL"),
+            dnsBlocklistUrls = list(DNS_BLOCKLIST_URLS, FilterParsing::isHttpsUrl, "an https:// URL"),
+            firewallRules = string(FIREWALL_RULES)?.let { text ->
+                FilterParsing.parseRules(text, ProfileSource.MANAGED_CONFIG).also { problems += it.errors.map { e -> "$FIREWALL_RULES: $e" } }.rules
+            }.orEmpty(),
         )
         return ParsedPolicy(policy, problems)
     }

@@ -24,10 +24,47 @@ internal class PayloadDto(
     val mode: ModeDto = ModeDto.MERGE,
     val profiles: List<JsonElement> = emptyList(),
     val failoverGroups: List<JsonElement> = emptyList(),
-    val firewallRules: JsonElement? = null,
+    /** Null: leave the rules alone. A list, even empty, replaces the rules from this source. */
+    val firewallRules: List<JsonElement>? = null,
+    /** Decoded on its own, so a mistake there does not reject the profiles. */
     val dnsFilter: JsonElement? = null,
     val settings: SettingsDto? = null,
 )
+
+@Serializable
+internal class FirewallRuleDto(
+    val id: String,
+    val enabled: Boolean = true,
+    val action: RuleActionDto,
+    val direction: DirectionDto = DirectionDto.OUTBOUND,
+    val appPackage: String? = null,
+    val protocol: L4Dto = L4Dto.ANY,
+    val destination: String? = null,
+    val ports: String? = null,
+    val priority: Int = 100,
+)
+
+@Serializable
+internal enum class RuleActionDto { @SerialName("allow") ALLOW, @SerialName("block") BLOCK }
+
+@Serializable
+internal enum class DirectionDto { @SerialName("outbound") OUTBOUND, @SerialName("inbound") INBOUND }
+
+@Serializable
+internal enum class L4Dto { @SerialName("any") ANY, @SerialName("tcp") TCP, @SerialName("udp") UDP, @SerialName("icmp") ICMP }
+
+@Serializable
+internal class DnsFilterDto(
+    val enabled: Boolean = true,
+    val mode: DnsModeDto = DnsModeDto.UPSTREAM,
+    val upstream: List<String> = emptyList(),
+    val blocklistUrls: List<String> = emptyList(),
+    val allowlist: List<String> = emptyList(),
+    val denylist: List<String> = emptyList(),
+)
+
+@Serializable
+internal enum class DnsModeDto { @SerialName("upstream_filtering_dns") UPSTREAM, @SerialName("local_blocklist") LOCAL }
 
 @Serializable
 internal enum class ModeDto { @SerialName("merge") MERGE, @SerialName("replace") REPLACE }

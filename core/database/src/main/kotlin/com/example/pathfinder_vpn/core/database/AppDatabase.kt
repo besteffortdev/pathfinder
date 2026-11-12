@@ -88,14 +88,18 @@ internal interface ImportHistoryDao {
 
 internal const val HISTORY_LIMIT = 100
 
-// Still to come with its phase: firewall_rules. Secrets live in core/secrets, not here.
+// Secrets live in core/secrets, not here.
 @Database(
-    entities = [ProfileEntity::class, ImportHistoryEntity::class, FailoverGroupEntity::class],
-    version = 4,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    entities = [ProfileEntity::class, ImportHistoryEntity::class, FailoverGroupEntity::class, FirewallRuleEntity::class],
+    version = 5,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 internal abstract class AppDatabase : RoomDatabase() {
     abstract fun profileDao(): ProfileDao
     abstract fun importHistoryDao(): ImportHistoryDao
     abstract fun failoverGroupDao(): FailoverGroupDao
+    abstract fun firewallRuleDao(): FirewallRuleDao
 }

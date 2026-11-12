@@ -19,7 +19,9 @@ contains GPLv2-only code (OpenVPN). Bundled third-party code:
 | OpenSSL 4.x (ics-openvpn fork), third build, with DTLS | TLS/DTLS and crypto for OpenConnect (linked into `libopenconnect.so`) | Apache-2.0 | `third_party/ics-openvpn/main/src/main/cpp/openssl`; DTLS turned back on by `tunnel/openconnect/src/main/cpp/openssl-config/` |
 | LZ4 (lib), second build | OpenConnect compression | BSD-2-Clause | `third_party/ics-openvpn/main/src/main/cpp/lz4` |
 | zlib | OpenConnect compression | Zlib | The NDK's system library |
-| WireGuard tunnel library (wireguard-go) | WireGuard engine | Apache-2.0 / MIT | `com.wireguard.android:tunnel` (Maven) |
+| wireguard-go (`golang.zx2c4.com/wireguard`) | WireGuard engine, built from source into `libwg-go.so` with our own glue (`tunnel/wireguard/src/main/go`) | MIT | Go module pinned by `tunnel/wireguard/src/main/go/go.sum` |
+| Go standard library and runtime | Inside `libwg-go.so` (built with a pinned Go toolchain, runtime clock patched to CLOCK_BOOTTIME) | BSD-3-Clause | https://go.dev/dl/, fetched into `third_party/go` by `:tunnel:wireguard:prepareGo` |
+| golang.org/x/crypto, x/sys, x/net | wireguard-go dependencies | BSD-3-Clause | Go modules pinned by the same `go.sum` |
 | ZXing Android Embedded | QR code scanning | Apache-2.0 | `com.journeyapps:zxing-android-embedded` (Maven) |
 | AndroidX, Kotlin, kotlinx, Dagger/Hilt | App framework | Apache-2.0 | Maven |
 
