@@ -23,7 +23,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.effectiveAppIcon
 import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
@@ -47,7 +51,9 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /** The only VpnService. Owns the tun and the foreground notification. */
 @AndroidEntryPoint
@@ -58,8 +64,11 @@ class AppVpnService : VpnService(), HostTun {
     @Inject internal lateinit var host: VpnServiceHost
     @Inject lateinit var policy: ManagedPolicyRepository
     @Inject lateinit var systemVpn: SystemVpnStatus
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     private val scope = MainScope()
+    /** For the notification: a discreet app icon hides what the app is (design section 10.2). */
+    @Volatile private var settings = AppSettings()
     @Volatile private var sessionJob: Job? = null // written on the main thread only
     private var tun: ParcelFileDescriptor? = null // guarded by this
     private var stopped = false                   // guarded by this
@@ -71,9 +80,14 @@ class AppVpnService : VpnService(), HostTun {
         notificationManager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW),
         )
+        // Read before the first notification; DataStore has it in memory once the app has started.
+        settings = runBlocking { settingsRepository.settings.first() }
         scope.launch {
-            // The policy decides whether the notification offers Disconnect.
-            combine(connectionManager.state, policy.policy) { state, _ -> state }.collect { state ->
+            // The policy decides whether the notification offers Disconnect, and may force the icon.
+            combine(connectionManager.state, policy.policy, settingsRepository.settings) { state, _, latest ->
+                settings = latest
+                state
+            }.collect { state ->
                 if (foreground) notificationManager.notify(NOTIFICATION_ID, buildNotification(state))
             }
         }
@@ -229,13 +243,16 @@ class AppVpnService : VpnService(), HostTun {
             Intent(this, AppVpnService::class.java).setAction(ACTION_DISCONNECT),
             PendingIntent.FLAG_IMMUTABLE,
         )
+        val discreet = effectiveAppIcon(settings, policy.policy.value) != AppIcon.DEFAULT
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_vpn_key)
-            .setContentTitle(state.label())
+            .setSmallIcon(if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_vpn_key)
+            .setContentTitle(if (discreet) settings.discreetNotificationText else state.label())
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .apply { if (policy.policy.value.allowUserDisconnect) addAction(0, "Disconnect", disconnect) }
+            .apply {
+                if (policy.policy.value.allowUserDisconnect) addAction(0, if (discreet) "Stop" else "Disconnect", disconnect)
+            }
             .build()
     }
 

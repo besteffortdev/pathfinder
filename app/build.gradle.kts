@@ -49,10 +49,12 @@ dependencies {
     implementation(project(":feature:failover"))
     implementation(project(":config:watcher"))
     implementation(project(":config:managed"))
+    implementation(project(":widget"))
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.process)
 }

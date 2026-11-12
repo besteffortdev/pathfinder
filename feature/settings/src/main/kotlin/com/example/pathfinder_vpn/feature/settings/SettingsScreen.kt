@@ -41,8 +41,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.core.model.effectiveAppIcon
 import com.example.pathfinder_vpn.core.model.label
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -78,6 +84,16 @@ class SettingsViewModel @Inject constructor(
 
     fun setBlockOnStop(enabled: Boolean) {
         viewModelScope.launch { repository.setBlockOnStop(enabled) }
+    }
+
+    /** Applied to the launcher by the app (AppIconSwitcher), which also follows the managed policy. */
+    fun setAppIcon(icon: AppIcon) {
+        if (policy.value.appIcon != null) return
+        viewModelScope.launch { repository.setAppIcon(icon) }
+    }
+
+    fun setDiscreetText(text: String) {
+        viewModelScope.launch { repository.setDiscreetNotificationText(text) }
     }
 }
 
@@ -141,9 +157,63 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 Switch(checked = settings.dynamicColor, onCheckedChange = null)
             }
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
             KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
             ManagedSection(policy, problems)
         }
+    }
+}
+
+/** Design section 10.2: a discreet launcher icon, and what the notification says meanwhile. */
+@Composable
+private fun AppIconSection(
+    settings: AppSettings,
+    policy: ManagedPolicy,
+    onIcon: (AppIcon) -> Unit,
+    onText: (String) -> Unit,
+) {
+    val icon = effectiveAppIcon(settings, policy)
+    val locked = policy.appIcon != null
+    Text("App icon", style = MaterialTheme.typography.titleMedium)
+    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    AppIcon.entries.forEach { option ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected = icon == option, enabled = !locked, role = Role.RadioButton, onClick = { onIcon(option) })
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RadioButton(selected = icon == option, onClick = null, enabled = !locked)
+            Text(if (option == AppIcon.DEFAULT) option.label else "${option.label} (discreet)")
+        }
+    }
+    Text(
+        "The new icon appears once you leave the app; some launchers take a few more seconds.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (icon != AppIcon.DEFAULT) {
+        var text by rememberSaveable(settings.discreetNotificationText) { mutableStateOf(settings.discreetNotificationText) }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Notification text") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { onText(text) }, enabled = text != settings.discreetNotificationText) { Text("Save") }
+        }
+        Text(
+            "While connected, Android always shows a key icon in the status bar and the app's real name in its VPN settings.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -241,4 +311,5 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     "LAN access allowed".takeIf { allowLan },
     healthCheckUrl?.let { "Health check: $it" },
     failoverConnectTimeoutSec?.let { "$it s per connection attempt" },
+    appIcon?.let { "App icon: ${it.label}" },
 )

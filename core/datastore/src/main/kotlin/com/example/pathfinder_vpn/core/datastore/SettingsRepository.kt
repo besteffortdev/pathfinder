@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.ThemeMode
@@ -25,6 +26,8 @@ private val APPLIED_MANAGED_DEFAULT = stringPreferencesKey("applied_managed_defa
 private val KILL_SWITCH = booleanPreferencesKey("kill_switch")
 private val BLOCK_ON_STOP = booleanPreferencesKey("block_on_stop")
 private val APPLIED_MANAGED_KILL_SWITCH = stringPreferencesKey("applied_managed_kill_switch")
+private val APP_ICON = stringPreferencesKey("app_icon")
+private val DISCREET_TEXT = stringPreferencesKey("discreet_notification_text")
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -32,6 +35,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         AppSettings(
             theme = ThemeMode.entries.firstOrNull { it.name == prefs[THEME] } ?: ThemeMode.SYSTEM,
             dynamicColor = prefs[DYNAMIC_COLOR] ?: true,
+            appIcon = AppIcon.entries.firstOrNull { it.name == prefs[APP_ICON] } ?: AppIcon.DEFAULT,
+            discreetNotificationText = prefs[DISCREET_TEXT] ?: AppSettings.DEFAULT_DISCREET_TEXT,
             // A bare id was stored before failover groups existed.
             defaultTarget = prefs[DEFAULT_TARGET]?.let { ConnectTarget.parse(it) ?: ConnectTarget.Single(it) },
             deleteImportedFiles = prefs[DELETE_IMPORTED] ?: true,
@@ -74,6 +79,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setDynamicColor(enabled: Boolean) {
         context.dataStore.edit { it[DYNAMIC_COLOR] = enabled }
     }
+
+    suspend fun setAppIcon(icon: AppIcon) {
+        context.dataStore.edit { it[APP_ICON] = icon.name }
+    }
+
+    /** Blank restores the default text. */
+    suspend fun setDiscreetNotificationText(text: String) = setOrRemove(DISCREET_TEXT, text.trim().ifEmpty { null })
 
     private suspend fun setOrRemove(key: Preferences.Key<String>, value: String?) {
         context.dataStore.edit { if (value == null) it.remove(key) else it[key] = value }

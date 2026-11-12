@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.config.managed
 
+import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
@@ -34,6 +35,7 @@ object PolicyParser {
     const val ALLOW_LAN = "allow_lan"
     const val HEALTH_CHECK_URL = "health_check_url"
     const val FAILOVER_CONNECT_TIMEOUT_SEC = "failover_connect_timeout_sec"
+    const val APP_ICON = "app_icon"
 
     private const val USER = "user"
     private val PROTOCOLS = mapOf(
@@ -43,6 +45,7 @@ object PolicyParser {
         "sslvpn" to Protocol.SSL_VPN,
     )
     private val THEMES = mapOf("system" to ThemeMode.SYSTEM, "light" to ThemeMode.LIGHT, "dark" to ThemeMode.DARK)
+    private val ICONS = AppIcon.entries.associateBy { it.name.lowercase() }
     private val KILL_SWITCHES = mapOf("off" to KillSwitchMode.OFF, "on" to KillSwitchMode.ON, "on_locked" to KillSwitchMode.ON_LOCKED)
     private val APP_MODES = mapOf(
         "all" to SplitTunnel.AppMode.ALL,
@@ -119,6 +122,7 @@ object PolicyParser {
             allowLan = bool(ALLOW_LAN) ?: false,
             healthCheckUrl = healthUrl,
             failoverConnectTimeoutSec = timeout,
+            appIcon = choice(APP_ICON, ICONS),
         )
         return ParsedPolicy(policy, problems)
     }

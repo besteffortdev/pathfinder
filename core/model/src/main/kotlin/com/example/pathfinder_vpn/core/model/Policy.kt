@@ -30,10 +30,25 @@ data class DnsFilterSettings(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/**
+ * Launcher icon and label (design section 10.2): one activity-alias each in app/, only one enabled.
+ * Anything but [DEFAULT] is discreet: the notification then hides that this is a VPN.
+ */
+enum class AppIcon(val label: String) {
+    DEFAULT("Pathfinder VPN"),
+    CALCULATOR("Calculator"),
+    NOTES("Notes"),
+    WEATHER("Weather"),
+    PLAIN("Utilities"),
+}
+
 /** User-facing global settings (DataStore). The managed policy overrides some of them. */
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    val appIcon: AppIcon = AppIcon.DEFAULT,
+    /** The notification's only text while a discreet icon is in use. */
+    val discreetNotificationText: String = DEFAULT_DISCREET_TEXT,
     /** What Home, the QS tile and always-on connect to; null = the first profile. */
     val defaultTarget: ConnectTarget? = null,
     /** Block traffic while reconnecting or failing over (design section 7.1). */
@@ -48,7 +63,11 @@ data class AppSettings(
     val provisioningTreeUri: String? = null,
     /** The managed default_connect_target last pushed into [defaultTarget], so it is pushed once. */
     val appliedManagedDefault: String? = null,
-)
+) {
+    companion object {
+        const val DEFAULT_DISCREET_TEXT = "Running"
+    }
+}
 
 enum class ImportStatus { SUCCESS, PARTIAL, FAILED, DUPLICATE }
 

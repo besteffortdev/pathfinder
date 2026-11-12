@@ -29,4 +29,5 @@ include(":core:model", ":core:database", ":core:datastore", ":core:designsystem"
 include(":config:parsers", ":config:format", ":config:importer", ":config:watcher", ":config:managed")
 include(":tunnel:api", ":tunnel:orchestrator", ":tunnel:service", ":tunnel:wireguard", ":tunnel:openvpn", ":tunnel:ikev2", ":tunnel:openconnect")
 include(":feature:home", ":feature:settings", ":feature:wizard", ":feature:importing", ":feature:splittunnel", ":feature:failover")
+include(":widget")
 include(":tools:testdpc")

@@ -106,4 +106,12 @@
         android:defaultValue="0"
         android:title="@string/mc_timeout_title"
         android:description="@string/mc_timeout_desc" />
+    <restriction
+        android:key="app_icon"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_app_icon_entries"
+        android:entryValues="@array/mc_app_icon_values"
+        android:title="@string/mc_app_icon_title"
+        android:description="@string/mc_app_icon_desc" />
 </restrictions>

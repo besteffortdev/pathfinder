@@ -32,6 +32,8 @@ data class ManagedPolicy(
     /** Replaces every health check with an HTTP probe of this URL. */
     val healthCheckUrl: String? = null,
     val failoverConnectTimeoutSec: Int? = null,
+    /** Forces the launcher icon; the user cannot change it. */
+    val appIcon: AppIcon? = null,
 ) {
     val isManaged: Boolean get() = this != ManagedPolicy()
 
@@ -41,6 +43,8 @@ data class ManagedPolicy(
 /** The kill switch in effect: the user's switch unless the MDM locked it on. */
 fun effectiveKillSwitch(settings: AppSettings, policy: ManagedPolicy) =
     policy.killSwitch == KillSwitchMode.ON_LOCKED || settings.killSwitch
+
+fun effectiveAppIcon(settings: AppSettings, policy: ManagedPolicy) = policy.appIcon ?: settings.appIcon
 
 /**
  * What Home shows as selected and what always-on and the QS tile connect to.

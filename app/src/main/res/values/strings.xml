@@ -86,4 +86,28 @@
         <item>include_only</item>
         <item>exclude</item>
     </string-array>
+    <string name="mc_app_icon_title">App icon</string>
+    <string name="mc_app_icon_desc">Force the launcher icon and name. A discreet icon also hides the VPN from the notification text.</string>
+    <string-array name="mc_app_icon_entries">
+        <item>Let the user choose</item>
+        <item>Pathfinder VPN</item>
+        <item>Calculator</item>
+        <item>Notes</item>
+        <item>Weather</item>
+        <item>Utilities</item>
+    </string-array>
+    <string-array name="mc_app_icon_values" translatable="false">
+        <item>user</item>
+        <item>default</item>
+        <item>calculator</item>
+        <item>notes</item>
+        <item>weather</item>
+        <item>plain</item>
+    </string-array>
+
+    <!-- Launcher names of the discreet icons (activity-aliases in the manifest). -->
+    <string name="icon_calculator">Calculator</string>
+    <string name="icon_notes">Notes</string>
+    <string name="icon_weather">Weather</string>
+    <string name="icon_plain">Utilities</string>
 </resources>

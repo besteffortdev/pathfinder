@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.config.managed
 
+import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
@@ -38,6 +39,7 @@ class PolicyParserTest {
                 "allow_lan" to true,
                 "health_check_url" to "https://intranet.example.com/204",
                 "failover_connect_timeout_sec" to 20,
+                "app_icon" to "calculator",
             ),
         )
         val expected = ManagedPolicy(
@@ -58,6 +60,7 @@ class PolicyParserTest {
             allowLan = true,
             healthCheckUrl = "https://intranet.example.com/204",
             failoverConnectTimeoutSec = 20,
+            appIcon = AppIcon.CALCULATOR,
         )
         assertEquals(ParsedPolicy(expected), parsed)
     }
@@ -81,6 +84,7 @@ class PolicyParserTest {
                 "excluded_routes" to "",
                 "allow_lan" to false,
                 "failover_connect_timeout_sec" to 0,
+                "app_icon" to "user",
             ),
         )
         assertEquals(ParsedPolicy(ManagedPolicy(deleteAfterImport = true)), parsed)
@@ -101,6 +105,7 @@ class PolicyParserTest {
                 "excluded_routes" to "10.0.0.0/8 lan",
                 "health_check_url" to "ftp://x",
                 "failover_connect_timeout_sec" to 400,
+                "app_icon" to "clock",
             ),
         )
         assertEquals(
@@ -119,6 +124,7 @@ class PolicyParserTest {
                 "excluded_routes: 'lan' is not a CIDR route",
                 "health_check_url must be an http:// or https:// URL",
                 "failover_connect_timeout_sec must be from 1 to 300",
+                "app_icon: unknown value 'clock'",
             ).sorted(),
             parsed.problems.sorted(),
         )

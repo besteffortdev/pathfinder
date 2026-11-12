@@ -7,7 +7,13 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import android.graphics.drawable.Icon
+import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.effectiveAppIcon
+import com.example.pathfinder_vpn.core.model.isActive
+import kotlinx.coroutines.flow.combine
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -24,8 +30,16 @@ class VpnTileService : TileService() {
 
     private var scope: CoroutineScope? = null
 
+    @Inject lateinit var settings: SettingsRepository
+
     override fun onStartListening() {
-        scope = MainScope().also { it.launch { connectionManager.state.collect(::render) } }
+        scope = MainScope().also {
+            it.launch {
+                combine(connectionManager.state, settings.settings, policy.policy) { state, settings, policy ->
+                    render(state, effectiveAppIcon(settings, policy))
+                }.collect {}
+            }
+        }
     }
 
     override fun onStopListening() {
@@ -43,10 +57,13 @@ class VpnTileService : TileService() {
         }
     }
 
-    private fun render(state: TunnelState) {
+    private fun render(state: TunnelState, icon: AppIcon) {
         val tile = qsTile ?: return
-        tile.state = if (state is TunnelState.Disconnected || state is TunnelState.Error) Tile.STATE_INACTIVE else Tile.STATE_ACTIVE
-        tile.subtitle = state.label()
+        val discreet = icon != AppIcon.DEFAULT
+        tile.state = if (state.isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.label = icon.label
+        tile.icon = Icon.createWithResource(this, if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_vpn_key)
+        tile.subtitle = if (discreet) (if (state.isActive) "On" else "Off") else state.label()
         tile.updateTile()
     }
 

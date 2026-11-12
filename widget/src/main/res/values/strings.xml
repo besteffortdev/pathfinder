@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_status_label">VPN status</string>
+    <string name="widget_status_desc">Shows whether the VPN is on. Tap to connect or disconnect.</string>
+    <string name="widget_control_label">VPN controls</string>
+    <string name="widget_control_desc">Status, profile, Connect/Disconnect and Reconnect.</string>
+    <string name="widget_profiles_label">VPN profiles</string>
+    <string name="widget_profiles_desc">Status and your profiles and failover groups. Tap one to switch.</string>
+</resources>

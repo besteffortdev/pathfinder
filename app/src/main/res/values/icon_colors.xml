@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backgrounds of the discreet launcher icons. -->
+<resources>
+    <color name="icon_calculator_bg">#FF37474F</color>
+    <color name="icon_notes_bg">#FFF9A825</color>
+    <color name="icon_weather_bg">#FF1E88E5</color>
+    <color name="icon_plain_bg">#FF607D8B</color>
+</resources>
