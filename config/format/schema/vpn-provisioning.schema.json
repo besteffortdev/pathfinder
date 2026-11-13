@@ -278,7 +278,8 @@
         },
         "ikeProposal": { "type": "string" },
         "espProposal": { "type": "string" },
-        "mobike": { "type": "boolean", "default": true }
+        "mobike": { "type": "boolean", "default": true },
+        "postQuantum": { "enum": ["off", "prefer", "require"], "default": "off", "description": "Hybrid ML-KEM-768/1024 key exchange (RFC 9370) after the classic one. prefer: fall back when the server has none. Ignored when ikeProposal is set." }
       }
     },
     "sslvpn": {

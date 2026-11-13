@@ -366,6 +366,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             ikeProposal = dto.ikeProposal,
             espProposal = dto.espProposal,
             mobike = dto.mobike,
+            postQuantum = ProtocolSettings.Ikev2.PostQuantum.valueOf(dto.postQuantum.name),
         )
     }
 

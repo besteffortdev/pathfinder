@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0 (2026-11-13)
+
+### Added
+- **Post-quantum key exchange for IKEv2**: the IKEv2 form's **Advanced settings** has
+  **Post-quantum key exchange (ML-KEM)**: Off, **When the server supports it** (falls back to the
+  classic exchange) or **Required**. It adds ML-KEM-768/1024 after X25519 (RFC 9370), so recorded
+  traffic stays safe from a future quantum computer; the server needs strongSwan 6 or another
+  server with ML-KEM. Provisioning files set it with `ikev2.postQuantum` (`off`, `prefer`,
+  `require`). OpenVPN and SSL VPN already offer the hybrid X25519MLKEM768 in TLS 1.3; see the
+  security notes for each protocol.
+- **OpenVPN import warning** when `tls-groups` or `tls-version-max` in the file rule out the
+  post-quantum key exchange.
+
+### Fixed
+- **IKEv2 servers that accept none of the offered algorithms** were reported as "Authentication
+  failed". The error now says so and points to the proposals and the post-quantum setting.
+
 ## 1.4.0 (2026-11-13)
 
 ### Added

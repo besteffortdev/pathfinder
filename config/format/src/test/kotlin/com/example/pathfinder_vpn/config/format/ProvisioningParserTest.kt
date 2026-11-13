@@ -64,6 +64,9 @@ class ProvisioningParserTest {
             DnsFilterSettings(enabled = true, upstream = listOf("https://dns.adguard-dns.com/dns-query"), denylist = listOf("ads.example.net"), blockDoh = true),
             parsed.dnsFilter,
         )
+        val ikev2 = { id: String -> parsed.profiles.single { it.profile.id == id }.profile.settings as ProtocolSettings.Ikev2 }
+        assertEquals(ProtocolSettings.Ikev2.PostQuantum.PREFER, ikev2("ikev2-hq-cert").postQuantum)
+        assertEquals(ProtocolSettings.Ikev2.PostQuantum.OFF, ikev2("ikev2-hq-psk").postQuantum)
         val group = parsed.groups.single()
         assertEquals(listOf("wg-montreal-1", "ovpn-toronto", "ikev2-hq-cert", "ssl-anyconnect"), group.profileIds)
         assertEquals(

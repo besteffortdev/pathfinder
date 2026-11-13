@@ -195,7 +195,15 @@ internal class Ikev2Dto(
     val ikeProposal: String? = null,
     val espProposal: String? = null,
     val mobike: Boolean = true,
+    val postQuantum: PostQuantumDto = PostQuantumDto.OFF,
 )
+
+@Serializable
+internal enum class PostQuantumDto {
+    @SerialName("off") OFF,
+    @SerialName("prefer") PREFER,
+    @SerialName("require") REQUIRE,
+}
 
 @Serializable
 internal class ServerCaDto(val type: CaTypeDto, val pem: String? = null, val keyChainAlias: String? = null)

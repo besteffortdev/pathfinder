@@ -100,7 +100,21 @@ sealed interface ProtocolSettings {
         val ikeProposal: String? = null,    // strongSwan syntax, e.g. "aes256-sha256-modp2048"; null = defaults
         val espProposal: String? = null,
         val mobike: Boolean = true,
+        /** Hybrid ML-KEM key exchange (RFC 9370) on top of the classic one; ignored when [ikeProposal] is set. */
+        val postQuantum: PostQuantum = PostQuantum.OFF,
     ) : ProtocolSettings {
+        @Serializable
+        enum class PostQuantum {
+            /** strongSwan's default proposals. */
+            OFF,
+
+            /** Offer ML-KEM-768/1024 after the classic exchange, and accept a server without it. */
+            PREFER,
+
+            /** Connect only if the server does ML-KEM too. */
+            REQUIRE,
+        }
+
         @Serializable
         sealed interface ServerCa {
             @Serializable @SerialName("system") data object SystemStore : ServerCa

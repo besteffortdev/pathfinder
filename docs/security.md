@@ -18,6 +18,18 @@ Known weaknesses of VPN clients, and where Pathfinder VPN stands on each. Last r
 | **Backups** of keys. | Backups and device-to-device transfer exclude all app data; secrets are encrypted with an Android Keystore key that never leaves the device. |
 | **Other apps controlling the VPN**. | The VPN service and tile accept only the system; the exported widget receivers only redraw, and widget taps go through the app's own private intents. The launcher entries only open the app. |
 
+## Post-quantum key exchange
+
+Traffic recorded today could be decrypted once a large quantum computer breaks the classic key
+exchange ("harvest now, decrypt later"). Where each protocol stands:
+
+| Protocol | Status |
+|---|---|
+| IKEv2 | Opt-in per profile: **Post-quantum key exchange** in the form, `postQuantum` in the provisioning file. Adds ML-KEM-768/1024 after X25519 (RFC 9370); "prefer" falls back to the classic exchange, "require" refuses servers without it. Needs strongSwan 6 or another server with ML-KEM. |
+| OpenVPN | On by default: TLS 1.3 offers the hybrid X25519MLKEM768 group first (OpenSSL 4). The server decides; it needs OpenSSL 3.5 or later. The import warns when `tls-groups` or `tls-version-max` rule it out. |
+| SSL VPN | On by default, as for OpenVPN; the gateway decides. |
+| WireGuard | No ML-KEM in the protocol. A preshared key (`PresharedKey`) per peer, distributed out of band, adds a symmetric secret a quantum computer can't recover. |
+
 ## Android limits no app can fix
 
 - **QUIC connection-close leak** (Android 16, reported by Mullvad, May 2026): any app can have the

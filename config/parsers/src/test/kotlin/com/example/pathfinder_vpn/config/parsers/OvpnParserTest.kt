@@ -108,6 +108,15 @@ class OvpnParserTest {
     }
 
     @Test
+    fun `warns when the TLS settings rule out the post-quantum key exchange`() {
+        fun warnings(extra: String) = ok("client\ndev tun\nremote h\nremote-cert-tls server\n$extra\n").warnings
+        assertEquals(emptyList<String>(), warnings("tls-groups X25519MLKEM768:X25519"))
+        assertTrue(warnings("tls-groups X25519:secp256r1").single().contains("post-quantum"))
+        assertTrue(warnings("tls-version-max 1.2").single().contains("TLS 1.3"))
+        assertEquals(emptyList<String>(), warnings("tls-version-min 1.2"))
+    }
+
+    @Test
     fun `explains what cannot work`() {
         val client = "client\nremote h\n"
         assertEquals("TAP (layer 2) tunnels are not supported on Android: ask for a TUN configuration", error(client + "dev tap0"))

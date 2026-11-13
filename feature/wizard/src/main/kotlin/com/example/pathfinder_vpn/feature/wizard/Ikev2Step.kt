@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2
 
 /** Server, server CA, then the fields of the chosen authentication; proposals under "Advanced". */
 @Composable
@@ -81,7 +82,7 @@ internal fun Ikev2Step(
         }
     }
 
-    var advanced by rememberSaveable { mutableStateOf(form.ikeProposal.isNotEmpty() || form.espProposal.isNotEmpty() || !form.mobike) }
+    var advanced by rememberSaveable { mutableStateOf(form.ikeProposal.isNotEmpty() || form.espProposal.isNotEmpty() || !form.mobike || form.postQuantum != Ikev2.PostQuantum.OFF) }
     TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced settings" else "Advanced settings") }
     if (advanced) {
         Field("IKE proposal, e.g. aes256-sha256-modp2048 (optional)", form.ikeProposal, { v -> onChange { it.copy(ikeProposal = v) } })
@@ -96,6 +97,37 @@ internal fun Ikev2Step(
             Checkbox(checked = form.mobike, onCheckedChange = null)
             Text("MOBIKE (keep the connection when the network changes)")
         }
+        PostQuantumChoice(form.postQuantum, customProposal = form.ikeProposal.isNotBlank()) { v -> onChange { it.copy(postQuantum = v) } }
     }
     Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Next") }
+}
+
+/** Hybrid ML-KEM on top of the classic key exchange; a custom IKE proposal replaces it. */
+@Composable
+private fun PostQuantumChoice(value: Ikev2.PostQuantum, customProposal: Boolean, onChange: (Ikev2.PostQuantum) -> Unit) {
+    Text("Post-quantum key exchange (ML-KEM)", style = MaterialTheme.typography.titleSmall)
+    listOf(
+        Ikev2.PostQuantum.OFF to "Off",
+        Ikev2.PostQuantum.PREFER to "When the server supports it",
+        Ikev2.PostQuantum.REQUIRE to "Required: don't connect without it",
+    ).forEach { (mode, label) ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(value == mode, enabled = !customProposal, role = Role.RadioButton, onClick = { onChange(mode) }),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = value == mode, onClick = null, enabled = !customProposal)
+            Text(label, modifier = Modifier.padding(start = 8.dp))
+        }
+    }
+    Text(
+        if (customProposal) {
+            "The IKE proposal above is used as written: add ke1_mlkem768 to it yourself."
+        } else {
+            "Protects today's traffic against decryption by a future quantum computer. The server needs strongSwan 6 " +
+                "(or another IKEv2 server with RFC 9370) and ML-KEM in its IKE proposal."
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
 }

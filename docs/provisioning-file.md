@@ -167,6 +167,7 @@ or structured fields in `wireguard`:
 | `ikev2.auth.keyChainAlias` | for `eap-tls`, `certificate`, `certificate+eap` | Client certificate in Android's credential store (the MDM installs it). |
 | `ikev2.ikeProposal`, `espProposal` | no | strongSwan proposal strings. |
 | `ikev2.mobike` | no, `true` | |
+| `ikev2.postQuantum` | no, `off` | Hybrid ML-KEM key exchange (RFC 9370): `off`, `prefer` (falls back to the classic exchange) or `require`. Ignored when `ikeProposal` is set. |
 
 ### SSL VPN
 

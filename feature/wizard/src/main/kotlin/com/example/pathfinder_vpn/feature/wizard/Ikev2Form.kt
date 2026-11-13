@@ -36,6 +36,7 @@ data class Ikev2Form(
     val ikeProposal: String = "",
     val espProposal: String = "",
     val mobike: Boolean = true,
+    val postQuantum: Ikev2.PostQuantum = Ikev2.PostQuantum.OFF,
     // From a .sswan profile
     val suggestedName: String? = null,
     val network: NetworkOptions = NetworkOptions(),
@@ -76,6 +77,7 @@ data class Ikev2Form(
             ikeProposal = ikeProposal.trim().ifEmpty { null },
             espProposal = espProposal.trim().ifEmpty { null },
             mobike = mobike,
+            postQuantum = postQuantum,
         )
     }
 
@@ -93,6 +95,7 @@ data class Ikev2Form(
                 ikeProposal = settings.ikeProposal.orEmpty(),
                 espProposal = settings.espProposal.orEmpty(),
                 mobike = settings.mobike,
+                postQuantum = settings.postQuantum,
                 network = network,
             )
             return when (val auth = settings.auth) {

@@ -216,6 +216,8 @@ internal class Ikev2Engine @Inject constructor(
         CharonVpnService.STATE_LOOKUP_ERROR -> "The server name could not be resolved"
         CharonVpnService.STATE_UNREACHABLE_ERROR -> "The server did not answer"
         CharonVpnService.STATE_CERTIFICATE_UNAVAILABLE -> "The client certificate is not available"
+        CharonVpnService.STATE_PROPOSAL_ERROR ->
+            "The server accepted none of the offered algorithms: check the IKE/ESP proposals and the post-quantum setting"
         else -> "The IKEv2 connection failed"
     }
 

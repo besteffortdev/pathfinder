@@ -169,6 +169,7 @@ object ProvisioningWriter {
                         ikeProposal = s.ikeProposal,
                         espProposal = s.espProposal,
                         mobike = s.mobike,
+                        postQuantum = PostQuantumDto.valueOf(s.postQuantum.name),
                     ),
                 )
             }

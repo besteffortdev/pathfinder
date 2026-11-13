@@ -23,7 +23,12 @@
  *   directions (key in "connection.psk"), remote identity %any unless
  *   "connection.remote_id" is set;
  * - "connection.eap_method" ("mschapv2" or "md5") restricts the EAP method;
- * - "connection.mobike" (default yes) can turn MOBIKE off.
+ * - "connection.mobike" (default yes) can turn MOBIKE off;
+ * - "connection.ike_proposal" and "connection.esp_proposal" take a comma-separated
+ *   list of proposals, where "default" adds the built-in ones (post-quantum
+ *   proposals that fall back to the defaults);
+ * - a NO_PROPOSAL_CHOSEN from the server (IKE or ESP) is reported as status 9
+ *   (CharonVpnService.STATE_PROPOSAL_ERROR) instead of an authentication error.
  */
 
 #include <errno.h>
@@ -42,6 +47,9 @@
 #include <processing/jobs/callback_job.h>
 #include <threading/rwlock.h>
 #include <threading/thread.h>
+
+/** No proposal in common with the server (not in upstream's charonservice.h). */
+#define CHARONSERVICE_PROPOSAL_ERROR ((android_vpn_state_t)(CHARONSERVICE_GENERIC_ERROR + 1))
 
 typedef struct private_android_service_t private_android_service_t;
 
@@ -605,6 +613,24 @@ METHOD(listener_t, alert, bool,
 											 CHARONSERVICE_PEER_AUTH_ERROR);
 				return FALSE;
 
+			case ALERT_PROPOSAL_MISMATCH_IKE:
+			case ALERT_PROPOSAL_MISMATCH_CHILD:
+			{
+				bool initial;
+
+				/* only while connecting; a rekey keeps upstream's handling */
+				this->lock->read_lock(this->lock);
+				initial = this->tunfd < 0;
+				this->lock->unlock(this->lock);
+				if (!initial)
+				{
+					break;
+				}
+				charonservice->update_status(charonservice,
+											 CHARONSERVICE_PROPOSAL_ERROR);
+				return FALSE;
+			}
+
 			case ALERT_KEEP_ON_CHILD_SA_FAILURE:
 			{
 				uint32_t *id = malloc_thing(uint32_t);
@@ -798,25 +824,55 @@ static bool add_auth_cfg_cert(private_android_service_t *this,
 	return TRUE;
 }
 
-static proposal_t *parse_proposal(private_android_service_t *this,
-								  protocol_id_t proto, char *opt)
+/**
+ * Parse the comma-separated proposals in setting opt into a new list. *defaults
+ * is set when the built-in proposals are wanted too: the setting is empty, says
+ * "default", or none of its proposals parse.
+ */
+static linked_list_t *parse_proposals(private_android_service_t *this,
+									  protocol_id_t proto, char *opt,
+									  bool *defaults)
 {
-	proposal_t *proposal = NULL;
-	char *prop;
+	enumerator_t *enumerator;
+	linked_list_t *list;
+	proposal_t *proposal;
+	char *prop, *token;
 
+	list = linked_list_create();
+	*defaults = FALSE;
 	prop = this->settings->get_str(this->settings, opt, NULL);
 	if (!prop || !strlen(prop))
 	{
-		return NULL;
+		*defaults = TRUE;
+		return list;
 	}
-
-	proposal = proposal_create_from_string(proto, prop);
-	if (!proposal)
+	enumerator = enumerator_create_token(prop, ",", " ");
+	while (enumerator->enumerate(enumerator, &token))
 	{
-		DBG1(DBG_CFG, "invalid %N proposal '%s', falling back to defaults",
-			 protocol_id_names, proto, prop);
+		if (streq(token, "default"))
+		{
+			*defaults = TRUE;
+			continue;
+		}
+		proposal = proposal_create_from_string(proto, token);
+		if (proposal)
+		{
+			list->insert_last(list, proposal);
+		}
+		else
+		{
+			DBG1(DBG_CFG, "invalid %N proposal '%s', skipped",
+				 protocol_id_names, proto, token);
+		}
 	}
-	return proposal;
+	enumerator->destroy(enumerator);
+	if (!list->get_count(list))
+	{
+		DBG1(DBG_CFG, "no valid %N proposal in '%s', using defaults",
+			 protocol_id_names, proto, prop);
+		*defaults = TRUE;
+	}
+	return list;
 }
 
 static job_requeue_t initiate(private_android_service_t *this)
@@ -827,6 +883,8 @@ static job_requeue_t initiate(private_android_service_t *this)
 	child_cfg_t *child_cfg;
 	traffic_selector_t *ts;
 	proposal_t *proposal;
+	linked_list_t *proposals;
+	bool defaults;
 	ike_sa_t *ike_sa;
 	auth_cfg_t *auth;
 	ike_cfg_create_t ike = {
@@ -872,12 +930,14 @@ static job_requeue_t initiate(private_android_service_t *this)
 	ike.no_certreq = !this->settings->get_bool(this->settings,
 											   "connection.certreq", TRUE);
 	ike_cfg = ike_cfg_create(&ike);
-	proposal = parse_proposal(this, PROTO_IKE, "connection.ike_proposal");
-	if (proposal)
+	proposals = parse_proposals(this, PROTO_IKE, "connection.ike_proposal",
+								&defaults);
+	while (proposals->remove_first(proposals, (void**)&proposal) == SUCCESS)
 	{
 		ike_cfg->add_proposal(ike_cfg, proposal);
 	}
-	else
+	proposals->destroy(proposals);
+	if (defaults)
 	{
 		ike_cfg->add_proposal(ike_cfg, proposal_create_default(PROTO_IKE));
 		ike_cfg->add_proposal(ike_cfg, proposal_create_default_aead(PROTO_IKE));
@@ -955,12 +1015,14 @@ static job_requeue_t initiate(private_android_service_t *this)
 
 children:
 	child_cfg = child_cfg_create("android", &child);
-	proposal = parse_proposal(this, PROTO_ESP, "connection.esp_proposal");
-	if (proposal)
+	proposals = parse_proposals(this, PROTO_ESP, "connection.esp_proposal",
+								&defaults);
+	while (proposals->remove_first(proposals, (void**)&proposal) == SUCCESS)
 	{
 		child_cfg->add_proposal(child_cfg, proposal);
 	}
-	else
+	proposals->destroy(proposals);
+	if (defaults)
 	{	/* create ESP proposals with and without DH groups, let responder decide
 		 * if PFS is used */
 		child_cfg->add_proposal(child_cfg, proposal_create_from_string(PROTO_ESP,

@@ -72,6 +72,22 @@ class Ikev2ConfigTest {
     }
 
     @Test
+    fun `post-quantum proposals add ML-KEM after the classic exchange`() {
+        fun proposal(mode: Ikev2.PostQuantum, custom: String? = null) =
+            Ikev2Config.build(Ikev2(server = "gw", auth = Auth.Psk(ref), postQuantum = mode, ikeProposal = custom), null, null, "k")
+                .lineSequence().firstOrNull { it.startsWith("ike_proposal=") }?.removePrefix("ike_proposal=")?.trim('"')
+
+        assertEquals(null, proposal(Ikev2.PostQuantum.OFF))
+        val prefer = proposal(Ikev2.PostQuantum.PREFER)!!.split(',')
+        assertEquals("default", prefer.last())
+        assertTrue(prefer.dropLast(1).all { it.endsWith("-x25519-ecp384-ecp256-modp3072-ke1_mlkem768-ke1_mlkem1024-ke1_none") }, prefer.toString())
+        val require = proposal(Ikev2.PostQuantum.REQUIRE)!!.split(',')
+        assertTrue(require.all { it.endsWith("-ke1_mlkem768-ke1_mlkem1024") } && "default" !in require, require.toString())
+        // A proposal the admin wrote is used as is.
+        assertEquals("aes256-sha256-modp2048", proposal(Ikev2.PostQuantum.REQUIRE, "aes256-sha256-modp2048"))
+    }
+
+    @Test
     fun `missing secrets fail`() {
         assertThrows<IllegalStateException> { Ikev2Config.build(Ikev2(server = "gw", auth = Auth.Psk(ref)), null, null, null) }
         assertThrows<IllegalStateException> { Ikev2Config.build(Ikev2(server = "gw", auth = Auth.EapMd5("a", ref)), null, null, null) }

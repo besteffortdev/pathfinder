@@ -203,6 +203,14 @@ object OvpnParser {
                 out.appendLine(line)
             }
             else -> {
+                // TLS 1.3 offers the hybrid X25519MLKEM768 by default (OpenSSL 4); these turn it off.
+                val groups = args.getOrNull(1).orEmpty()
+                if (name == "tls-groups" && !groups.contains("MLKEM", ignoreCase = true)) {
+                    r.warnings += "'tls-groups $groups' leaves out the post-quantum key exchange: add X25519MLKEM768 first"
+                }
+                if (name == "tls-version-max" && groups in setOf("1.0", "1.1", "1.2")) {
+                    r.warnings += "'tls-version-max $groups' rules out TLS 1.3 and its post-quantum key exchange"
+                }
                 r.directives += name
                 out.appendLine(line)
             }

@@ -25,7 +25,7 @@ internal object Ikev2Config {
             "connection.remote_id" to settings.remoteId?.takeIf { it.isNotBlank() },
             "connection.certreq" to if (settings.auth is Auth.Psk) "0" else "1",
             "connection.mobike" to if (settings.mobike) "1" else "0",
-            "connection.ike_proposal" to settings.ikeProposal?.takeIf { it.isNotBlank() },
+            "connection.ike_proposal" to (settings.ikeProposal?.takeIf { it.isNotBlank() } ?: postQuantumProposals(settings.postQuantum)),
             "connection.esp_proposal" to settings.espProposal?.takeIf { it.isNotBlank() },
         )
         when (val auth = settings.auth) {
@@ -36,6 +36,23 @@ internal object Ikev2Config {
             is Auth.EapTls, is Auth.Certificate -> Unit
         }
         return write(values)
+    }
+
+    // Hybrid key exchange (RFC 9370): the classic exchange, then ML-KEM in IKE_INTERMEDIATE.
+    // ML-KEM comes from the openssl plugin (OpenSSL 4 has it). 1024 is there for CNSA 2.0 servers.
+    private const val CLASSIC_KE = "x25519-ecp384-ecp256-modp3072"
+    private const val ML_KEM = "ke1_mlkem768-ke1_mlkem1024"
+    private const val AEAD = "aes256gcm16-aes128gcm16-chacha20poly1305-prfsha384-prfsha256"
+    private const val CBC = "aes256-aes128-sha384-sha256"
+
+    /**
+     * The IKE proposals for [mode], comma separated for our android_service.c, where "default"
+     * adds strongSwan's own. `ke1_none` makes the ML-KEM exchange optional.
+     */
+    fun postQuantumProposals(mode: Ikev2.PostQuantum): String? = when (mode) {
+        Ikev2.PostQuantum.OFF -> null
+        Ikev2.PostQuantum.PREFER -> "$AEAD-$CLASSIC_KE-$ML_KEM-ke1_none,$CBC-$CLASSIC_KE-$ML_KEM-ke1_none,default"
+        Ikev2.PostQuantum.REQUIRE -> "$AEAD-$CLASSIC_KE-$ML_KEM,$CBC-$CLASSIC_KE-$ML_KEM"
     }
 
     fun type(auth: Auth): String = when (auth) {
