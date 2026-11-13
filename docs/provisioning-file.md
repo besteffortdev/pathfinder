@@ -18,8 +18,47 @@ the provisioning folder ([Importing](importing.md#provisioning-folder)) or pushe
 }
 ```
 
-Only `"alg": "none"` is supported in this version, so the file holds clear-text keys. It is
-deleted after import by default. Encrypted envelopes are reserved for later.
+With `"alg": "none"` the file holds clear-text keys; it is deleted after import by default.
+
+## Password protection
+
+A file can be encrypted with a password instead. The app asks for it in **Import a file** and on
+the provisioning folder's approval card, and **Export to a file** can set one.
+
+```json
+{
+  "format": "vpn-provisioning",
+  "version": 1,
+  "encryption": { "alg": "PBKDF2-SHA256-AES256GCM", "iterations": 600000, "salt": "<base64>", "nonce": "<base64>" },
+  "payload": "<base64>"
+}
+```
+
+- Key: PBKDF2-HMAC-SHA256 of the UTF-8 password with `salt` (16 bytes or more) and `iterations`
+  (100,000 to 10,000,000; the app and the tool use 600,000), 256 bits.
+- `payload`: AES-256-GCM over the payload JSON (UTF-8) with the 12-byte `nonce` and a 128-bit tag
+  appended, in Base64.
+- Additional authenticated data: `vpn-provisioning:1:PBKDF2-SHA256-AES256GCM:<iterations>:<salt as written>`.
+
+The password protects the file, not the MDM channel: a folder file still waits for the user
+(who types the password), so encrypted files suit people moving their own profiles more than
+silent fleet provisioning. Use a long password; a short one can be guessed offline.
+
+### The `vpnconf` tool
+
+Build it with `./gradlew :tools:vpnconf:jar` (Java 17 or later), then:
+
+```sh
+java -jar tools/vpnconf/build/libs/vpnconf.jar encrypt office.vpnconf.json -o office-protected.vpnconf.json
+java -jar vpnconf.jar check office-protected.vpnconf.json      # what the app would import, warnings, errors
+java -jar vpnconf.jar decrypt office-protected.vpnconf.json -o clear.vpnconf.json
+java -jar vpnconf.jar keygen -o signing-key.pem                # also writes signing-key.pub.pem
+java -jar vpnconf.jar sign office-protected.vpnconf.json --key signing-key.pem
+java -jar vpnconf.jar verify office-protected.vpnconf.json --pubkey signing-key.pub.pem
+```
+
+It asks for passwords at the prompt, or takes `--password-env NAME` or `--password-file PATH` for
+scripts. Sign after encrypting: the signature covers the file's exact bytes.
 
 ## Signing
 

@@ -14,9 +14,12 @@
       "required": ["alg"],
       "additionalProperties": false,
       "properties": {
-        "alg": { "type": "string", "description": "Only \"none\" is supported by this version." },
+        "alg": { "enum": ["none", "PBKDF2-SHA256-AES256GCM"], "description": "\"none\": payload is a JSON object. \"PBKDF2-SHA256-AES256GCM\": payload is the Base64 ciphertext of the payload JSON, encrypted with a password." },
         "kid": { "type": "string" },
-        "enc": { "type": "string" }
+        "enc": { "type": "string" },
+        "iterations": { "type": "integer", "minimum": 100000, "maximum": 10000000, "description": "PBKDF2 iterations (password encryption)." },
+        "salt": { "type": "string", "description": "Base64 PBKDF2 salt, 16 bytes or more (password encryption)." },
+        "nonce": { "type": "string", "description": "Base64 AES-GCM nonce, 12 bytes (password encryption)." }
       }
     },
     "payload": {},

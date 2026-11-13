@@ -14,6 +14,7 @@ Known weaknesses of VPN clients, and where Pathfinder VPN stands on each. Last r
 | **DNS leaks** during reconnects, failover and blocking. | Fixed in 1.1.1: blocking tunnels answer DNS themselves. See [Kill switch](settings.md#kill-switch). |
 | **TLS server impersonation** in OpenVPN: without `remote-cert-tls server`, `verify-x509-name` or `peer-fingerprint`, any client certificate from the same CA is accepted as the server. | The import warns about such files. The setting itself belongs in the file. |
 | **Untrusted provisioning files**: any app can create files in `Documents/` without a permission. | Folder files wait for the user's approval, or need the organization's signature (`provisioning_signing_key`). See [Importing](importing.md#provisioning-folder). |
+| **Clear-text keys in files**: provisioning files and exports hold every key. | Exports and files can be protected with a password (PBKDF2-SHA256, AES-256-GCM). See [Password protection](provisioning-file.md#password-protection). |
 | **Backups** of keys. | Backups and device-to-device transfer exclude all app data; secrets are encrypted with an Android Keystore key that never leaves the device. |
 | **Other apps controlling the VPN**. | The VPN service and tile accept only the system; the exported widget receivers only redraw, and widget taps go through the app's own private intents. The launcher entries only open the app. |
 

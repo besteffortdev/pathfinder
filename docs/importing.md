@@ -120,13 +120,21 @@ What happens to a file:
 `"mode": "merge"` adds and updates by `id`. `"mode": "replace"` also removes profiles and groups that
 earlier files imported and this file no longer lists.
 
+**Password-protected files**: **Import a file** asks for the password. In the folder, the file's
+card shows **Enter password**; once it's unlocked, the card lists what the file changes and you
+apply it as usual. A wrong password asks again. See
+[Password protection](provisioning-file.md#password-protection).
+
 ## Exporting (moving to another device)
 
 **Home → Import → Export to a file** writes a provisioning file (`pathfinder-<date>.vpnconf.json`)
-that **Import a file** or the provisioning folder reads on another device. It contains:
+that **Import a file** or the provisioning folder reads on another device. First it offers a
+**password** (8 characters or more, typed twice): the file is then encrypted, and the other device
+asks for the password. Without one, the keys are in clear text. A forgotten password can't be
+recovered. The file contains:
 
-- your profiles, with their keys and passwords in **clear text** (keep the file private and delete
-  it once imported);
+- your profiles, with their keys and passwords (keep the file private and delete it once
+  imported);
 - your failover groups (members that weren't exported are dropped);
 - your firewall rules, your ad blocking settings, the default connection and the kill switch.
 

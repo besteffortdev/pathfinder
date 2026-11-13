@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (2026-11-13)
+
+### Added
+- **Password-protected provisioning files**: **Home → Import → Export to a file** first offers a
+  password (8 characters or more, typed twice); the exported file is then encrypted (PBKDF2-SHA256,
+  AES-256-GCM) instead of holding your keys in clear text. **Import a file** asks for the password,
+  and an encrypted file in the provisioning folder shows **Enter password** on its card, then what
+  it changes before you apply it. The format is documented in the provisioning file reference.
+- **`vpnconf` command line** for administrators (`./gradlew :tools:vpnconf:jar`, then
+  `java -jar vpnconf.jar`): encrypt and decrypt files, `check` what the app would import, and
+  `keygen`, `sign` and `verify` for `provisioning_signing_key`.
+
 ## 1.3.0 (2026-11-13)
 
 ### Fixed

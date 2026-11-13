@@ -30,4 +30,4 @@ include(":config:parsers", ":config:format", ":config:importer", ":config:watche
 include(":tunnel:api", ":tunnel:orchestrator", ":tunnel:service", ":tunnel:wireguard", ":tunnel:openvpn", ":tunnel:ikev2", ":tunnel:openconnect", ":tunnel:packet")
 include(":feature:home", ":feature:settings", ":feature:wizard", ":feature:importing", ":feature:splittunnel", ":feature:failover", ":feature:firewall", ":feature:adblock")
 include(":widget")
-include(":tools:testdpc")
+include(":tools:testdpc", ":tools:vpnconf")

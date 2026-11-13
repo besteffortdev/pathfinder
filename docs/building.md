@@ -87,6 +87,7 @@ Briefly:
   and the packet filter
 - `feature/`: one module per screen; `widget/`: Glance widgets; `app/`: the application
 - `tools/testdpc`: device-owner test tool (see [Managed configuration](managed-configuration.md#testing-without-an-mdm))
+- `tools/vpnconf`: admin command line to encrypt, check and sign provisioning files (`./gradlew :tools:vpnconf:jar`; see [Password protection](provisioning-file.md#password-protection))
 
 ## Continuous integration
 

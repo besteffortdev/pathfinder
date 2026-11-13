@@ -17,7 +17,15 @@ internal class EnvelopeDto(
 )
 
 @Serializable
-internal class EncryptionDto(val alg: String, val kid: String? = null, val enc: String? = null)
+internal class EncryptionDto(
+    val alg: String,
+    val kid: String? = null,
+    val enc: String? = null,
+    // PBKDF2-SHA256-AES256GCM (ProvisioningCrypto)
+    val iterations: Int? = null,
+    val salt: String? = null,
+    val nonce: String? = null,
+)
 
 @Serializable
 internal class PayloadDto(

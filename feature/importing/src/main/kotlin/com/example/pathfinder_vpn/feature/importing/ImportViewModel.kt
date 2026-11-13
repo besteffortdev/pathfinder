@@ -5,6 +5,9 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pathfinder_vpn.config.format.ProvisioningCrypto
+import com.example.pathfinder_vpn.config.format.ProvisioningException
+import com.example.pathfinder_vpn.config.format.ProvisioningPasswordException
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
 import com.example.pathfinder_vpn.config.importer.ProvisioningExporter
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
@@ -40,6 +43,16 @@ data class ImportUiState(
     val message: String? = null,
 )
 
+/** A password-protected file: one picked by hand ([bytes]) or one in the folder ([pending]). */
+class PasswordPrompt internal constructor(
+    val fileName: String,
+    val error: String? = null,
+    internal val bytes: ByteArray? = null,
+    internal val pending: PendingFile? = null,
+) {
+    internal fun copy(error: String?) = PasswordPrompt(fileName, error, bytes, pending)
+}
+
 @HiltViewModel
 class ImportViewModel @Inject constructor(
     private val folder: ProvisioningFolder,
@@ -56,6 +69,12 @@ class ImportViewModel @Inject constructor(
     /** The MDM set provisioning_signing_key: folder files need its signature instead of approval. */
     val signedOnly: StateFlow<Boolean> = policy.policy.map { it.provisioningSigningKey != null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val prompt = MutableStateFlow<PasswordPrompt?>(null)
+
+    /** A password-protected file waiting for its password. */
+    val passwordPrompt: StateFlow<PasswordPrompt?> = prompt
+    private var exportPassword: CharArray? = null
 
     private val access = MutableStateFlow<FolderAccess>(FolderAccess.None)
     private val busy = MutableStateFlow(false)
@@ -95,26 +114,85 @@ class ImportViewModel @Inject constructor(
         watcher.refresh()
     }
 
-    /** A file picked by hand is left where it is: the user owns it. */
+    /** A file picked by hand is left where it is: the user owns it. A password-protected one asks first. */
     fun importFile(resolver: ContentResolver, uri: Uri) = run {
         val (name, bytes) = withContext(Dispatchers.IO) { resolver.read(uri) }
+        if (bytes != null && ProvisioningCrypto.isEncrypted(bytes.decodeToString())) {
+            prompt.value = PasswordPrompt(name, bytes = bytes)
+            return@run
+        }
         val record = if (bytes == null) pipeline.reject(name, "The file is larger than 1 MB") else pipeline.import(name, bytes)
         message.value = "${record.fileName}: ${record.status.label()}. It contains keys, so delete it once you are done."
     }
 
-    /** Writes the user's profiles to a file the user picked, in the format "Import a file" reads. */
-    fun exportTo(resolver: ContentResolver, uri: Uri) = run {
-        val file = exporter.export()
-        withContext(Dispatchers.IO) {
-            (resolver.openOutputStream(uri, "wt") ?: error("The file could not be written")).use { it.write(file.text.toByteArray()) }
+    /** Asks for the password of a locked folder file. */
+    fun unlock(file: PendingFile) {
+        prompt.value = PasswordPrompt(file.name, pending = file)
+    }
+
+    fun cancelPassword() {
+        prompt.value = null
+    }
+
+    /** Opens the file [passwordPrompt] asks about; a wrong password asks again. */
+    fun submitPassword(password: CharArray) = run {
+        val asked = prompt.value ?: return@run
+        try {
+            if (asked.pending != null) {
+                val error = folder.unlock(asked.pending, password)
+                prompt.value = error?.let { asked.copy(error = it) }
+                if (error == null) message.value = "${asked.fileName} is unlocked: check what it changes, then apply it"
+                return@run
+            }
+            val clear = try {
+                withContext(Dispatchers.Default) { ProvisioningCrypto.decrypt(asked.bytes!!.decodeToString(), password) }
+            } catch (e: ProvisioningPasswordException) {
+                prompt.value = asked.copy(error = e.message)
+                return@run
+            } catch (e: ProvisioningException) {
+                prompt.value = null
+                message.value = "${asked.fileName}: ${e.message}"
+                return@run
+            }
+            prompt.value = null
+            val record = pipeline.import(asked.fileName, clear.toByteArray())
+            message.value = "${record.fileName}: ${record.status.label()}."
+        } finally {
+            password.fill(' ')
         }
-        val counts = listOfNotNull(
-            "${file.profiles} profile(s)",
-            "${file.groups} failover group(s)".takeIf { file.groups > 0 },
-            "${file.rules} firewall rule(s)".takeIf { file.rules > 0 },
-        ).joinToString(", ")
-        message.value = (listOf("Exported $counts. The file contains your keys and passwords in clear text: keep it private and delete it once imported.") + file.notes)
-            .joinToString("\n")
+    }
+
+    /** Set just before the export picker opens; null exports in clear text. */
+    fun setExportPassword(password: CharArray?) {
+        exportPassword?.fill(' ')
+        exportPassword = password?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Writes the user's profiles to a file the user picked, in the format "Import a file" reads. */
+    fun exportTo(resolver: ContentResolver, uri: Uri?) = run {
+        val password = exportPassword
+        exportPassword = null
+        try {
+            if (uri == null) return@run
+            val file = exporter.export()
+            val text = password?.let { withContext(Dispatchers.Default) { ProvisioningCrypto.encrypt(file.text, it) } } ?: file.text
+            withContext(Dispatchers.IO) {
+                (resolver.openOutputStream(uri, "wt") ?: error("The file could not be written")).use { it.write(text.toByteArray()) }
+            }
+            val counts = listOfNotNull(
+                "${file.profiles} profile(s)",
+                "${file.groups} failover group(s)".takeIf { file.groups > 0 },
+                "${file.rules} firewall rule(s)".takeIf { file.rules > 0 },
+            ).joinToString(", ")
+            val protection = if (password != null) {
+                "The file is protected with your password: without it, nobody can open the file, you included."
+            } else {
+                "The file contains your keys and passwords in clear text: keep it private and delete it once imported."
+            }
+            message.value = (listOf("Exported $counts. $protection") + file.notes).joinToString("\n")
+        } finally {
+            password?.fill(' ')
+        }
     }
 
     fun exportFileName(): String = "pathfinder-${LocalDate.now()}.vpnconf.json"

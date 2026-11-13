@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,10 +31,15 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -52,6 +60,8 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val pending by viewModel.pending.collectAsStateWithLifecycle()
     val signedOnly by viewModel.signedOnly.collectAsStateWithLifecycle()
+    val passwordPrompt by viewModel.passwordPrompt.collectAsStateWithLifecycle()
+    var askExport by remember { mutableStateOf(false) }
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -64,7 +74,21 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
         if (uri != null) viewModel.importFile(context.contentResolver, uri)
     }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) viewModel.exportTo(context.contentResolver, uri)
+        viewModel.exportTo(context.contentResolver, uri)
+    }
+
+    passwordPrompt?.let { asked ->
+        PasswordDialog(asked, busy = state.busy, onSubmit = viewModel::submitPassword, onDismiss = viewModel::cancelPassword)
+    }
+    if (askExport) {
+        ExportDialog(
+            onExport = { password ->
+                askExport = false
+                viewModel.setExportPassword(password)
+                exportPicker.launch(viewModel.exportFileName())
+            },
+            onDismiss = { askExport = false },
+        )
     }
 
     Scaffold(
@@ -95,7 +119,13 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
                 style = MaterialTheme.typography.bodySmall,
             )
             pending.forEach { file ->
-                PendingItem(file, enabled = !state.busy, onApply = { viewModel.approve(file) }, onRefuse = { viewModel.refuse(file) })
+                PendingItem(
+                    file,
+                    enabled = !state.busy,
+                    onApply = { viewModel.approve(file) },
+                    onUnlock = { viewModel.unlock(file) },
+                    onRefuse = { viewModel.refuse(file) },
+                )
             }
             if (state.access !is FolderAccess.AllFiles) {
                 Button(onClick = { openAllFilesAccess(context) }, modifier = Modifier.fillMaxWidth()) { Text("Allow all files access") }
@@ -134,7 +164,7 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
                     "Don't save it in the provisioning folder, or this device imports it again.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedButton(onClick = { exportPicker.launch(viewModel.exportFileName()) }, enabled = !state.busy) { Text("Export to a file") }
+            OutlinedButton(onClick = { askExport = true }, enabled = !state.busy) { Text("Export to a file") }
             state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
             HorizontalDivider()
@@ -146,19 +176,95 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
 }
 
 @Composable
-private fun PendingItem(file: PendingFile, enabled: Boolean, onApply: () -> Unit, onRefuse: () -> Unit) {
+private fun PendingItem(file: PendingFile, enabled: Boolean, onApply: () -> Unit, onUnlock: () -> Unit, onRefuse: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(file.name, style = MaterialTheme.typography.titleSmall)
             Text("Waiting for you. Apply it only if you expected it from your organization or yourself:", style = MaterialTheme.typography.bodySmall)
             file.changes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onApply, enabled = enabled) { Text("Apply") }
+                if (file.locked) {
+                    Button(onClick = onUnlock, enabled = enabled) { Text("Enter password") }
+                } else {
+                    Button(onClick = onApply, enabled = enabled) { Text("Apply") }
+                }
                 OutlinedButton(onClick = onRefuse, enabled = enabled) { Text("Don't apply") }
             }
         }
     }
 }
+
+@Composable
+private fun PasswordDialog(prompt: PasswordPrompt, busy: Boolean, onSubmit: (CharArray) -> Unit, onDismiss: () -> Unit) {
+    var password by remember(prompt) { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${prompt.fileName} is protected with a password.")
+                PasswordField(password, { password = it }, "Password", prompt.error)
+                if (busy) Text("Checking…", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSubmit(password.toCharArray()) }, enabled = password.isNotEmpty() && !busy) { Text("Open") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Before the export picker: an optional password, typed twice. */
+@Composable
+private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val problem = when {
+        password.isEmpty() -> null
+        password.length < MIN_PASSWORD -> "At least $MIN_PASSWORD characters"
+        again.isNotEmpty() && again != password -> "The passwords don't match"
+        else -> null
+    }
+    val usable = password.length >= MIN_PASSWORD && again == password
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Export to a file") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "The file holds your keys and passwords. Protect it with a password so only someone who knows it can import it. " +
+                        "There is no way to recover a forgotten password.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                PasswordField(password, { password = it }, "Password", null)
+                PasswordField(again, { again = it }, "Password again", problem)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onExport(password.toCharArray()) }, enabled = usable) { Text("Export with password") }
+        },
+        dismissButton = {
+            TextButton(onClick = { onExport(null) }, enabled = password.isEmpty()) { Text("Without password") }
+        },
+    )
+}
+
+@Composable
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String, error: String?) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+private const val MIN_PASSWORD = 8
 
 @Composable
 private fun HistoryItem(record: ImportRecord) {
