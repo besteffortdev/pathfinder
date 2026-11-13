@@ -141,6 +141,27 @@ off, traffic goes straight to the VPN engine.
   or a tap on the notification. Not available when your organization sets the icon, and your
   organization can force it on or off (`hide_launcher_icon`).
 
+## App lock
+
+**Settings → App lock** asks for your fingerprint, face or screen lock (PIN, pattern or
+password):
+
+- **To change settings, profiles and sign-in details**: Settings, Import, the profile wizard,
+  split tunneling, the group editor and every action in a row's **More** menu ask first.
+  Connecting, disconnecting and switching profiles don't.
+- **To open the app**: the whole app asks, and its screens are hidden in the recent apps view
+  (Android 13 and later).
+
+One unlock lasts until the app has been out of sight for a minute. Widgets, the Quick Settings
+tile and the notification never ask. Turning the lock on asks once, to check that your screen lock
+works. It needs a screen lock in Android settings; if you remove yours, the app no longer locks.
+
+## Screen protection
+
+The profile wizard (which shows private keys, passwords and QR codes), **Sign-in details** and the
+password dialogs on the Import screen can't be captured: screenshots and screen recordings come
+out black, and the recent apps view hides them. Always on.
+
 ## Widgets
 
 Long-press the launcher, choose **Widgets → Pathfinder VPN**:

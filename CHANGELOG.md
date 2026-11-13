@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0 (2026-11-13)
+
+### Added
+- **App lock** (**Settings → App lock**): asks for your fingerprint, face or screen lock either
+  **to change settings, profiles and sign-in details** (connecting and switching stay free) or
+  **to open the app** (also hidden in the recent apps view on Android 13 and later). One unlock
+  lasts until the app has been out of sight for a minute; widgets, the Quick Settings tile and the
+  notification never ask. Needs a screen lock in Android settings.
+- **Screen protection**: the profile wizard, **Sign-in details** and the Import screen's password
+  dialogs can't be captured in screenshots or screen recordings, and are hidden in the recent apps
+  view.
+
 ## 1.5.0 (2026-11-13)
 
 ### Added

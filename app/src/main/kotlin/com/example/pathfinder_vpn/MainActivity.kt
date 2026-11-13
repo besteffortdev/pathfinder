@@ -2,24 +2,37 @@ package com.example.pathfinder_vpn
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.compose.runtime.DisposableEffect
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
+import com.example.pathfinder_vpn.core.designsystem.LocalAppLock
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTheme
+import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import com.example.pathfinder_vpn.feature.adblock.AdBlockScreen
@@ -33,6 +46,7 @@ import com.example.pathfinder_vpn.feature.splittunnel.SplitTunnelScreen
 import com.example.pathfinder_vpn.feature.wizard.WizardScreen
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.flow.map
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -47,12 +61,25 @@ class MainActivity : ComponentActivity() {
         openRequest = intent.getStringExtra(EXTRA_OPEN)
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppLockSession.onStart()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AppLockSession.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openRequest = intent.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
+        val lockModes = settingsRepository.settings.map { it.appLock }
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+            // Null until read: nothing is shown before the app knows whether it is locked.
+            val lockMode by lockModes.collectAsStateWithLifecycle(initialValue = null)
             val policy by policyRepository.policy.collectAsStateWithLifecycle()
             val darkTheme = when (policy.theme ?: settings.theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -66,7 +93,27 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             PathfinderTheme(darkTheme = darkTheme) {
-                val navController = rememberNavController()
+                val mode = lockMode
+                if (mode == null) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                } else {
+                    AppContent(mode)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun AppContent(mode: AppLockMode) {
+        val lock = remember(mode) { ActivityAppLock(this, mode) }
+        // A locked app keeps its screens out of the recents thumbnail too.
+        LaunchedEffect(mode) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(mode != AppLockMode.OPEN)
+        }
+        // Outside the gate, so the back stack survives a relock.
+        val navController = rememberNavController()
+        CompositionLocalProvider(LocalAppLock provides lock) {
+            LockGate(lock, covers = mode == AppLockMode.OPEN) {
                 LaunchedEffect(openRequest) {
                     if (openRequest == OPEN_IMPORT) navController.navigate("import") { launchSingleTop = true }
                     openRequest = null
@@ -82,25 +129,38 @@ class MainActivity : ComponentActivity() {
                             onEditProfile = { navController.navigate("edit/$it") },
                         )
                     }
-                    composable("import") { ImportScreen(onBack = { navController.popBackStack() }) }
-                    composable("settings") {
+                    // Every other screen changes something: locked with "changes" too.
+                    val back: () -> Unit = { navController.popBackStack() }
+                    locked("import", lock, mode, navController) { ImportScreen(onBack = back) }
+                    locked("settings", lock, mode, navController) {
                         SettingsScreen(
-                            onBack = { navController.popBackStack() },
+                            onBack = back,
                             onOpenAdBlock = { navController.navigate("adblock") },
                             onOpenFirewall = { navController.navigate("firewall") },
                         )
                     }
-                    composable("adblock") { AdBlockScreen(onBack = { navController.popBackStack() }) }
-                    composable("firewall") { FirewallScreen(onBack = { navController.popBackStack() }) }
+                    locked("adblock", lock, mode, navController) { AdBlockScreen(onBack = back) }
+                    locked("firewall", lock, mode, navController) { FirewallScreen(onBack = back) }
                     // Ids reach the view models through SavedStateHandle.
-                    composable("split/{profileId}") { SplitTunnelScreen(onDone = { navController.popBackStack() }) }
-                    composable("group/{groupId}") { GroupEditorScreen(onDone = { navController.popBackStack() }) }
-                    composable("wizard") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
+                    locked("split/{profileId}", lock, mode, navController) { SplitTunnelScreen(onDone = back) }
+                    locked("group/{groupId}", lock, mode, navController) { GroupEditorScreen(onDone = back) }
+                    val toHome: () -> Unit = { navController.popBackStack("home", inclusive = false) }
+                    locked("wizard", lock, mode, navController) { WizardScreen(onDone = toHome) }
                     // The same wizard, filled from the profile (WizardViewModel reads profileId).
-                    composable("edit/{profileId}") { WizardScreen(onDone = { navController.popBackStack("home", inclusive = false) }) }
+                    locked("edit/{profileId}", lock, mode, navController) { WizardScreen(onDone = toHome) }
                 }
             }
         }
+    }
+
+    private fun NavGraphBuilder.locked(
+        route: String,
+        lock: ActivityAppLock,
+        mode: AppLockMode,
+        navController: NavHostController,
+        content: @Composable () -> Unit,
+    ) = composable(route) {
+        LockGate(lock, covers = mode != AppLockMode.OFF, onBack = { navController.popBackStack() }, content = content)
     }
 
     companion object {

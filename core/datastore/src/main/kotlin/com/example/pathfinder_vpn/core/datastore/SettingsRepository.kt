@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterSettings
@@ -31,6 +32,7 @@ private val APP_ICON = stringPreferencesKey("app_icon")
 private val DISCREET_TEXT = stringPreferencesKey("discreet_notification_text")
 private val HIDE_LAUNCHER = booleanPreferencesKey("hide_launcher_icon")
 private val DNS_FILTER = stringPreferencesKey("dns_filter")
+private val APP_LOCK = stringPreferencesKey("app_lock")
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 @Singleton
@@ -51,6 +53,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             appliedManagedKillSwitch = prefs[APPLIED_MANAGED_KILL_SWITCH],
             dnsFilter = prefs[DNS_FILTER]?.let { runCatching { json.decodeFromString(DnsFilterSettings.serializer(), it) }.getOrNull() }
                 ?: DnsFilterSettings(),
+            appLock = AppLockMode.entries.firstOrNull { it.name == prefs[APP_LOCK] } ?: AppLockMode.OFF,
         )
     }
 
@@ -88,6 +91,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setAppIcon(icon: AppIcon) {
         context.dataStore.edit { it[APP_ICON] = icon.name }
+    }
+
+    suspend fun setAppLock(mode: AppLockMode) {
+        context.dataStore.edit { it[APP_LOCK] = mode.name }
     }
 
     suspend fun setHideLauncherIcon(hide: Boolean) {

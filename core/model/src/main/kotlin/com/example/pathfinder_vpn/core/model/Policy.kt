@@ -15,6 +15,15 @@ enum class AppIcon(val label: String) {
     PLAIN("Utilities"),
 }
 
+/** What the app lock (the device screen lock: fingerprint, face, PIN, pattern or password) protects. */
+enum class AppLockMode {
+    OFF,
+    /** Settings, imports, profile and group changes, sign-in details; connecting and switching stay free. */
+    CHANGES,
+    /** The whole app. */
+    OPEN,
+}
+
 /** User-facing global settings (DataStore). The managed policy overrides some of them. */
 data class AppSettings(
     /** Dark is the brand's main look (icon&style guide); there is no dynamic color, so the brand stays. */
@@ -40,6 +49,7 @@ data class AppSettings(
     val appliedManagedDefault: String? = null,
     /** Ad blocking (design section 7.3); a provisioning file's dnsFilter replaces it. */
     val dnsFilter: DnsFilterSettings = DnsFilterSettings(),
+    val appLock: AppLockMode = AppLockMode.OFF,
 ) {
     companion object {
         const val DEFAULT_DISCREET_TEXT = "Running"

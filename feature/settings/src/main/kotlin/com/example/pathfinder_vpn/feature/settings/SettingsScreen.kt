@@ -96,6 +96,8 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.setValue
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.model.AppLockMode
+import com.example.pathfinder_vpn.core.designsystem.LocalAppLock
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -151,6 +153,10 @@ class SettingsViewModel @Inject constructor(
     fun setHideLauncherIcon(hide: Boolean) {
         if (policy.value.appIcon != null || policy.value.hideLauncherIcon != null) return
         viewModelScope.launch { repository.setHideLauncherIcon(hide) }
+    }
+
+    fun setAppLock(mode: AppLockMode) {
+        viewModelScope.launch { repository.setAppLock(mode) }
     }
 
     fun setDiscreetText(text: String) {
@@ -210,6 +216,8 @@ fun SettingsScreen(
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText, viewModel::setHideLauncherIcon)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            AppLockSection(settings.appLock, viewModel::setAppLock)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
             KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             Text("Filtering", style = MaterialTheme.typography.titleMedium)
@@ -218,6 +226,52 @@ fun SettingsScreen(
             ManagedSection(policy, problems)
         }
     }
+}
+
+/** The app lock: the device's screen lock before opening the app or changing anything (app/AppLock.kt). */
+@Composable
+private fun AppLockSection(mode: AppLockMode, onMode: (AppLockMode) -> Unit) {
+    val lock = LocalAppLock.current
+    val available = lock.available
+    Text("App lock", style = MaterialTheme.typography.titleMedium)
+    Text("Asks for your fingerprint, face or screen lock.", style = MaterialTheme.typography.bodySmall)
+    AppLockMode.entries.forEach { option ->
+        val enabled = option == AppLockMode.OFF || available
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(
+                    selected = mode == option,
+                    enabled = enabled,
+                    role = Role.RadioButton,
+                    // Turning it on proves the screen lock works; this screen is already unlocked otherwise.
+                    onClick = {
+                        if (mode == AppLockMode.OFF && option != AppLockMode.OFF) lock.confirm { onMode(option) } else onMode(option)
+                    },
+                )
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RadioButton(selected = mode == option, onClick = null, enabled = enabled)
+            Text(
+                when (option) {
+                    AppLockMode.OFF -> "Off"
+                    AppLockMode.CHANGES -> "To change settings, profiles and sign-in details"
+                    AppLockMode.OPEN -> "To open the app"
+                },
+            )
+        }
+    }
+    Text(
+        if (available) {
+            "Locks again after a minute away from the app. With the first choice, connecting and switching don't ask; " +
+                "widgets, the Quick Settings tile and the notification never ask."
+        } else {
+            "Set a screen lock (PIN, pattern or password) in Android settings first."
+        },
+        style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 /** Design section 10.2: a discreet launcher icon, and what the notification says meanwhile. */

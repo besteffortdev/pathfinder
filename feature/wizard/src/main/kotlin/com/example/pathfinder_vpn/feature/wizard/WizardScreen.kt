@@ -29,6 +29,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.designsystem.SecureScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +64,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     val scope = rememberCoroutineScope()
     val goBack = { if (!viewModel.back()) onDone() }
     BackHandler(onBack = goBack)
+    // Keys, passwords and QR codes: no screenshots, recordings or recents thumbnail.
+    SecureScreen()
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importFile(context.contentResolver, uri)

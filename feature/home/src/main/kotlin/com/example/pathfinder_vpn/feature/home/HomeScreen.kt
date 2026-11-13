@@ -26,6 +26,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import com.example.pathfinder_vpn.core.designsystem.LocalAppLock
+import com.example.pathfinder_vpn.core.designsystem.SecureDialogProperties
 import com.example.pathfinder_vpn.core.designsystem.LocalVpnStatusColors
 import com.example.pathfinder_vpn.core.designsystem.PathfinderIcons
 import com.example.pathfinder_vpn.core.designsystem.Wordmark
@@ -127,6 +129,8 @@ fun HomeScreen(
     }
     BackHandler(enabled = selection != null) { selection = null }
     var signIn by remember { mutableStateOf<Profile?>(null) }
+    // App lock "changes": everything but connecting and switching asks first.
+    val lock = LocalAppLock.current
     val scope = rememberCoroutineScope()
     // The system picker also grants the app the alias, which a provisioned profile needs once.
     val chooseCertificate = { profile: Profile ->
@@ -155,8 +159,8 @@ fun HomeScreen(
                 PathfinderTopBar(
                     title = { Wordmark() },
                     actions = {
-                        TextButton(onClick = onOpenImport, colors = quietButton()) { Text("Import") }
-                        TextButton(onClick = onOpenSettings, colors = quietButton()) { Text("Settings") }
+                        TextButton(onClick = { lock.guard(onOpenImport) }, colors = quietButton()) { Text("Import") }
+                        TextButton(onClick = { lock.guard(onOpenSettings) }, colors = quietButton()) { Text("Settings") }
                     },
                 )
             } else {
@@ -166,10 +170,10 @@ fun HomeScreen(
                     title = { Text("${picked.size} selected") },
                     navigationIcon = { TextButton(onClick = { selection = null }, colors = quietButton()) { Text("Cancel") } },
                     actions = {
-                        TextButton(onClick = { viewModel.setEnabled(picked.map { it.id }, enable); selection = null }, enabled = picked.isNotEmpty()) {
+                        TextButton(onClick = { lock.guard { viewModel.setEnabled(picked.map { it.id }, enable); selection = null } }, enabled = picked.isNotEmpty()) {
                             Text(if (enable) "Enable" else "Disable")
                         }
-                        TextButton(onClick = { confirmBulkDelete = true }, enabled = picked.isNotEmpty()) { Text("Delete") }
+                        TextButton(onClick = { lock.guard { confirmBulkDelete = true } }, enabled = picked.isNotEmpty()) { Text("Delete") }
                     },
                 )
             }
@@ -178,7 +182,7 @@ fun HomeScreen(
             if (state.policy.allowUserProfiles && selection == null) {
                 // Navy, not amber: the Connect button is the screen's one amber element.
                 ExtendedFloatingActionButton(
-                    onClick = onAddProfile,
+                    onClick = { lock.guard(onAddProfile) },
                     icon = { Icon(PathfinderIcons.Add, contentDescription = null) },
                     text = { Text("Add profile") },
                     shape = CircleShape,
@@ -209,7 +213,7 @@ fun HomeScreen(
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Failover groups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (state.policy.allowUserProfiles && state.profiles.size > 1) {
-                            TextButton(onClick = { onEditGroup(null) }, colors = quietButton()) { Text("New group") }
+                            TextButton(onClick = { lock.guard { onEditGroup(null) } }, colors = quietButton()) { Text("New group") }
                         }
                     }
                 }
@@ -311,6 +315,7 @@ private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismi
     var password by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = SecureDialogProperties, // no screenshots of the password
         title = { Text("Sign in to $name") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -475,9 +480,10 @@ private fun TargetRow(
         }
         if (checked == null) Box {
             IconButton(onClick = { menu = true }) { Icon(PathfinderIcons.MoreVert, contentDescription = "More options for $title") }
+            val lock = LocalAppLock.current
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 actions.forEach { (label, action) ->
-                    DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; action() })
+                    DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; lock.guard(action) })
                 }
             }
         }

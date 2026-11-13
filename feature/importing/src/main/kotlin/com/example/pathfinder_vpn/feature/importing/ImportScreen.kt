@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import com.example.pathfinder_vpn.core.designsystem.SecureDialogProperties
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -199,6 +200,7 @@ private fun PasswordDialog(prompt: PasswordPrompt, busy: Boolean, onSubmit: (Cha
     var password by remember(prompt) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = SecureDialogProperties,
         title = { Text("Password") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,6 +230,7 @@ private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) 
     val usable = password.length >= MIN_PASSWORD && again == password
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = SecureDialogProperties,
         title = { Text("Export to a file") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
