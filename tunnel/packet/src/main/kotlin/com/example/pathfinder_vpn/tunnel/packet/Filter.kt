@@ -128,11 +128,18 @@ class PacketFilter(
     @Volatile var policy: CompiledPolicy,
     private val uids: UidResolver,
     val names: DnsCache = DnsCache(),
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
+    private enum class Decision { ALLOW, BLOCK, WAIT }
+
     private val outView = PacketView()
     private val inView = PacketView()
     /** Flows this device started, for telling replies from new inbound connections. */
     private val started = ConcurrentHashMap<FlowKey, Long>()
+    /** Flows whose owner Android could not name yet, with when that was first seen. */
+    private val ownerUnknownSince = ConcurrentHashMap<FlowKey, Long>()
+    /** Until a lookup succeeds once, assume the device cannot do them and never hold packets back. */
+    @Volatile private var ownerLookupsWork = false
 
     @Volatile var dropped = 0L; private set
     @Volatile var blockedQueries = 0L; private set
@@ -146,16 +153,27 @@ class PacketFilter(
             if (started.size > MAX_FLOWS) started.clear()
             started[flowKey(p, outbound = true)] = 0L
         }
-        if (policy.outboundRules.isNotEmpty() && !allowed(p, policy, outbound = true)) {
-            dropped++
-            return if (p.protocol == Proto.TCP && p.l4 >= 0 && p.tcpFlags and PacketView.TCP_RST == 0) Verdict.Reply(PacketBuilder.tcpReset(p)) else Verdict.Drop
+        if (policy.outboundRules.isNotEmpty()) {
+            when (decide(p, policy, outbound = true)) {
+                Decision.ALLOW -> Unit
+                Decision.BLOCK -> {
+                    dropped++
+                    return if (p.protocol == Proto.TCP && p.l4 >= 0 && p.tcpFlags and PacketView.TCP_RST == 0) Verdict.Reply(PacketBuilder.tcpReset(p)) else Verdict.Drop
+                }
+                Decision.WAIT -> { // dropped silently: the app sends it again, and is judged again
+                    dropped++
+                    return Verdict.Drop
+                }
+            }
         }
-        if (policy.filtersDns && p.hasPorts) {
-            if (p.dstPort == DOT_PORT) { // DNS over TLS would bypass the filter: Android then falls back to port 53
+        // Blocklists and host rules only see DNS over UDP port 53. DNS over TLS or over TCP would
+        // get past them: refuse both, Android's resolver then uses UDP.
+        if ((policy.filtersDns || policy.needsNames) && p.hasPorts) {
+            if (p.dstPort == DOT_PORT || (p.dstPort == 53 && p.protocol == Proto.TCP)) {
                 dropped++
                 return if (p.protocol == Proto.TCP) Verdict.Reply(PacketBuilder.tcpReset(p)) else Verdict.Drop
             }
-            if (p.protocol == Proto.UDP && p.dstPort == 53) return dns(p, policy)
+            if (policy.filtersDns && p.protocol == Proto.UDP && p.dstPort == 53) return dns(p, policy)
         }
         return Verdict.Forward
     }
@@ -168,7 +186,7 @@ class PacketFilter(
         if (policy.needsNames && p.protocol == Proto.UDP && p.srcPort == 53 && p.udpPayload >= 0) {
             remember(buf, p.udpPayload, p.udpPayloadLength)
         }
-        if (policy.inboundRules.isNotEmpty() && isNewInbound(p) && !allowed(p, policy, outbound = false)) {
+        if (policy.inboundRules.isNotEmpty() && isNewInbound(p) && decide(p, policy, outbound = false) != Decision.ALLOW) {
             dropped++
             return Verdict.Drop
         }
@@ -200,9 +218,9 @@ class PacketFilter(
         else -> false
     }
 
-    private fun allowed(p: PacketView, policy: CompiledPolicy, outbound: Boolean): Boolean {
+    private fun decide(p: PacketView, policy: CompiledPolicy, outbound: Boolean): Decision {
         val key = flowKey(p, outbound)
-        policy.verdicts[key]?.let { return it }
+        policy.verdicts[key]?.let { return if (it) Decision.ALLOW else Decision.BLOCK }
         val rules = if (outbound) policy.outboundRules else policy.inboundRules
         val remote = if (outbound) p.dstAddress() else p.srcAddress()
         val remotePort = if (outbound) p.dstPort else p.srcPort
@@ -219,15 +237,28 @@ class PacketFilter(
             }
             if (rule.uid >= 0) {
                 if (uid == UNKNOWN) uid = lookUpUid(p, outbound)
+                // An app rule cannot tell yet: hold the packet back rather than let it pass a rule
+                // meant for it. Only briefly, in case Android never knows this flow's owner.
+                if (uid == -1 && p.hasPorts && ownerLookupsWork && stillWaiting(key)) return Decision.WAIT
                 if (uid != rule.uid) continue
             }
             verdict = !rule.block
             break
         }
+        if (uid >= 0) {
+            ownerLookupsWork = true
+            ownerUnknownSince.remove(key)
+        }
         // Only cache a verdict that would not change: no answer from the uid lookup may mean "too early".
         if (policy.verdicts.size > MAX_FLOWS) policy.verdicts.clear()
         if (uid != -1) policy.verdicts[key] = verdict
-        return verdict
+        return if (verdict) Decision.ALLOW else Decision.BLOCK
+    }
+
+    private fun stillWaiting(key: FlowKey): Boolean {
+        if (ownerUnknownSince.size > MAX_FLOWS) ownerUnknownSince.clear()
+        val time = now()
+        return time - ownerUnknownSince.getOrPut(key) { time } < OWNER_GRACE_MS
     }
 
     private fun lookUpUid(p: PacketView, outbound: Boolean): Int {
@@ -257,5 +288,7 @@ class PacketFilter(
         const val UNKNOWN = Int.MIN_VALUE
         const val DOT_PORT = 853
         const val MAX_FLOWS = 65_536
+        /** Covers a TCP SYN's first two retransmissions (1 s, then 2 s more). */
+        const val OWNER_GRACE_MS = 3_500L
     }
 }

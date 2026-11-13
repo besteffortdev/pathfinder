@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.1 (2026-11-13)
+
+### Fixed
+- **DNS leak while the kill switch blocks**: during a reconnect, a failover or "stay blocked",
+  Android sent every app's DNS queries to the Wi-Fi or mobile network's resolver, even with
+  **Block connections without VPN** on (47 of 48 test lookups on a Galaxy S23). DNS now goes
+  nowhere while traffic is blocked; only the app's own lookups of VPN server names are answered.
+  The same fix covers IKEv2 re-authentication.
+- **Switching while connected**: switching to another profile or group now blocks traffic until
+  the new one connects, even with the kill switch off, instead of letting it out unprotected.
+- **One VPN through switches**: the blocking tunnel now covers the same apps as the real one, so
+  Android keeps a single VPN connection from blocking to connected instead of rebuilding it at
+  every switch or failover.
+- **Firewall host rules and ad blocking**: DNS over TCP (port 53) and DNS over TLS (port 853) are
+  refused while they are on, so lookups can no longer get past them that way. A Private DNS set to
+  a specific provider stops resolving while they are on; *Automatic* keeps working.
+- **App rules**: when Android can't yet tell which app a connection belongs to, its packets are
+  held back for up to 3.5 seconds instead of passing a rule meant for that app.
+
+### Changed
+- **Settings → Filtering → Firewall** docs list the limits: DNS over HTTPS and hard-coded
+  addresses get past host-name rules, and app rules don't cover ping (ICMP).
+
 ## 1.1.0 (2026-11-12)
 
 ### Added

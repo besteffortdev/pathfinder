@@ -21,8 +21,10 @@ class PacketFilterTest {
     private var lookups = 0
     private val uids = UidResolver { _, _, _, _, _ -> lookups++; owner }
 
+    private var clock = 0L
+
     private fun filter(policy: FilterPolicy, blocklist: DomainSet = DomainSet.EMPTY) =
-        PacketFilter(CompiledPolicy(policy, blocklist) { apps[it] }, uids)
+        PacketFilter(CompiledPolicy(policy, blocklist) { apps[it] }, uids, now = { clock })
 
     private fun rule(id: String, action: FirewallRule.Action, block: FirewallRule.() -> FirewallRule = { this }) =
         FirewallRule(id, action = action).block()
@@ -142,6 +144,56 @@ class PacketFilterTest {
         f.outbound(unknown, unknown.size)
         f.outbound(unknown, unknown.size)
         assertEquals(4, lookups)
+    }
+
+    @Test
+    fun `while Android cannot name a flow's owner, an app rule holds it back briefly instead of letting it pass`() {
+        val f = filter(FilterPolicy(rules = listOf(rule("game", BLOCK) { copy(appPackage = "com.example.game") })))
+        val unknown = ip4("10.0.0.2", "93.184.216.34", Proto.TCP, tcp(40002, 443, PacketView.TCP_SYN))
+
+        // Lookups have never worked on this device: no point holding anything back.
+        owner = -1
+        assertEquals(Verdict.Forward, f.outbound(unknown, unknown.size))
+
+        owner = 10_100
+        val known = ip4("10.0.0.2", "93.184.216.34", Proto.TCP, tcp(40001, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(known, known.size))
+
+        owner = -1
+        val fresh = ip4("10.0.0.2", "93.184.216.34", Proto.TCP, tcp(40003, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Drop, f.outbound(fresh, fresh.size)) // silently: the SYN is sent again
+        clock += 1_000
+        assertEquals(Verdict.Drop, f.outbound(fresh, fresh.size))
+        owner = 10_200 // known now: the game's retransmission gets the reset
+        assertTrue(f.outbound(fresh, fresh.size) is Verdict.Reply)
+
+        owner = -1
+        val never = ip4("10.0.0.2", "93.184.216.34", Proto.TCP, tcp(40004, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Drop, f.outbound(never, never.size))
+        clock += 4_000 // never known: judged as before, without the app rule
+        assertEquals(Verdict.Forward, f.outbound(never, never.size))
+
+        // ICMP has no owner to look up: never held back.
+        val ping = ip4("10.0.0.2", "93.184.216.34", Proto.ICMP, TestPackets.icmpEcho(request = true))
+        assertEquals(Verdict.Forward, f.outbound(ping, ping.size))
+    }
+
+    @Test
+    fun `DNS over TCP and over TLS are refused when blocklists or host rules depend on UDP DNS`() {
+        val tcpDns = ip4("10.0.0.2", "10.0.0.1", Proto.TCP, tcp(40000, 53, PacketView.TCP_SYN))
+        val dot = ip4("10.0.0.2", "1.1.1.1", Proto.TCP, tcp(40001, 853, PacketView.TCP_SYN))
+
+        val hostRule = filter(FilterPolicy(rules = listOf(rule("t", BLOCK) { copy(destination = "telemetry.example.com") })))
+        assertTrue(hostRule.outbound(tcpDns, tcpDns.size) is Verdict.Reply)
+        assertTrue(hostRule.outbound(dot, dot.size) is Verdict.Reply)
+        val udpDns = query("www.example.org") // goes on, and its answer feeds the host rules
+        assertEquals(Verdict.Forward, hostRule.outbound(udpDns, udpDns.size))
+
+        val denylist = filter(FilterPolicy(denylist = listOf("ads.example.com")))
+        assertTrue(denylist.outbound(tcpDns, tcpDns.size) is Verdict.Reply)
+
+        val addressRules = filter(FilterPolicy(rules = listOf(rule("n", BLOCK) { copy(destination = "192.0.2.0/24") })))
+        assertEquals(Verdict.Forward, addressRules.outbound(tcpDns, tcpDns.size))
     }
 
     @Test

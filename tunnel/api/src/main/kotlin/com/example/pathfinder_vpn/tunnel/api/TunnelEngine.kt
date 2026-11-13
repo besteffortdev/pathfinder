@@ -46,9 +46,33 @@ data class TunConfig(
     val allowedApps: List<String> = emptyList(),
     /** These apps bypass the tunnel. Android cannot mix this with [allowedApps]. */
     val disallowedApps: List<String> = emptyList(),
-    /** Our own app bypasses the tunnel, so engines can reach servers while the kill switch blocks. */
-    val bypassSelf: Boolean = false,
-)
+    /**
+     * Nothing answers DNS on this tun (kill switch, IKEv2 reauthentication). Without a DNS server
+     * Android sends every app's queries to the underlying network's resolver, even in lockdown, so
+     * [withSinkDns] points them at an address inside the tun instead, where they go nowhere. On the
+     * kill switch's tun the service answers this app's own queries there (BlockingTun).
+     */
+    val sinkDns: Boolean = false,
+) {
+    /** Replaces the DNS servers with sink addresses routed into this tun, one per routed family. */
+    fun withSinkDns(): TunConfig {
+        val families = routes.map { ':' in it }.toSet()
+        val sinks = listOfNotNull(SINK_DNS_V4.takeIf { false in families }, SINK_DNS_V6.takeIf { true in families })
+        return copy(
+            dnsServers = sinks,
+            searchDomains = emptyList(),
+            // Host routes: a split tunnel's included routes may not cover the sinks.
+            routes = (routes + sinks.map { if (':' in it) "$it/128" else "$it/32" }).distinct(),
+            sinkDns = false,
+        )
+    }
+
+    companion object {
+        /** TEST-NET-1 (RFC 5737) and the IPv6 discard prefix (RFC 6666): never a real resolver. */
+        const val SINK_DNS_V4 = "192.0.2.53"
+        const val SINK_DNS_V6 = "100::53"
+    }
+}
 
 /**
  * Implemented by the one VpnService. Engines call [establish] after negotiating with the server

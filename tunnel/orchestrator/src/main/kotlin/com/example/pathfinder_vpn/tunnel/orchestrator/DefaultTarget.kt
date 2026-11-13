@@ -37,12 +37,16 @@ internal fun TunConfig.merge(network: NetworkOptions, policy: TunnelPolicy = Tun
     )
 }
 
-/** The kill switch's tun: everything the profile would tunnel goes nowhere, except this app. */
+/**
+ * The kill switch's tun: everything the profile would tunnel goes nowhere. Same apps as the real
+ * tun, this one included: Android then swaps one for the other in place instead of rebuilding the
+ * VPN. Engines reach their servers through protected sockets, and the service answers their DNS.
+ */
 internal fun blockingConfig(network: NetworkOptions, policy: TunnelPolicy) = TunConfig(
     sessionName = "Reconnecting (traffic blocked)",
     addresses = listOf("10.255.255.254/32", "fd00:ffff:ffff:ffff::1/128"),
     routes = listOf("0.0.0.0/0", "::/0"),
-    bypassSelf = true,
+    sinkDns = true,
 ).merge(network.copy(dnsServers = emptyList(), searchDomains = emptyList(), mtu = null), policy)
 
 internal class ProfileTun(

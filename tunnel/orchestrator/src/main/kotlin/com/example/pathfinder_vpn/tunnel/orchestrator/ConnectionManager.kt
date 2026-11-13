@@ -36,6 +36,9 @@ interface HostTun : TunFdProvider {
 
     /** Closes the tun, so traffic flows outside the VPN again. */
     fun release()
+
+    /** A tun is open: traffic is in a tunnel or blocked, not flowing outside the VPN. */
+    val hasTun: Boolean
 }
 
 /** The VpnService side of the conversation with the orchestrator. */

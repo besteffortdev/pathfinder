@@ -33,6 +33,8 @@ class CharonVpnService(base: Context, private val host: Host) : ContextWrapper(b
         val routes: List<String> = emptyList(),
         val dnsServers: List<String> = emptyList(),
         val mtu: Int? = null,
+        /** The reauthentication tun: DNS goes to a sink (TunConfig.sinkDns). */
+        val sinkDns: Boolean = false,
     )
 
     external fun initializeCharon(builder: BuilderAdapter, logfile: String, appdir: String, byod: Boolean, ipv6: Boolean): Boolean
@@ -84,10 +86,16 @@ class CharonVpnService(base: Context, private val host: Host) : ContextWrapper(b
             return runCatching { host.establish(tun) }.getOrDefault(-1)
         }
 
-        /** While an IKE_SA is re-established: the previous tun without DNS, so names resolve outside it. */
+        /**
+         * While an IKE_SA is re-established: the previous tun, with DNS pointed at a sink inside it.
+         * Upstream removes the DNS servers instead, which sends every app's queries to the
+         * underlying network's resolver (Android does that even in lockdown). The cost: charon cannot
+         * re-resolve a gateway given by host name, so such a reauthentication fails and the
+         * orchestrator reconnects from scratch behind the kill switch.
+         */
         fun establishNoDns(): Int {
             val tun = synchronized(this) { established } ?: return -1
-            return runCatching { host.establish(tun.copy(dnsServers = emptyList())) }.getOrDefault(-1)
+            return runCatching { host.establish(tun.copy(dnsServers = emptyList(), sinkDns = true)) }.getOrDefault(-1)
         }
     }
 

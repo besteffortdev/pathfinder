@@ -182,11 +182,12 @@ internal class Ikev2Engine @Inject constructor(
                 routes = tun.routes,
                 dnsServers = tun.dnsServers,
                 mtu = tun.mtu,
+                sinkDns = tun.sinkDns,
             )
             return try {
                 // The provider keeps its descriptor; charon gets and closes its own copy.
                 val fd = this.tun.establish(config).dup().detachFd()
-                if (tun.dnsServers.isNotEmpty() || current == null) current = config
+                if (!tun.sinkDns || current == null) current = config
                 fd
             } catch (e: Exception) { // consent revoked, or the service is gone
                 Log.w(LOG_TAG, "establishing the tun failed: ${e.message}")

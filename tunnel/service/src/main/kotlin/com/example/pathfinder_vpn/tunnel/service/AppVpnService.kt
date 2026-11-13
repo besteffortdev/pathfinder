@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.DnsResolver
 import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -17,6 +18,7 @@ import android.net.InetAddresses
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -38,7 +40,9 @@ import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelHost
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelSession
+import com.example.pathfinder_vpn.tunnel.packet.BlockingTun
 import com.example.pathfinder_vpn.tunnel.packet.BlocklistStore
+import com.example.pathfinder_vpn.tunnel.packet.SinkDnsGate
 import com.example.pathfinder_vpn.tunnel.packet.CompiledPolicy
 import com.example.pathfinder_vpn.tunnel.packet.ConnectivityUidResolver
 import com.example.pathfinder_vpn.tunnel.packet.DohClient
@@ -87,6 +91,8 @@ class AppVpnService : VpnService(), HostTun {
     private var tun: ParcelFileDescriptor? = null // guarded by this
     private var stopped = false                   // guarded by this
     private var pipeline: PacketPipeline? = null  // guarded by this
+    private var blocking: BlockingTun? = null     // guarded by this
+    @Inject internal lateinit var networks: ConnectivityNetworkMonitor
     /** The filter the current tun was built with; null without a tun or on the blocking tun. Guarded by this. */
     private var appliedFilter: FilterPolicy? = null
     @Volatile private var latestFilter: FilterPolicy? = null
@@ -174,7 +180,9 @@ class AppVpnService : VpnService(), HostTun {
      * With a packet filter (design 7.3/7.4) the engine gets one end of a socketpair and
      * [PacketPipeline] moves packets between it and the tun; otherwise the engine gets the tun.
      */
-    private fun open(config: TunConfig, filtered: Boolean): ParcelFileDescriptor {
+    private fun open(requested: TunConfig, filtered: Boolean): ParcelFileDescriptor {
+        // After every merge, so a profile's or the policy's DNS cannot bring a real resolver back.
+        val config = if (requested.sinkDns) requested.withSinkDns() else requested
         val filter = if (filtered) latestFilter ?: runBlocking { filterSource.policy.first() } else FilterPolicy()
         val builder = Builder().setSession(config.sessionName).setMetered(false)
         config.addresses.forEach { val (address, prefix) = it.toCidr(); builder.addAddress(address, prefix) }
@@ -186,8 +194,9 @@ class AppVpnService : VpnService(), HostTun {
         }
         routes.forEach { val (address, prefix) = it.toRoute(); builder.addRoute(address, prefix) }
         applyApps(builder, config)
-        // Mode A: a filtering resolver replaces the profile's DNS.
-        filter.dnsServers.ifEmpty { config.dnsServers }.forEach { builder.addDnsServer(it) }
+        // Mode A: a filtering resolver replaces the profile's DNS, except on a tun that answers none.
+        val dns = if (requested.sinkDns) config.dnsServers else filter.dnsServers.ifEmpty { config.dnsServers }
+        dns.forEach { builder.addDnsServer(it) }
         config.searchDomains.forEach { builder.addSearchDomain(it) }
         config.mtu?.let { builder.setMtu(it) }
         if (config.allowUnroutedFamilies) {
@@ -199,11 +208,18 @@ class AppVpnService : VpnService(), HostTun {
             val fd = builder.establish() ?: error("VPN permission not granted")
             pipeline?.stop()
             pipeline = null
+            blocking?.stop()
+            blocking = null
             tun?.close()
             tun = fd
             appliedFilter = if (filtered) filter else null
             reportSystemVpn()
-            if (!filtered || !filter.usesPacketFilter) return fd
+            if (!filtered) {
+                // The kill switch's tun: answer the engines' own lookups, drop everything else.
+                if (requested.sinkDns) blocking = BlockingTun(fd, sinkGate(), ::resolveOutside).also { it.start() }
+                return fd
+            }
+            if (!filter.usesPacketFilter) return fd
             val packets = PacketPipeline(
                 fd,
                 PacketFilter(compile(filter, blocklists.domains.value), ConnectivityUidResolver(this)),
@@ -250,13 +266,42 @@ class AppVpnService : VpnService(), HostTun {
         synchronized(this) {
             pipeline?.stop()
             pipeline = null
+            blocking?.stop()
+            blocking = null
             appliedFilter = null
         }
     }
 
+    private fun sinkGate() = SinkDnsGate(
+        listOf(TunConfig.SINK_DNS_V4, TunConfig.SINK_DNS_V6).map { InetAddresses.parseNumericAddress(it).address },
+        Process.myUid(),
+        ConnectivityUidResolver(this),
+    )
+
+    /** One raw DNS query on the network under the VPN; this app may use it, as it may protect sockets. */
+    private fun resolveOutside(query: ByteArray, done: (ByteArray?) -> Unit) {
+        val network = networks.underlying() ?: return done(null)
+        try {
+            DnsResolver.getInstance().rawQuery(
+                network, query, DnsResolver.FLAG_EMPTY, Runnable::run, null,
+                object : DnsResolver.Callback<ByteArray> {
+                    override fun onAnswer(answer: ByteArray, rcode: Int) = done(answer)
+                    override fun onError(error: DnsResolver.DnsException) {
+                        Log.w(TAG, "Lookup outside the VPN failed: ${error.message}")
+                        done(null)
+                    }
+                },
+            )
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Lookup outside the VPN failed", e)
+            done(null)
+        }
+    }
+
     /**
-     * Android cannot mix allowed and disallowed apps. This app's own traffic (health probes) uses the
-     * tunnel, except on the kill switch's blocking tun, where engines must reach their servers.
+     * Android cannot mix allowed and disallowed apps. This app's own traffic (health probes) always
+     * uses the tunnel, on the kill switch's tun too: Android rebuilds the VPN, rather than updating
+     * it in place, whenever the app lists change between two tuns.
      */
     private fun applyApps(builder: Builder, config: TunConfig) {
         fun apply(pkg: String, add: (String) -> Unit) = try {
@@ -265,11 +310,9 @@ class AppVpnService : VpnService(), HostTun {
             Log.i(TAG, "Split tunnel: $pkg is not installed")
         }
         if (config.allowedApps.isNotEmpty()) {
-            val apps = if (config.bypassSelf) config.allowedApps - packageName else config.allowedApps + packageName
-            apps.distinct().forEach { pkg -> apply(pkg) { builder.addAllowedApplication(it) } }
+            (config.allowedApps + packageName).distinct().forEach { pkg -> apply(pkg) { builder.addAllowedApplication(it) } }
         } else {
-            val apps = if (config.bypassSelf) config.disallowedApps + packageName else config.disallowedApps - packageName
-            apps.distinct().forEach { pkg -> apply(pkg) { builder.addDisallowedApplication(it) } }
+            (config.disallowedApps - packageName).distinct().forEach { pkg -> apply(pkg) { builder.addDisallowedApplication(it) } }
         }
     }
 
@@ -280,6 +323,9 @@ class AppVpnService : VpnService(), HostTun {
             Log.w(TAG, "Could not establish the blocking tun", e)
         }
     }
+
+    override val hasTun: Boolean
+        get() = synchronized(this) { tun != null }
 
     override fun release() {
         synchronized(this) {
@@ -412,6 +458,7 @@ internal abstract class ServiceModule {
 @Singleton
 internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContext context: Context) : NetworkMonitor {
     private val networks = mutableSetOf<Network>() // guarded by this
+    private val capabilities = mutableMapOf<Network, NetworkCapabilities>() // guarded by this
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     override val available = MutableStateFlow(connectivity.activeNetwork != null)
 
@@ -422,9 +469,28 @@ internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContex
             request,
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = update { add(network) }
-                override fun onLost(network: Network) = update { remove(network) }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    synchronized(this@ConnectivityNetworkMonitor) { capabilities[network] = caps }
+                }
+                override fun onLost(network: Network) = update {
+                    remove(network)
+                    capabilities.remove(network)
+                }
             },
         )
+    }
+
+    /**
+     * The network the VPN most likely runs over, as Android would pick it: validated first, then
+     * Wi-Fi or Ethernet over mobile data, then the newest.
+     */
+    fun underlying(): Network? = synchronized(this) {
+        networks.reversed().maxByOrNull { network ->
+            val caps = capabilities[network]
+            val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+            val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+            (if (validated) 2 else 0) + (if (cellular) 0 else 1)
+        }
     }
 
     private fun update(change: MutableSet<Network>.() -> Unit) = synchronized(this) {

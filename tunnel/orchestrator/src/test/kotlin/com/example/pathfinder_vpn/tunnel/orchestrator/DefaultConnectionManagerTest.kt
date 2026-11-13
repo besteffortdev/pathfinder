@@ -93,10 +93,11 @@ class DefaultConnectionManagerTest {
 
     private class RecordingTun : HostTun {
         val events = mutableListOf<String>()
+        override var hasTun = false
         override fun establish(config: TunConfig): ParcelFileDescriptor = error("not used")
         override fun protect(socketFd: Int) = true
-        override fun block(config: TunConfig) { events += "block" }
-        override fun release() { events += "release" }
+        override fun block(config: TunConfig) { events += "block"; hasTun = true }
+        override fun release() { events += "release"; hasTun = false }
     }
 
     private val healthy = object : HealthMonitor {
@@ -221,6 +222,46 @@ class DefaultConnectionManagerTest {
         assertEquals(listOf("block", "block", "block"), tun.events)
         assertEquals(TunnelState.Blocking("P2: handshake timed out"), manager.state.value)
         assertEquals(0, host.stops)
+    }
+
+    @Test
+    fun `switching away from a working tunnel blocks until the new target connects, kill switch or not`() = runTest {
+        val manager = manager(StubEngine(failing = setOf("p1")))
+        tun.hasTun = true // connected to something else
+
+        manager.connect(ConnectTarget.Group("g"))
+        startInBackground(manager)
+
+        assertEquals(listOf("block", "block"), tun.events) // p1 failed, p2 connected: never released
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+    }
+
+    @Test
+    fun `without the kill switch a failed switch ends released, not blocked`() = runTest {
+        val manager = manager(StubEngine(failing = setOf("p1")))
+        tun.hasTun = true
+
+        manager.connect(ConnectTarget.Single("p1"))
+        manager.start(tun)
+
+        assertEquals(listOf("block"), tun.events)
+        assertEquals(TunnelState.Error("p1", "P1: handshake timed out"), manager.state.value)
+        assertEquals(1, host.stops) // the host closes the tun
+    }
+
+    @Test
+    fun `the blocking tun points DNS at sinks inside it, whatever the split tunnel routes`() {
+        val blocking = blockingConfig(NetworkOptions(dnsServers = listOf("9.9.9.9")), TunnelPolicy())
+        assertEquals(true, blocking.sinkDns)
+        val sunk = blocking.withSinkDns()
+        assertEquals(listOf(TunConfig.SINK_DNS_V4, TunConfig.SINK_DNS_V6), sunk.dnsServers)
+        assertEquals(listOf("0.0.0.0/0", "::/0", "192.0.2.53/32", "100::53/128"), sunk.routes)
+
+        // Chosen IPv4 routes only: the sink gets a host route, and no IPv6 sink (it would route IPv6).
+        val split = NetworkOptions(splitTunnel = SplitTunnel(includedRoutes = listOf("10.0.0.0/8")))
+        val chosen = blockingConfig(split, TunnelPolicy()).withSinkDns()
+        assertEquals(listOf(TunConfig.SINK_DNS_V4), chosen.dnsServers)
+        assertEquals(listOf("10.0.0.0/8", "192.0.2.53/32"), chosen.routes)
     }
 
     @Test

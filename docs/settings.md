@@ -25,6 +25,14 @@ lists every rule in force and any setting the app ignored.
 - **Stay blocked when no profile works, until you disconnect**: when every attempt fails, keep
   blocking until you tap Disconnect. Your organization can lock it (`block_on_stop`).
 
+Switching to another profile or group while connected always blocks until the new one connects,
+even with the kill switch off. If it can't connect, traffic is released (or stays blocked, per the
+setting above). While traffic is blocked, DNS queries are blocked too: Android would otherwise send
+them to the Wi-Fi or mobile network's resolver, even with **Block connections without VPN** on.
+Only Pathfinder VPN's own lookups of VPN server names are answered, over the Wi-Fi or mobile
+network. Android keeps the same VPN connection from blocking to connected, so apps see one
+continuous VPN instead of a new one at every switch.
+
 The strongest protection is Android's own setting: **Settings → System VPN settings → Open Android
 VPN settings**, then on Pathfinder VPN turn on **Always-on VPN** and **Block connections without
 VPN**. It blocks traffic even when the app isn't running. An MDM can set both remotely. The
@@ -89,6 +97,19 @@ filter. Changes apply live; a new DNS server makes the connection restart.
 The **first matching rule** decides; traffic that matches no rule is allowed. Your organization's
 rules come first, then a provisioning file's, then yours. Those from your organization or a
 file are shown but locked. Blocked TCP connections are refused at once, so apps fail fast.
+
+Limits worth knowing:
+
+- **Host names** match the addresses that ordinary DNS (UDP port 53) answered for them. With a
+  host-name rule or ad blocking on, DNS over TCP and DNS over TLS (port 853) are refused, so
+  Android's resolver falls back to ordinary DNS. A **Private DNS** set to a specific provider
+  (strict mode) then stops resolving; *Automatic* keeps working. Apps that bring their own DNS
+  over HTTPS (some browsers) or connect to hard-coded addresses still get past host-name rules:
+  block those by address, or turn off the browser's secure DNS.
+- **App rules** apply to TCP and UDP. Android can't tell which app sent an ICMP packet (ping), so
+  ICMP only matches rules for all apps. When Android can't name a connection's app yet, its
+  packets are held back for up to 3.5 seconds rather than let through.
+- Traffic outside the tunnel (split tunneling, *Allow LAN*) never reaches the firewall.
 
 Ad blocking and the firewall run the VPN's traffic through the app's packet filter. With both
 off, traffic goes straight to the VPN engine.

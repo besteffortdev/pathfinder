@@ -76,6 +76,8 @@ internal class DefaultConnectionManager @Inject constructor(
     /** Runs for the whole session: returns only after a final failure. */
     override suspend fun start(tun: HostTun) = mutex.withLock {
         stopEngine()
+        // A switch, or a restart for new filter settings: traffic was protected and stays so.
+        val wasProtected = tun.hasTun
         val policy = policies.current()
         // Nothing pending: always-on or the QS tile started the service.
         val target = pending.also { pending = null } ?: defaults.defaultTarget()
@@ -87,7 +89,7 @@ internal class DefaultConnectionManager @Inject constructor(
                     lastProfileId = state.profileId() ?: lastProfileId
                     _state.value = state
                 }
-                FailoverController(SessionLink(tun, policy, it.policy), report)
+                FailoverController(SessionLink(tun, policy, it.policy, wasProtected), report)
                     .run(it.profiles, it.groupId, it.policy, it.check, keepTryingOnceConnected = it.groupId == null)
             },
             onFailure = { it.message ?: "Cannot connect" },
@@ -147,6 +149,12 @@ internal class DefaultConnectionManager @Inject constructor(
         private val tun: HostTun,
         private val policy: TunnelPolicy,
         private val failover: FailoverPolicy,
+        /**
+         * Block between attempts until a profile connects, even without the kill switch: a switch
+         * from a working tunnel must not leak while the new one comes up. Afterwards reconnects
+         * follow the kill switch setting; a final failure still releases the tun without it.
+         */
+        private var holdUntilConnected: Boolean,
     ) : Link {
         override fun networkAvailable() = network.available.value
 
@@ -158,7 +166,7 @@ internal class DefaultConnectionManager @Inject constructor(
             stopEngine()
             // The old tun has no engine behind it any more. Either way, the next engine resolves
             // and reaches its server outside the tunnel.
-            if (policy.killSwitch) tun.block(blockingConfig(profile.network, policy)) else tun.release()
+            if (policy.killSwitch || holdUntilConnected) tun.block(blockingConfig(profile.network, policy)) else tun.release()
             val engine = engines[profile.protocol] ?: return Result.failure(IllegalStateException("No engine for ${profile.protocol.label()}"))
             this@DefaultConnectionManager.engine = engine
             engine.start(profile, ProfileTun(tun, profile.network, policy)).onFailure {
@@ -167,6 +175,7 @@ internal class DefaultConnectionManager @Inject constructor(
             }
             return try {
                 health.verify(engine, check)
+                holdUntilConnected = false
                 Result.success(Unit)
             } catch (e: CancellationException) {
                 throw e
