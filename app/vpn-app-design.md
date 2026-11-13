@@ -492,6 +492,7 @@ Pipeline:
 | `health_check_url` / `failover_connect_timeout_sec` | string / integer | |
 | `app_icon` | choice | Force a discreet icon (see 10.2) |
 | `hide_launcher_icon` | choice | `user`, `hide`, `show`: locks hiding the launcher icon (wins over `app_icon`) |
+| `app_lock` | choice | `user`, `off`, `changes`, `open`: locks the app lock (Settings → App lock) |
 | `theme` | choice | `system`, `light`, `dark` |
 | `decryption_key` / `signing_public_key` | string (hidden) | Encrypted-envelope phase |
 

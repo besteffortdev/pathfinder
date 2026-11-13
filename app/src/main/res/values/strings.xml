@@ -112,6 +112,20 @@
         <item>hide</item>
         <item>show</item>
     </string-array>
+    <string name="mc_app_lock_title">App lock</string>
+    <string name="mc_app_lock_desc">Asks for the device\'s fingerprint, face or screen lock. Changes: before settings, profiles and sign-in details (connecting and switching stay free). Open: before opening the app. Needs a device screen lock: require a passcode in your device policy.</string>
+    <string-array name="mc_app_lock_entries">
+        <item>Let the user choose</item>
+        <item>Off</item>
+        <item>Changes</item>
+        <item>Open</item>
+    </string-array>
+    <string-array name="mc_app_lock_values" translatable="false">
+        <item>user</item>
+        <item>off</item>
+        <item>changes</item>
+        <item>open</item>
+    </string-array>
     <string name="mc_app_icon_title">App icon</string>
     <string name="mc_app_icon_desc">Force the launcher icon and name. A discreet icon also hides the VPN from the notification text.</string>
     <string-array name="mc_app_icon_entries">

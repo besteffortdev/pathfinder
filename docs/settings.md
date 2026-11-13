@@ -155,6 +155,7 @@ password):
 One unlock lasts until the app has been out of sight for a minute. Widgets, the Quick Settings
 tile and the notification never ask. Turning the lock on asks once, to check that your screen lock
 works. It needs a screen lock in Android settings; if you remove yours, the app no longer locks.
+Your organization can set the lock (`app_lock`); the choice is then greyed out.
 
 ## Screen protection
 

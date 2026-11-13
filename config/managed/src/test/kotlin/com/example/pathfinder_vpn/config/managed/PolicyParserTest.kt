@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.config.managed
 
 import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
 import com.example.pathfinder_vpn.core.model.FirewallRule
@@ -45,6 +46,7 @@ class PolicyParserTest {
                 "failover_connect_timeout_sec" to 20,
                 "app_icon" to "calculator",
                 "hide_launcher_icon" to "hide",
+                "app_lock" to "changes",
                 "dns_filter_mode" to "local",
                 "dns_block_doh" to "on",
                 "dns_filter_upstream" to "1.1.1.2, 2606:4700:4700::1112",
@@ -73,6 +75,7 @@ class PolicyParserTest {
             failoverConnectTimeoutSec = 20,
             appIcon = AppIcon.CALCULATOR,
             hideLauncherIcon = true,
+            appLock = AppLockMode.CHANGES,
             dnsFilterMode = DnsFilterMode.LOCAL,
             dnsBlockDoh = true,
             dnsFilterUpstream = listOf("1.1.1.2", "2606:4700:4700::1112"),
@@ -106,6 +109,7 @@ class PolicyParserTest {
                 "failover_connect_timeout_sec" to 0,
                 "app_icon" to "user",
                 "hide_launcher_icon" to "user",
+                "app_lock" to "user",
                 "dns_filter_mode" to "user",
                 "dns_block_doh" to "user",
                 "dns_filter_upstream" to "",
@@ -132,6 +136,7 @@ class PolicyParserTest {
                 "health_check_url" to "ftp://x",
                 "failover_connect_timeout_sec" to 400,
                 "app_icon" to "clock",
+                "app_lock" to "always",
                 "dns_filter_upstream" to "http://dns.example.com",
                 "firewall_rules" to """[{"id":"p","action":"block","ports":"0"}]""",
             ),
@@ -153,6 +158,7 @@ class PolicyParserTest {
                 "health_check_url must be an http:// or https:// URL",
                 "failover_connect_timeout_sec must be from 1 to 300",
                 "app_icon: unknown value 'clock'",
+                "app_lock: unknown value 'always'",
                 "dns_filter_upstream: 'http://dns.example.com' is not an IP address or https:// URL",
                 "firewall_rules: Firewall rule 'p': '0' is not a port, a range like 8000-8100, or a list of them",
             ).sorted(),

@@ -136,6 +136,14 @@
         android:title="@string/mc_hide_icon_title"
         android:description="@string/mc_hide_icon_desc" />
     <restriction
+        android:key="app_lock"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_app_lock_entries"
+        android:entryValues="@array/mc_app_lock_values"
+        android:title="@string/mc_app_lock_title"
+        android:description="@string/mc_app_lock_desc" />
+    <restriction
         android:key="dns_filter_mode"
         android:restrictionType="choice"
         android:defaultValue="user"

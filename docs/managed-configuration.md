@@ -34,6 +34,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `failover_connect_timeout_sec` | integer | `0` = keep each group's | Seconds per connection attempt. |
 | `app_icon` | choice | `user`, `default`, `calculator`, `notes`, `weather`, `plain` | Force the launcher icon; a discreet one also neutralizes the notification. |
 | `hide_launcher_icon` | choice | `user`, `hide`, `show` | Locks "Hide from the home screen and app list". `hide` removes every launcher icon, even with `app_icon` set; `show` keeps one. A hidden app opens from App info, the Quick Settings tile or the notification. |
+| `app_lock` | choice | `user`, `off`, `changes`, `open` | Locks **Settings → App lock**. `changes` asks for the device's fingerprint, face or screen lock before settings, profiles and sign-in details (connecting and switching stay free); `open` before opening the app. Needs a device screen lock: require a passcode in your device policy, or nothing is locked. |
 | `dns_filter_mode` | choice | `user`, `off`, `upstream`, `local` | Force ad blocking off, through a filtering DNS, or with local blocklists. |
 | `dns_filter_upstream` | string | IPs, or one `https://` DoH URL | Filtering resolver for `upstream`. |
 | `dns_blocklist_urls` | string | `https://` URLs, comma or space separated | Blocklists for `local`. |

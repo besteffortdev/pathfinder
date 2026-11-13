@@ -20,6 +20,7 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
 import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
 import com.example.pathfinder_vpn.core.model.effectiveHideLauncherIcon
+import com.example.pathfinder_vpn.core.model.effectiveAppLock
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -156,6 +157,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setAppLock(mode: AppLockMode) {
+        if (policy.value.appLock != null) return
         viewModelScope.launch { repository.setAppLock(mode) }
     }
 
@@ -216,7 +218,7 @@ fun SettingsScreen(
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText, viewModel::setHideLauncherIcon)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            AppLockSection(settings.appLock, viewModel::setAppLock)
+            AppLockSection(effectiveAppLock(settings, policy), locked = policy.appLock != null, viewModel::setAppLock)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
@@ -230,13 +232,14 @@ fun SettingsScreen(
 
 /** The app lock: the device's screen lock before opening the app or changing anything (app/AppLock.kt). */
 @Composable
-private fun AppLockSection(mode: AppLockMode, onMode: (AppLockMode) -> Unit) {
+private fun AppLockSection(mode: AppLockMode, locked: Boolean, onMode: (AppLockMode) -> Unit) {
     val lock = LocalAppLock.current
     val available = lock.available
     Text("App lock", style = MaterialTheme.typography.titleMedium)
     Text("Asks for your fingerprint, face or screen lock.", style = MaterialTheme.typography.bodySmall)
+    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
     AppLockMode.entries.forEach { option ->
-        val enabled = option == AppLockMode.OFF || available
+        val enabled = !locked && (option == AppLockMode.OFF || available)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -438,6 +441,13 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     },
     blockOnStop?.let { if (it) "Stays blocked when no profile works" else "Never stays blocked after a failure" },
     hideLauncherIcon?.let { if (it) "Hidden from the home screen and app list" else "Always shown on the home screen" },
+    appLock?.let {
+        when (it) {
+            AppLockMode.OFF -> "App lock off"
+            AppLockMode.CHANGES -> "App lock before changes"
+            AppLockMode.OPEN -> "App lock before opening the app"
+        }
+    },
     splitTunnelAppMode?.let {
         when (it) {
             SplitTunnel.AppMode.ALL -> "Every app uses the VPN"

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 (2026-11-13)
+
+### Added
+- **Managed key `app_lock`** (`user`, `off`, `changes`, `open`): your organization can set the
+  app lock; **Settings → App lock** then shows the choice greyed out with "Set by your
+  organization." It needs a device screen lock, so require a passcode in the device policy.
+
 ## 1.6.0 (2026-11-13)
 
 ### Added

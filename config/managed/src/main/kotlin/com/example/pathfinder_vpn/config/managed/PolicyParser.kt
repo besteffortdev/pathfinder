@@ -3,6 +3,7 @@ package com.example.pathfinder_vpn.config.managed
 import com.example.pathfinder_vpn.config.format.FilterParsing
 import com.example.pathfinder_vpn.config.format.ProvisioningSignature
 import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
 import com.example.pathfinder_vpn.core.model.IpBytes
@@ -37,6 +38,7 @@ object PolicyParser {
     const val KILL_SWITCH = "kill_switch"
     const val BLOCK_ON_STOP = "block_on_stop"
     const val HIDE_LAUNCHER_ICON = "hide_launcher_icon"
+    const val APP_LOCK = "app_lock"
     const val SPLIT_TUNNEL_APP_MODE = "split_tunnel_app_mode"
     const val SPLIT_TUNNEL_PACKAGES = "split_tunnel_packages"
     const val EXCLUDED_ROUTES = "excluded_routes"
@@ -62,6 +64,7 @@ object PolicyParser {
     private val ICONS = AppIcon.entries.associateBy { it.name.lowercase() }
     private val ON_OFF = mapOf("on" to true, "off" to false)
     private val VISIBILITY = mapOf("hide" to true, "show" to false)
+    private val APP_LOCKS = mapOf("off" to AppLockMode.OFF, "changes" to AppLockMode.CHANGES, "open" to AppLockMode.OPEN)
     private val KILL_SWITCHES = mapOf("off" to KillSwitchMode.OFF, "on" to KillSwitchMode.ON, "on_locked" to KillSwitchMode.ON_LOCKED)
     private val APP_MODES = mapOf(
         "all" to SplitTunnel.AppMode.ALL,
@@ -146,6 +149,7 @@ object PolicyParser {
             failoverConnectTimeoutSec = timeout,
             appIcon = choice(APP_ICON, ICONS),
             hideLauncherIcon = choice(HIDE_LAUNCHER_ICON, VISIBILITY),
+            appLock = choice(APP_LOCK, APP_LOCKS),
             dnsFilterMode = choice(DNS_FILTER_MODE, DNS_MODES),
             dnsFilterUpstream = list(DNS_FILTER_UPSTREAM, { FilterParsing.isHttpsUrl(it) || IpBytes.parse(it) != null }, "an IP address or https:// URL"),
             dnsBlocklistUrls = list(DNS_BLOCKLIST_URLS, FilterParsing::isHttpsUrl, "an https:// URL"),

@@ -94,6 +94,13 @@ class ManagedPolicyTest {
     }
 
     @Test
+    fun `a managed app_lock replaces the user's choice, even with off`() {
+        assertEquals(AppLockMode.CHANGES, effectiveAppLock(AppSettings(appLock = AppLockMode.CHANGES), ManagedPolicy()))
+        assertEquals(AppLockMode.OPEN, effectiveAppLock(AppSettings(appLock = AppLockMode.CHANGES), ManagedPolicy(appLock = AppLockMode.OPEN)))
+        assertEquals(AppLockMode.OFF, effectiveAppLock(AppSettings(appLock = AppLockMode.OPEN), ManagedPolicy(appLock = AppLockMode.OFF)))
+    }
+
+    @Test
     fun `hide_launcher_icon decides over the user and app_icon`() {
         val hiddenByUser = AppSettings(hideLauncherIcon = true)
         assertEquals(null, effectiveLauncherIcon(hiddenByUser, ManagedPolicy()))

@@ -40,6 +40,8 @@ data class ManagedPolicy(
     val appIcon: AppIcon? = null,
     /** hide_launcher_icon: true hides every launcher entry, false always shows one. Null: the user's switch. */
     val hideLauncherIcon: Boolean? = null,
+    /** app_lock: forces the app lock (Settings → App lock). Null: the user's choice. */
+    val appLock: AppLockMode? = null,
     /** Null: the user's DNS filter. */
     val dnsFilterMode: DnsFilterMode? = null,
     /** Replace the user's lists when not empty. */
@@ -98,3 +100,6 @@ fun effectiveDefaultTarget(
         ?: managed
         ?: profiles.firstOrNull { it.id in usable }?.let { ConnectTarget.Single(it.id) }
 }
+
+/** The app lock in effect: app_lock when set, otherwise the user's choice. */
+fun effectiveAppLock(settings: AppSettings, policy: ManagedPolicy) = policy.appLock ?: settings.appLock

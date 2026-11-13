@@ -35,6 +35,7 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderTheme
 import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ThemeMode
+import com.example.pathfinder_vpn.core.model.effectiveAppLock
 import com.example.pathfinder_vpn.feature.adblock.AdBlockScreen
 import com.example.pathfinder_vpn.feature.failover.GroupEditorScreen
 import com.example.pathfinder_vpn.feature.firewall.FirewallScreen
@@ -46,7 +47,7 @@ import com.example.pathfinder_vpn.feature.splittunnel.SplitTunnelScreen
 import com.example.pathfinder_vpn.feature.wizard.WizardScreen
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -75,7 +76,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openRequest = intent.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
-        val lockModes = settingsRepository.settings.map { it.appLock }
+        // The managed app_lock wins over the user's choice.
+        val lockModes = combine(settingsRepository.settings, policyRepository.policy, ::effectiveAppLock)
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
             // Null until read: nothing is shown before the app knows whether it is locked.
