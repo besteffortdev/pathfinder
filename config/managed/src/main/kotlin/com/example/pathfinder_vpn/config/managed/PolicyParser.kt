@@ -51,6 +51,10 @@ object PolicyParser {
     const val DNS_BLOCKLIST_URLS = "dns_blocklist_urls"
     const val DNS_BLOCK_DOH = "dns_block_doh"
     const val FIREWALL_RULES = "firewall_rules"
+    const val AUTO_CONNECT_UNTRUSTED_WIFI = "auto_connect_untrusted_wifi"
+    const val AUTO_CONNECT_MOBILE_DATA = "auto_connect_mobile_data"
+    const val DISCONNECT_ON_TRUSTED_WIFI = "disconnect_on_trusted_wifi"
+    const val TRUSTED_WIFI_SSIDS = "trusted_wifi_ssids"
     private val DNS_MODES = mapOf("off" to DnsFilterMode.OFF, "upstream" to DnsFilterMode.UPSTREAM, "local" to DnsFilterMode.LOCAL)
 
     private const val USER = "user"
@@ -154,6 +158,13 @@ object PolicyParser {
             dnsFilterUpstream = list(DNS_FILTER_UPSTREAM, { FilterParsing.isHttpsUrl(it) || IpBytes.parse(it) != null }, "an IP address or https:// URL"),
             dnsBlocklistUrls = list(DNS_BLOCKLIST_URLS, FilterParsing::isHttpsUrl, "an https:// URL"),
             dnsBlockDoh = choice(DNS_BLOCK_DOH, ON_OFF),
+            autoConnectUntrustedWifi = choice(AUTO_CONNECT_UNTRUSTED_WIFI, ON_OFF),
+            autoConnectMobileData = choice(AUTO_CONNECT_MOBILE_DATA, ON_OFF),
+            disconnectOnTrustedWifi = choice(DISCONNECT_ON_TRUSTED_WIFI, ON_OFF),
+            // Names may contain spaces: only commas and new lines separate them.
+            trustedWifiSsids = string(TRUSTED_WIFI_SSIDS)?.split(',', '\n')?.map { it.trim() }?.filter { it.isNotEmpty() }
+                ?.filter { (it.toByteArray().size <= 32).also { ok -> if (!ok) problems += "$TRUSTED_WIFI_SSIDS: '$it' is longer than 32 bytes" } }
+                ?.takeIf { it.isNotEmpty() },
             firewallRules = string(FIREWALL_RULES)?.let { text ->
                 FilterParsing.parseRules(text, ProfileSource.MANAGED_CONFIG).also { problems += it.errors.map { e -> "$FIREWALL_RULES: $e" } }.rules
             }.orEmpty(),

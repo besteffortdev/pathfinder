@@ -70,6 +70,9 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importFile(context.contentResolver, uri)
     }
+    val sslCertPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importSslVpnCertificate(context.contentResolver, uri)
+    }
     val caPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importCa(context.contentResolver, uri)
     }
@@ -140,7 +143,7 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                     )
                 }
                 WizardStep.MANUAL -> if (state.protocol == Protocol.SSL_VPN) {
-                    SslVpnStep(state.sslVpn, viewModel::updateSslVpn, viewModel::submitSslVpn)
+                    SslVpnStep(state.sslVpn, viewModel::updateSslVpn, { sslCertPicker.launch(arrayOf("application/x-pkcs12", "application/octet-stream")) }, viewModel::submitSslVpn)
                 } else if (state.protocol == Protocol.IKEV2) {
                     Ikev2Step(
                         form = state.ikev2,

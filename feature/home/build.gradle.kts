@@ -11,4 +11,6 @@ dependencies {
     implementation(project(":tunnel:orchestrator"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.vico.compose.m3)
+    implementation(project(":config:format"))
+    implementation(libs.zxing.embedded)
 }

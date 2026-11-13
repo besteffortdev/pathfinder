@@ -144,6 +144,35 @@
         android:title="@string/mc_app_lock_title"
         android:description="@string/mc_app_lock_desc" />
     <restriction
+        android:key="auto_connect_untrusted_wifi"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_on_off_entries"
+        android:entryValues="@array/mc_on_off_values"
+        android:title="@string/mc_untrusted_wifi_title"
+        android:description="@string/mc_untrusted_wifi_desc" />
+    <restriction
+        android:key="auto_connect_mobile_data"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_on_off_entries"
+        android:entryValues="@array/mc_on_off_values"
+        android:title="@string/mc_mobile_data_title"
+        android:description="@string/mc_mobile_data_desc" />
+    <restriction
+        android:key="disconnect_on_trusted_wifi"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_on_off_entries"
+        android:entryValues="@array/mc_on_off_values"
+        android:title="@string/mc_trusted_disconnect_title"
+        android:description="@string/mc_trusted_disconnect_desc" />
+    <restriction
+        android:key="trusted_wifi_ssids"
+        android:restrictionType="string"
+        android:title="@string/mc_trusted_ssids_title"
+        android:description="@string/mc_trusted_ssids_desc" />
+    <restriction
         android:key="dns_filter_mode"
         android:restrictionType="choice"
         android:defaultValue="user"

@@ -5,6 +5,7 @@ import com.example.pathfinder_vpn.config.managed.ManagedPolicyApplier
 import com.example.pathfinder_vpn.config.watcher.ProvisioningWatcher
 import com.example.pathfinder_vpn.tunnel.orchestrator.ThroughputMonitor
 import com.example.pathfinder_vpn.tunnel.service.AlwaysOnRecovery
+import com.example.pathfinder_vpn.tunnel.service.NetworkRulesWatcher
 import com.example.pathfinder_vpn.tunnel.packet.BlocklistUpdater
 import com.example.pathfinder_vpn.widget.WidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
@@ -20,6 +21,8 @@ class PathfinderApp : Application() {
     @Inject lateinit var throughputMonitor: ThroughputMonitor
     @Inject lateinit var alwaysOnRecovery: AlwaysOnRecovery
     @Inject lateinit var pendingImportNotifier: PendingImportNotifier
+    @Inject lateinit var networkRulesWatcher: NetworkRulesWatcher
+    @Inject lateinit var signInNotifier: SignInNotifier
 
     override fun onCreate() {
         super.onCreate()
@@ -32,5 +35,7 @@ class PathfinderApp : Application() {
         throughputMonitor.start()
         alwaysOnRecovery.start()
         pendingImportNotifier.start()
+        networkRulesWatcher.start()
+        signInNotifier.start()
     }
 }

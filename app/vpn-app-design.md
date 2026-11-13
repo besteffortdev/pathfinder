@@ -493,6 +493,8 @@ Pipeline:
 | `app_icon` | choice | Force a discreet icon (see 10.2) |
 | `hide_launcher_icon` | choice | `user`, `hide`, `show`: locks hiding the launcher icon (wins over `app_icon`) |
 | `app_lock` | choice | `user`, `off`, `changes`, `open`: locks the app lock (Settings → App lock) |
+| `auto_connect_untrusted_wifi`, `auto_connect_mobile_data`, `disconnect_on_trusted_wifi` | choice | `user`, `on`, `off`: lock the Wi-Fi and mobile data rules (Settings → Automatic connection) |
+| `trusted_wifi_ssids` | string | trusted Wi-Fi names, comma or newline separated |
 | `theme` | choice | `system`, `light`, `dark` |
 | `decryption_key` / `signing_public_key` | string (hidden) | Encrypted-envelope phase |
 

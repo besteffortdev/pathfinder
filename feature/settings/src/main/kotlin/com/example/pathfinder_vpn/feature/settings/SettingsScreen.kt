@@ -27,6 +27,8 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import com.example.pathfinder_vpn.core.model.NetworkRules
+import com.example.pathfinder_vpn.core.model.effectiveNetworkRules
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.rememberScrollState
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -156,6 +158,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setHideLauncherIcon(hide) }
     }
 
+    /** Stores the user's rules; managed keys win over them in effectiveNetworkRules. */
+    fun setNetworkRules(rules: NetworkRules) {
+        viewModelScope.launch { repository.setNetworkRules(rules) }
+    }
+
     fun setAppLock(mode: AppLockMode) {
         if (policy.value.appLock != null) return
         viewModelScope.launch { repository.setAppLock(mode) }
@@ -172,6 +179,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenAdBlock: () -> Unit,
     onOpenFirewall: () -> Unit,
+    onOpenHistory: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -222,9 +230,14 @@ fun SettingsScreen(
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            NetworkRulesSection(effectiveNetworkRules(settings, policy), settings.networkRules, policy, viewModel::setNetworkRules)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
             Text("Filtering", style = MaterialTheme.typography.titleMedium)
             NavigationRow("Ad blocking", "Filtering DNS or local blocklists", onOpenAdBlock)
             NavigationRow("Firewall", "Block or allow traffic by app, address or port", onOpenFirewall)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            Text("Troubleshooting", style = MaterialTheme.typography.titleMedium)
+            NavigationRow("Connection history", "When the VPN connected, failed over or dropped, and why; share diagnostics", onOpenHistory)
             ManagedSection(policy, problems)
         }
     }
@@ -386,7 +399,7 @@ private fun KillSwitchSection(
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -448,6 +461,10 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
             AppLockMode.OPEN -> "App lock before opening the app"
         }
     },
+    autoConnectUntrustedWifi?.let { if (it) "Connects on untrusted Wi-Fi" else "Never connects by itself on Wi-Fi" },
+    autoConnectMobileData?.let { if (it) "Connects on mobile data" else "Never connects by itself on mobile data" },
+    disconnectOnTrustedWifi?.let { if (it) "Disconnects on trusted Wi-Fi" else "Stays connected on trusted Wi-Fi" },
+    trustedWifiSsids?.let { "Trusted Wi-Fi: ${it.joinToString()}" },
     splitTunnelAppMode?.let {
         when (it) {
             SplitTunnel.AppMode.ALL -> "Every app uses the VPN"

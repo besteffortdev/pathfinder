@@ -19,6 +19,7 @@ import com.example.pathfinder_vpn.tunnel.api.EngineRegistry
 import com.example.pathfinder_vpn.tunnel.api.EngineState
 import com.example.pathfinder_vpn.tunnel.api.EngineStats
 import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
+import com.example.pathfinder_vpn.tunnel.api.SignInPrompts
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
 import com.example.pathfinder_vpn.tunnel.api.TunnelEngine
@@ -102,7 +103,7 @@ class DefaultConnectionManagerTest {
 
     private val healthy = object : HealthMonitor {
         override suspend fun verify(engine: TunnelEngine, check: HealthCheck) = Unit
-        override suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int): String =
+        override suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int, failed: (String) -> Unit): String =
             awaitCancellation()
     }
 
@@ -116,7 +117,7 @@ class DefaultConnectionManagerTest {
     private var policy = TunnelPolicy(allowedProtocols = setOf(Protocol.WIREGUARD))
 
     private fun manager(engine: TunnelEngine) = DefaultConnectionManager(
-        EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, groups, host, { defaultTarget }, { policy }, healthy, network,
+        EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, groups, host, { defaultTarget }, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts(),
     )
 
     /** A session that connects never returns from start(). */
@@ -199,7 +200,7 @@ class DefaultConnectionManagerTest {
         val openVpn = StubEngine(setOf("o1"), Protocol.OPENVPN, order)
         val wireGuard = StubEngine(protocol = Protocol.WIREGUARD, started = order)
         val engines = mapOf(Protocol.IKEV2 to ikev2, Protocol.OPENVPN to openVpn, Protocol.WIREGUARD to wireGuard)
-        val manager = DefaultConnectionManager(EngineRegistry(engines), profiles, groups, host, { defaultTarget }, { policy }, healthy, network)
+        val manager = DefaultConnectionManager(EngineRegistry(engines), profiles, groups, host, { defaultTarget }, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts())
 
         manager.connect(ConnectTarget.Group("mix"))
         startInBackground(manager)

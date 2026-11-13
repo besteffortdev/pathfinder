@@ -57,8 +57,10 @@ set(oc_srcs
     pulse.c gpst.c auth-globalprotect.c array.c oath.c oidc.c ppp.c nullppp.c f5.c fortinet.c
     jsondump.c json/json.c
     # OpenSSL, POSIX tun, JNI (--enable-jni-standalone)
-    openssl.c openssl-pkcs11.c tun.c jni.c)
+    openssl.c openssl-pkcs11.c tun.c)
 list(TRANSFORM oc_srcs PREPEND "${OC}/")
+# jni.c comes in through jni_sso.c, which adds the web sign-in (SSO) callbacks to it.
+list(APPEND oc_srcs "${CMAKE_CURRENT_SOURCE_DIR}/jni_sso.c")
 
 add_library(openconnect SHARED ${oc_srcs})
 target_include_directories(openconnect PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${OC}" "${OC}/json")

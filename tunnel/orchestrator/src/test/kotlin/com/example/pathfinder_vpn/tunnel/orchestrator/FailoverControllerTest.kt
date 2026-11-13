@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.tunnel.orchestrator
 
+import com.example.pathfinder_vpn.core.model.ConnectionEvent
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.NetworkOptions
@@ -178,5 +179,46 @@ class FailoverControllerTest {
 
         advanceTimeBy(5_001)
         assertEquals(listOf("a", "a", "a"), link.attempts)
+    }
+
+    @Test
+    fun `records failed attempts, the connection and its loss for the history`() = runTest {
+        val events = mutableListOf<String>()
+        val recording = FailoverController(link, { states += it }, { Instant.EPOCH }) { kind, profile, detail ->
+            events += listOfNotNull(kind.name, profile, detail).joinToString(" ")
+        }
+        link.script("a", listOf(Result.failure(IllegalStateException("down"))))
+        link.script("b", listOf(ok))
+        link.lostAfterMs["b"] = 1_000
+        val reason = recording.run(listOf(a, b), "g", FailoverPolicy(loop = false, onRuntimeFailure = RuntimeFailureAction.STOP), HealthCheck.Handshake)
+
+        assertEquals("lost b", reason)
+        assertEquals(
+            listOf("${ConnectionEvent.Kind.ATTEMPT_FAILED} A down", "CONNECTED B", "LOST B lost b"),
+            events,
+        )
+    }
+
+    @Test
+    fun `time spent waiting for the user does not count against the attempt`() = runTest {
+        var waiting = true
+        val signingIn = object : Link by link {
+            override fun waitingForUser() = waiting
+        }
+        link.script("a", listOf(null)) // hangs until cancelled
+        val reasons = mutableListOf<String>()
+        backgroundScope.launch {
+            reasons += FailoverController(signingIn, { states += it }, { Instant.EPOCH })
+                .run(listOf(a), "g", FailoverPolicy(connectTimeoutSec = 10, retriesPerProfile = 1, loop = false), HealthCheck.Handshake)
+        }
+        advanceTimeBy(120_000)
+        runCurrent()
+        assertEquals(listOf("a"), link.attempts)
+        assertEquals(emptyList<String>(), reasons)
+
+        waiting = false
+        advanceTimeBy(11_000)
+        runCurrent()
+        assertEquals(listOf("No working connection within 10 s"), reasons.map { it.substringAfter(": ") })
     }
 }

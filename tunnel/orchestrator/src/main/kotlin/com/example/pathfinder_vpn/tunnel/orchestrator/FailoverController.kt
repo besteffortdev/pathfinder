@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.tunnel.orchestrator
 
+import com.example.pathfinder_vpn.core.model.ConnectionEvent
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.Profile
@@ -8,6 +9,9 @@ import com.example.pathfinder_vpn.core.model.TunnelState
 import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -21,6 +25,9 @@ internal interface Link {
 
     /** Suspends while the connected profile stays healthy; returns why it is not. */
     suspend fun monitor(profile: Profile, check: HealthCheck): String
+
+    /** The engine waits for the user (a code, a web sign-in): that time doesn't count against the attempt. */
+    fun waitingForUser(): Boolean = false
 }
 
 /**
@@ -35,6 +42,8 @@ internal class FailoverController(
     private val link: Link,
     private val report: (TunnelState) -> Unit,
     private val now: () -> Instant = Instant::now,
+    /** The connection history: (what happened, to which profile, why). */
+    private val events: (ConnectionEvent.Kind, String?, String?) -> Unit = { _, _, _ -> },
 ) {
     private var attempt = 0
     private var lastError: String? = null
@@ -68,6 +77,7 @@ internal class FailoverController(
             attempt = 0
             lost = null
             report(TunnelState.Connected(profile.id, now(), groupId))
+            events(ConnectionEvent.Kind.CONNECTED, profile.name, null)
 
             val failBack = policy.failBack && index > 0
             val reason = if (failBack) {
@@ -77,10 +87,12 @@ internal class FailoverController(
             }
             if (reason == null) {
                 // Fail-back: try the higher-priority profiles once, then this one again.
+                events(ConnectionEvent.Kind.FAIL_BACK, profiles.first().name, null)
                 order = (0..index).toList()
                 continue
             }
             lastError = reason
+            events(ConnectionEvent.Kind.LOST, profile.name, reason)
             lost = profile
             order = when (policy.onRuntimeFailure) {
                 RuntimeFailureAction.STOP -> return reason
@@ -106,6 +118,7 @@ internal class FailoverController(
             while (tries < policy.retriesPerProfile.coerceAtLeast(1)) {
                 if (!link.networkAvailable()) {
                     report(TunnelState.Connecting(profile.id, attempt, groupId, WAITING_FOR_NETWORK))
+                    events(ConnectionEvent.Kind.WAITING_FOR_NETWORK, null, null)
                     link.awaitNetwork()
                 }
                 attempt++
@@ -116,15 +129,34 @@ internal class FailoverController(
                         TunnelState.Connecting(profile.id, attempt, groupId, lastError)
                     },
                 )
-                val result = withTimeoutOrNull(timeout) { link.connect(profile, check) }
+                val result = connectWithin(timeout, profile, check)
                     ?: Result.failure(IllegalStateException("No working connection within ${timeout.inWholeSeconds} s"))
                 if (result.isSuccess) return index
-                lastError = "${profile.name}: ${result.exceptionOrNull()?.message ?: "failed"}"
+                val message = result.exceptionOrNull()?.message ?: "failed"
+                lastError = "${profile.name}: $message"
+                events(ConnectionEvent.Kind.ATTEMPT_FAILED, profile.name, message)
                 // An attempt lost to a network change does not count against the profile.
                 if (link.networkAvailable()) tries++
             }
         }
         return null
+    }
+
+    /** withTimeoutOrNull, except that time spent waiting for the user is not counted. */
+    private suspend fun connectWithin(timeout: Duration, profile: Profile, check: HealthCheck): Result<Unit>? = coroutineScope {
+        val attempt = async { link.connect(profile, check) }
+        var left = timeout
+        while (true) {
+            val step = minOf(left, TICK)
+            withTimeoutOrNull(step) { attempt.await() }?.let { return@coroutineScope it }
+            if (!link.waitingForUser()) left -= step
+            if (left <= Duration.ZERO) {
+                attempt.cancelAndJoin()
+                return@coroutineScope null
+            }
+        }
+        @Suppress("UNREACHABLE_CODE")
+        null
     }
 
     private fun backoff(failedRounds: Int): Duration =
@@ -133,5 +165,6 @@ internal class FailoverController(
     companion object {
         const val WAITING_FOR_NETWORK = "Waiting for a network"
         private const val MAX_BACKOFF_SEC = 120L
+        private val TICK = 1.seconds
     }
 }

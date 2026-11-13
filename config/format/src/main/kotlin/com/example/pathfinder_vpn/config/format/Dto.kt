@@ -238,6 +238,9 @@ internal class SslVpnDto(
     val username: String? = null,
     val password: String? = null,
     val keyChainAlias: String? = null,
+    /** Client certificate and key as a Base64 PKCS#12 file. */
+    val pkcs12: String? = null,
+    val pkcs12Password: String? = null,
     val serverCertPin: String? = null,
 )
 

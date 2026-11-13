@@ -19,6 +19,10 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `delete_after_import` | bool | `true` | Delete provisioning files after import (else move to `processed/`). |
 | `default_connect_target` | string | `profile:<id>` or `group:<id>` | Default connection, used by Home, the tile, always-on VPN and auto-connect. Pushed once; combine with `allow_profile_switch = false` to keep it. |
 | `auto_connect_on_boot` | bool | `false` | Connect the default target after the device starts. Always-on VPN is more reliable. |
+| `auto_connect_untrusted_wifi` | choice | `user`, `on`, `off` | Locks "Connect on Wi-Fi networks you don't trust": connects the default target when the device joins such a network. Needs the location permission "Allow all the time" (Android hides Wi-Fi names otherwise); grant it in your device policy. |
+| `auto_connect_mobile_data` | choice | `user`, `on`, `off` | Locks "Connect on mobile data". |
+| `disconnect_on_trusted_wifi` | choice | `user`, `on`, `off` | Locks "Disconnect on trusted Wi-Fi". Never disconnects while *Block connections without VPN* is on. Set here, it disconnects even when `allow_user_disconnect` is `false` (the user's own switch doesn't). |
+| `trusted_wifi_ssids` | string | network names, comma or newline separated | Replaces the user's trusted networks. Names longer than 32 bytes are ignored. |
 | `allow_user_profiles` | bool | `true` | Let the user add, clone and edit profiles. |
 | `allow_profile_switch` | bool | `true` | Let the user choose another profile or group (app and large widget). |
 | `allow_user_disconnect` | bool | `true` | Let the user disconnect from the app, notification, widgets and tile. |

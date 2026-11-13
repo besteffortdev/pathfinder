@@ -46,6 +46,9 @@ interface TunnelSession {
     /** The service is up and in the foreground: bring up the pending target on its tun. */
     suspend fun start(tun: HostTun)
 
+    /** Android took the VPN away (onRevoke): end the session. */
+    fun revoked()
+
     /** The service is gone (stopped, revoked or killed): release the engine. */
     fun hostDestroyed()
 }

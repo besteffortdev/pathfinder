@@ -17,6 +17,14 @@
         <meta-data
             android:name="android.content.APP_RESTRICTIONS"
             android:resource="@xml/app_restrictions" />
+        <!-- Codes, passwords and web sign-ins (SSO) an SSL VPN asks for while connecting. -->
+        <activity
+            android:name=".SignInActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="" />
+
         <activity
             android:name=".MainActivity"
             android:exported="false" />

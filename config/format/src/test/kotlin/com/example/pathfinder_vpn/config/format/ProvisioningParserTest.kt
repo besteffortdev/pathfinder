@@ -186,6 +186,36 @@ class ProvisioningParserTest {
     }
 
     @Test
+    fun `an sslvpn PKCS#12 certificate is checked against its password and stored as a secret`() {
+        val store = java.io.ByteArrayOutputStream().also { out ->
+            java.security.KeyStore.getInstance("PKCS12").apply { load(null, null) }.store(out, "pw".toCharArray())
+        }.toByteArray()
+        val p12 = Base64.getEncoder().encodeToString(store)
+        fun ssl(id: String, extra: String) =
+            """{"id":"$id","name":"$id","protocol":"sslvpn","sslvpn":{"flavor":"anyconnect","server":"h"$extra}}"""
+        val parsed = parse(
+            file(
+                ssl("ok", ""","pkcs12":"$p12","pkcs12Password":"pw""""),
+                ssl("wrong", ""","pkcs12":"$p12","pkcs12Password":"nope""""),
+                ssl("garbage", ""","pkcs12":"%%%""""),
+                ssl("both", ""","pkcs12":"$p12","pkcs12Password":"pw","keyChainAlias":"corp""""),
+            ),
+        ).getOrThrow()
+        val ok = parsed.profiles.single()
+        val settings = ok.profile.settings as ProtocolSettings.SslVpn
+        assertEquals(p12, ok.secrets[settings.clientPkcs12Ref])
+        assertEquals("pw", ok.secrets[settings.clientPkcs12PasswordRef])
+        assertEquals(
+            listOf(
+                "Profile 'wrong': sslvpn.pkcs12 does not open: wrong 'pkcs12Password' or not a PKCS#12 file",
+                "Profile 'garbage': sslvpn.pkcs12 is not valid Base64",
+                "Profile 'both': sslvpn: use 'pkcs12' or 'keyChainAlias', not both",
+            ),
+            parsed.errors,
+        )
+    }
+
+    @Test
     fun `the published schema accepts the example and rejects what the parser rejects`() {
         val schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
             .getSchema(File("schema/vpn-provisioning.schema.json").readText())

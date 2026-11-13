@@ -50,6 +50,8 @@ data class AppSettings(
     /** Ad blocking (design section 7.3); a provisioning file's dnsFilter replaces it. */
     val dnsFilter: DnsFilterSettings = DnsFilterSettings(),
     val appLock: AppLockMode = AppLockMode.OFF,
+    /** Connect or disconnect by network (Settings → Automatic connection). */
+    val networkRules: NetworkRules = NetworkRules(),
 ) {
     companion object {
         const val DEFAULT_DISCREET_TEXT = "Running"

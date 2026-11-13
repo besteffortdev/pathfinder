@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.tunnel.openconnect
 
+import com.example.pathfinder_vpn.tunnel.api.SignInRequest
+import com.example.pathfinder_vpn.tunnel.api.SignInRequest.Form.Kind
 import org.infradead.libopenconnect.LibOpenConnect
 import org.infradead.libopenconnect.LibOpenConnect.AuthForm
 import org.infradead.libopenconnect.LibOpenConnect.FormChoice
@@ -25,9 +27,16 @@ class AuthFormFillerTest {
     private val user get() = opt(LibOpenConnect.OC_FORM_OPT_TEXT, "username")
     private val pass get() = opt(LibOpenConnect.OC_FORM_OPT_PASSWORD, "password")
 
+    // What the user was asked, and their answers by field name (null: they cancel).
+    private val asked = mutableListOf<SignInRequest.Form>()
+    private var answers: Map<String, String>? = null
+
+    private fun filler(username: String?, password: String?, group: String?) =
+        AuthFormFiller("Office", username, password, group) { asked += it; answers }
+
     @Test
     fun `fills user name and password`() {
-        val filler = AuthFormFiller("alice", "pw", null)
+        val filler = filler("alice", "pw", null)
         val f = form(user, pass)
         assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler.fill(f))
         assertEquals("alice", f.opts[0].value)
@@ -37,7 +46,7 @@ class AuthFormFillerTest {
 
     @Test
     fun `selects the group once, by name or label`() {
-        val filler = AuthFormFiller("alice", "pw", "staff")
+        val filler = filler("alice", "pw", "staff")
         val group = opt(LibOpenConnect.OC_FORM_OPT_SELECT, "group_list", "default", "staff").apply { value = "default" }
         val f = form(user, pass, group = group)
         assertEquals(LibOpenConnect.OC_FORM_RESULT_NEWGROUP, filler.fill(f))
@@ -47,12 +56,12 @@ class AuthFormFillerTest {
         assertEquals("alice", f.opts[1].value)
 
         val byLabel = opt(LibOpenConnect.OC_FORM_OPT_SELECT, "g", "staff").apply { value = "x" }
-        assertEquals(LibOpenConnect.OC_FORM_RESULT_NEWGROUP, AuthFormFiller(null, null, "STAFF").fill(form(group = byLabel)))
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_NEWGROUP, filler(null, null, "STAFF").fill(form(group = byLabel)))
     }
 
     @Test
     fun `unknown group fails with the offered ones`() {
-        val filler = AuthFormFiller("alice", "pw", "nope")
+        val filler = filler("alice", "pw", "nope")
         val group = opt(LibOpenConnect.OC_FORM_OPT_SELECT, "group_list", "default")
         assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, filler.fill(form(user, group = group)))
         assertTrue(filler.failure!!.contains("DEFAULT"))
@@ -60,26 +69,11 @@ class AuthFormFillerTest {
 
     @Test
     fun `password asked again means it was refused`() {
-        val filler = AuthFormFiller("alice", "wrong", null)
+        val filler = filler("alice", "wrong", null)
         assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler.fill(form(user, pass)))
         val again = form(user, pass).apply { error = "Login failed." }
         assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, filler.fill(again))
         assertEquals("Sign-in refused: Login failed.", filler.failure)
-    }
-
-    @Test
-    fun `prompts the profile cannot answer stop the login`() {
-        val token = opt(LibOpenConnect.OC_FORM_OPT_TOKEN, "otp")
-        assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, AuthFormFiller("a", "p", null).fill(form(user, pass, token)))
-
-        val second = opt(LibOpenConnect.OC_FORM_OPT_PASSWORD, "secondary_password")
-        val filler = AuthFormFiller("a", "p", null)
-        assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, filler.fill(form(user, pass, second)))
-        assertTrue(filler.failure!!.contains("secondary_password"))
-
-        val noPassword = AuthFormFiller("a", null, null)
-        assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, noPassword.fill(form(user, pass)))
-        assertTrue(noPassword.failure!!.contains("password"))
     }
 
     @Test
@@ -88,9 +82,61 @@ class AuthFormFillerTest {
         val ignored = opt(LibOpenConnect.OC_FORM_OPT_TEXT, "extra").apply { flags = LibOpenConnect.OC_FORM_OPT_IGNORE.toLong() }
         val realm = opt(LibOpenConnect.OC_FORM_OPT_SELECT, "realm", "users", "admins")
         val f = form(user, pass, hidden, ignored, realm)
-        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, AuthFormFiller("a", "p", null).fill(f))
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler("a", "p", null).fill(f))
         assertEquals("t", hidden.value)
         assertNull(ignored.value)
         assertEquals("users", realm.value)
+    }
+
+    @Test
+    fun `a one-time code or a second password is asked, then sent`() {
+        answers = mapOf("secondary_password" to "123456")
+        val second = opt(LibOpenConnect.OC_FORM_OPT_PASSWORD, "secondary_password")
+        val f = form(user, pass, second).apply { message = "Enter your code" }
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler("a", "p", null).fill(f))
+        assertEquals("p", pass.let { f.opts[1].value })
+        assertEquals("123456", second.value)
+        val question = asked.single()
+        assertEquals("Office", question.profileName)
+        assertEquals("Enter your code", question.message)
+        assertEquals(listOf(Kind.CODE), question.fields.map { it.kind })
+    }
+
+    @Test
+    fun `a challenge form after the login asks the user instead of resending the password`() {
+        val filler = filler("a", "p", null)
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler.fill(form(user, pass)))
+        answers = mapOf("answer" to "42")
+        val challenge = opt(LibOpenConnect.OC_FORM_OPT_PASSWORD, "answer").apply { label = "Response:" }
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler.fill(form(challenge)))
+        assertEquals("42", challenge.value)
+
+        // A token field (FortiToken, RSA) is a code too.
+        answers = mapOf("otp" to "999")
+        val token = opt(LibOpenConnect.OC_FORM_OPT_TOKEN, "otp")
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler.fill(form(token)))
+        assertEquals("999", token.value)
+    }
+
+    @Test
+    fun `a missing user name or password is asked, and cancelling stops the login`() {
+        answers = mapOf("username" to "bob", "password" to "typed")
+        val f = form(user, pass)
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_OK, filler(null, null, null).fill(f))
+        assertEquals(listOf("bob", "typed"), f.opts.map { it.value })
+        assertEquals(listOf(Kind.TEXT, Kind.PASSWORD), asked.single().fields.map { it.kind })
+
+        answers = null
+        val cancelled = filler("a", null, null)
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, cancelled.fill(form(user, pass)))
+        assertEquals("Sign-in cancelled", cancelled.failure)
+    }
+
+    @Test
+    fun `a wrong certificate password is not answered with the account password`() {
+        val f = form(opt(LibOpenConnect.OC_FORM_OPT_PASSWORD, "openconnect_pkcs12")).apply { authID = "openconnect_pkcs12" }
+        val filler = filler("a", "p", null)
+        assertEquals(LibOpenConnect.OC_FORM_RESULT_CANCELLED, filler.fill(f))
+        assertEquals("The client certificate's password is wrong", filler.failure)
     }
 }

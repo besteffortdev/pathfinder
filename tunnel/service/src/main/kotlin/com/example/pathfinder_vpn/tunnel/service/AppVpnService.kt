@@ -341,7 +341,7 @@ class AppVpnService : VpnService(), HostTun {
     }
 
     override fun onRevoke() {
-        connectionManager.disconnect()
+        session.revoked()
         super.onRevoke()
     }
 

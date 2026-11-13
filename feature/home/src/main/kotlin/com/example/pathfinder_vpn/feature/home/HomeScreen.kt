@@ -27,6 +27,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import com.example.pathfinder_vpn.core.designsystem.LocalAppLock
+import com.example.pathfinder_vpn.config.format.ProfileFormat
+import com.example.pathfinder_vpn.config.format.ProfileFormats
 import com.example.pathfinder_vpn.core.designsystem.SecureDialogProperties
 import com.example.pathfinder_vpn.core.designsystem.LocalVpnStatusColors
 import com.example.pathfinder_vpn.core.designsystem.PathfinderIcons
@@ -129,6 +131,12 @@ fun HomeScreen(
     }
     BackHandler(enabled = selection != null) { selection = null }
     var signIn by remember { mutableStateOf<Profile?>(null) }
+    var exporting by remember { mutableStateOf<Profile?>(null) }
+    var qrCode by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val exportMessage by viewModel.exportMessage.collectAsStateWithLifecycle()
+    val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        viewModel.saveExport(context.contentResolver, it)
+    }
     // App lock "changes": everything but connecting and switching asks first.
     val lock = LocalAppLock.current
     val scope = rememberCoroutineScope()
@@ -278,6 +286,7 @@ fun HomeScreen(
                         ("Clone" to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
                         "Split tunneling" to { onOpenSplitTunnel(profile.id) },
                         ("Sign-in details" to { signIn = profile }).takeIf { profile.asksSignIn },
+                        ("Export" to { exporting = profile }).takeIf { ProfileFormats.available(profile).isNotEmpty() },
                         ("Certificate" to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
                         ((if (profile.enabled) "Disable" else "Enable") to { viewModel.setEnabled(listOf(profile.id), !profile.enabled) })
                             .takeIf { state.canSelect(profile) },
@@ -302,6 +311,26 @@ fun HomeScreen(
     }
     signIn?.let { profile ->
         SignInDialog(profile.name, onSave = { user, password -> viewModel.setSignIn(profile, user, password) }) { signIn = null }
+    }
+    exporting?.let { profile ->
+        ExportProfileDialog(
+            profile,
+            onExport = { format, credentials, password ->
+                scope.launch {
+                    val export = viewModel.prepareExport(profile, format, credentials, password) ?: return@launch
+                    if (format == ProfileFormat.WIREGUARD_QR) qrCode = profile.name to export.text else savePicker.launch(export.fileName)
+                }
+            },
+        ) { exporting = null }
+    }
+    qrCode?.let { (name, text) -> QrCodeDialog(name, text) { qrCode = null } }
+    exportMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { viewModel.exportMessage.value = null },
+            title = { Text("Export") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { viewModel.exportMessage.value = null }) { Text("OK") } },
+        )
     }
 }
 

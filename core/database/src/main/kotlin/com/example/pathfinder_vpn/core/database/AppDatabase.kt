@@ -91,11 +91,14 @@ internal const val HISTORY_LIMIT = 100
 
 // Secrets live in core/secrets, not here.
 @Database(
-    entities = [ProfileEntity::class, ImportHistoryEntity::class, FailoverGroupEntity::class, FirewallRuleEntity::class],
-    version = 6,
+    entities = [
+        ProfileEntity::class, ImportHistoryEntity::class, FailoverGroupEntity::class, FirewallRuleEntity::class,
+        ConnectionEventEntity::class,
+    ],
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
     ],
 )
 internal abstract class AppDatabase : RoomDatabase() {
@@ -103,4 +106,5 @@ internal abstract class AppDatabase : RoomDatabase() {
     abstract fun importHistoryDao(): ImportHistoryDao
     abstract fun failoverGroupDao(): FailoverGroupDao
     abstract fun firewallRuleDao(): FirewallRuleDao
+    abstract fun connectionEventDao(): ConnectionEventDao
 }

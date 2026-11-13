@@ -141,6 +141,26 @@ off, traffic goes straight to the VPN engine.
   or a tap on the notification. Not available when your organization sets the icon, and your
   organization can force it on or off (`hide_launcher_icon`).
 
+## Automatic connection
+
+Connect or disconnect by itself when the device changes networks:
+
+| Switch | What it does |
+|---|---|
+| **Connect on Wi-Fi networks you don't trust** | Joining a Wi-Fi network that isn't in the trusted list connects the default profile or group. A network that hides its name counts as not trusted. |
+| **Connect on mobile data** | Switching to mobile data connects. |
+| **Disconnect on trusted Wi-Fi** | Joining a trusted network disconnects. Never while Android's *Block connections without VPN* is on, or when your organization doesn't allow disconnecting (unless it turned this rule on itself). |
+
+**Trusted Wi-Fi networks** lists the names; **Trust the current Wi-Fi** adds the one you are on.
+The rules act when the network changes, not all the time: connecting or disconnecting by hand
+holds until the next change. They need the VPN to have been approved once in the app.
+
+Android shows Wi-Fi names only to apps with precise location set to **Allow all the time** and
+with location turned on; the section asks for each in turn. The app reads the network's name and
+nothing else: it doesn't record or send your location. Mobile data alone needs no permission.
+
+Every action is written to the connection history.
+
 ## App lock
 
 **Settings → App lock** asks for your fingerprint, face or screen lock (PIN, pattern or
@@ -159,8 +179,8 @@ Your organization can set the lock (`app_lock`); the choice is then greyed out.
 
 ## Screen protection
 
-The profile wizard (which shows private keys, passwords and QR codes), **Sign-in details** and the
-password dialogs on the Import screen can't be captured: screenshots and screen recordings come
+The profile wizard (which shows private keys, passwords and QR codes), **Sign-in details**, the
+**Export** dialog and QR code, the SSL VPN sign-in screen, and the password dialogs on the Import screen can't be captured: screenshots and screen recordings come
 out black, and the recent apps view hides them. Always on.
 
 ## Widgets
@@ -180,6 +200,27 @@ connection has been approved in the app, a tap opens the app instead.
 
 Edit the Quick Settings panel and drag **Pathfinder VPN** in. A tap connects to or disconnects from the
 default profile or group.
+
+## Connection history and diagnostics
+
+**Settings → Troubleshooting → Connection history** lists, by day, when a connection started,
+connected, failed over, lost its health checks, dropped or gave up, and why, plus what the
+automatic connection rules did. Failures are in red. The last 500 entries are kept; **Clear**
+empties the list.
+
+**Share diagnostics** builds a zip to send to your administrator or support:
+
+- `summary.txt`: app and engine versions, device and Android version, connection state and
+  health checks, settings, what your organization sets, profiles and groups (servers and
+  options, no keys or passwords);
+- `connection-history.txt` and `import-history.txt`;
+- `logcat.txt`: this app's recent log, including the OpenVPN, strongSwan and OpenConnect engines;
+- `charon.log`: the IKEv2 engine's own log.
+
+Stored keys, passwords and user names are replaced by `[secret]` everywhere in the bundle;
+private keys and anything that looks like a key, password, token or cookie become `[removed]`.
+Server names and IP addresses stay, since they are what support needs. Check the files before
+sending them if that matters.
 
 ## Import
 

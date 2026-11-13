@@ -184,6 +184,8 @@ object ProvisioningWriter {
                         username = username,
                         password = username?.let { s.passwordRef?.let(::value).orEmpty() },
                         keyChainAlias = s.clientCert?.keyChainAlias,
+                        pkcs12 = s.clientPkcs12Ref?.let(::value),
+                        pkcs12Password = s.clientPkcs12Ref?.let { s.clientPkcs12PasswordRef?.let(::value) },
                         serverCertPin = s.serverCertPin,
                     ),
                 )

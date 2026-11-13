@@ -21,7 +21,10 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
+import java.io.ByteArrayInputStream
+import java.security.KeyStore
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -376,6 +379,9 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         dto.serverCertPin?.let {
             if (!ServerCertPin.isValid(it.trim())) fail("sslvpn.serverCertPin must be a complete fingerprint, e.g. \"pin-sha256:<base64>\"")
         }
+        val pkcs12 = dto.pkcs12?.let { pkcs12(it, dto.pkcs12Password) }
+        if (pkcs12 != null && dto.keyChainAlias != null) fail("sslvpn: use 'pkcs12' or 'keyChainAlias', not both")
+        if (pkcs12 == null && dto.pkcs12Password != null) fail("sslvpn: 'pkcs12Password' without 'pkcs12'")
         return ProtocolSettings.SslVpn(
             flavor = ProtocolSettings.SslVpn.Flavor.valueOf(dto.flavor.name),
             server = dto.server.trim(),
@@ -383,9 +389,20 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             passwordRef = dto.password?.let(secret),
             group = dto.group,
             clientCert = dto.keyChainAlias?.let { CertRef(required(it, "sslvpn.keyChainAlias")) },
+            clientPkcs12Ref = pkcs12?.let(secret),
+            clientPkcs12PasswordRef = dto.pkcs12Password?.takeIf { pkcs12 != null && it.isNotEmpty() }?.let(secret),
             serverCertPin = dto.serverCertPin?.trim(),
         )
     }
+}
+
+/** The Base64 PKCS#12 file, normalised, once [password] (empty = none) opens it. */
+private fun pkcs12(base64: String, password: String?): String {
+    val bytes = runCatching { Base64.getMimeDecoder().decode(base64.trim()) }.getOrNull()
+        ?.takeIf { it.isNotEmpty() } ?: fail("sslvpn.pkcs12 is not valid Base64")
+    runCatching { KeyStore.getInstance("PKCS12").load(ByteArrayInputStream(bytes), password.orEmpty().toCharArray()) }
+        .onFailure { fail("sslvpn.pkcs12 does not open: wrong 'pkcs12Password' or not a PKCS#12 file") }
+    return Base64.getEncoder().encodeToString(bytes)
 }
 
 private fun credentials(username: String?, password: String?, where: String) {

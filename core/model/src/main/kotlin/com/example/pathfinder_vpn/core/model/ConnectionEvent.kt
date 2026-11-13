@@ -1,0 +1,53 @@
+package com.example.pathfinder_vpn.core.model
+
+import java.time.Instant
+
+/** One line of the connection history: when the VPN connected, failed over or dropped, and why. */
+data class ConnectionEvent(
+    val at: Instant,
+    val kind: Kind,
+    /** The profile it is about, by name at the time (profiles can be renamed or deleted later). */
+    val profileName: String? = null,
+    /** The group or target a session started for. */
+    val target: String? = null,
+    /** The reason, error message or rule. */
+    val detail: String? = null,
+    val id: Long = 0,
+) {
+    enum class Kind {
+        /** A session began: [target], and [detail] says what started it when known. */
+        STARTED,
+        CONNECTED,
+        ATTEMPT_FAILED,
+        HEALTH_CHECK_FAILED,
+        /** A connected tunnel stopped working. */
+        LOST,
+        /** A lower-priority profile tries the group's first ones again. */
+        FAIL_BACK,
+        WAITING_FOR_NETWORK,
+        /** Every attempt failed: the session ended. */
+        GAVE_UP,
+        /** Every attempt failed and the kill switch keeps traffic blocked. */
+        BLOCKED,
+        DISCONNECTED,
+        /** A network rule acted (untrusted or trusted Wi-Fi). */
+        RULE,
+    }
+
+    val failure: Boolean
+        get() = kind in setOf(Kind.ATTEMPT_FAILED, Kind.HEALTH_CHECK_FAILED, Kind.LOST, Kind.GAVE_UP, Kind.BLOCKED)
+
+    fun describe(): String = when (kind) {
+        Kind.STARTED -> "Connecting to ${target ?: "the default connection"}" + (detail?.let { " ($it)" } ?: "")
+        Kind.CONNECTED -> "Connected to $profileName" + (target?.let { " in $it" } ?: "")
+        Kind.ATTEMPT_FAILED -> "$profileName failed: $detail"
+        Kind.HEALTH_CHECK_FAILED -> "$profileName: $detail"
+        Kind.LOST -> "Lost $profileName: $detail"
+        Kind.FAIL_BACK -> "Trying ${target ?: "the first profiles"} again (fail-back)"
+        Kind.WAITING_FOR_NETWORK -> "Waiting for a network"
+        Kind.GAVE_UP -> "Stopped: $detail"
+        Kind.BLOCKED -> "Traffic blocked after every attempt failed: $detail"
+        Kind.DISCONNECTED -> "Disconnected" + (detail?.let { ": $it" } ?: "")
+        Kind.RULE -> detail.orEmpty()
+    }
+}

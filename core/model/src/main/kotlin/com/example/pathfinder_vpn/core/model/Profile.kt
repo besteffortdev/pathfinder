@@ -152,7 +152,10 @@ sealed interface ProtocolSettings {
         val usernameRef: SecretRef? = null,
         val passwordRef: SecretRef? = null,
         val group: String? = null,          // AnyConnect auth group / GP gateway
-        val clientCert: CertRef? = null,
+        val clientCert: CertRef? = null,   // Android credential store: not usable by OpenConnect
+        /** A client certificate with its key (PKCS#12, base64) and the file's password, in core/secrets. */
+        val clientPkcs12Ref: SecretRef? = null,
+        val clientPkcs12PasswordRef: SecretRef? = null,
         val serverCertPin: String? = null,  // "pin-sha256:..."
     ) : ProtocolSettings {
         enum class Flavor { ANYCONNECT, FORTINET, GLOBALPROTECT, PULSE, F5, ARRAY }
@@ -171,7 +174,12 @@ fun ProtocolSettings.mapSecretRefs(map: (SecretRef) -> SecretRef): ProtocolSetti
         keyMaterialRef = keyMaterialRef?.let(map),
         keyPasswordRef = keyPasswordRef?.let(map),
     )
-    is ProtocolSettings.SslVpn -> copy(usernameRef = usernameRef?.let(map), passwordRef = passwordRef?.let(map))
+    is ProtocolSettings.SslVpn -> copy(
+        usernameRef = usernameRef?.let(map),
+        passwordRef = passwordRef?.let(map),
+        clientPkcs12Ref = clientPkcs12Ref?.let(map),
+        clientPkcs12PasswordRef = clientPkcs12PasswordRef?.let(map),
+    )
     is ProtocolSettings.Ikev2 -> copy(
         auth = when (val auth = auth) {
             is ProtocolSettings.Ikev2.Auth.Psk -> auth.copy(pskRef = map(auth.pskRef))
@@ -193,7 +201,7 @@ fun copyName(name: String, taken: Collection<String>): String =
 fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
     is ProtocolSettings.WireGuard -> listOf(privateKeyRef) + peers.mapNotNull { it.presharedKeyRef }
     is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef, keyMaterialRef, keyPasswordRef)
-    is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef)
+    is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef, clientPkcs12Ref, clientPkcs12PasswordRef)
     is ProtocolSettings.Ikev2 -> when (val auth = auth) {
         is ProtocolSettings.Ikev2.Auth.Psk -> listOf(auth.pskRef)
         is ProtocolSettings.Ikev2.Auth.EapMschapv2 -> listOf(auth.passwordRef)

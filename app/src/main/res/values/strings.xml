@@ -126,6 +126,14 @@
         <item>changes</item>
         <item>open</item>
     </string-array>
+    <string name="mc_untrusted_wifi_title">Connect on untrusted Wi-Fi</string>
+    <string name="mc_untrusted_wifi_desc">Connect the default connection when the device joins a Wi-Fi network not in the trusted list. Wi-Fi names need location access set to Allow all the time; without it every Wi-Fi network counts as untrusted.</string>
+    <string name="mc_mobile_data_title">Connect on mobile data</string>
+    <string name="mc_mobile_data_desc">Connect the default connection when the device switches to mobile data.</string>
+    <string name="mc_trusted_disconnect_title">Disconnect on trusted Wi-Fi</string>
+    <string name="mc_trusted_disconnect_desc">Disconnect when the device joins a trusted Wi-Fi network. Has no effect while Block connections without VPN is on.</string>
+    <string name="mc_trusted_ssids_title">Trusted Wi-Fi networks</string>
+    <string name="mc_trusted_ssids_desc">Wi-Fi names (SSIDs), exactly as shown, separated by commas or new lines. Replaces the user\'s list.</string>
     <string name="mc_app_icon_title">App icon</string>
     <string name="mc_app_icon_desc">Force the launcher icon and name. A discreet icon also hides the VPN from the notification text.</string>
     <string-array name="mc_app_icon_entries">

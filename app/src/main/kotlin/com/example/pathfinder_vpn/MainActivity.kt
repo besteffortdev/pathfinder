@@ -43,6 +43,7 @@ import com.example.pathfinder_vpn.feature.failover.GroupEditorViewModel
 import com.example.pathfinder_vpn.feature.home.HomeScreen
 import com.example.pathfinder_vpn.feature.importing.ImportScreen
 import com.example.pathfinder_vpn.feature.settings.SettingsScreen
+import com.example.pathfinder_vpn.feature.diagnostics.HistoryScreen
 import com.example.pathfinder_vpn.feature.splittunnel.SplitTunnelScreen
 import com.example.pathfinder_vpn.feature.wizard.WizardScreen
 import dagger.hilt.android.AndroidEntryPoint
@@ -139,10 +140,12 @@ class MainActivity : ComponentActivity() {
                             onBack = back,
                             onOpenAdBlock = { navController.navigate("adblock") },
                             onOpenFirewall = { navController.navigate("firewall") },
+                            onOpenHistory = { navController.navigate("history") },
                         )
                     }
                     locked("adblock", lock, mode, navController) { AdBlockScreen(onBack = back) }
                     locked("firewall", lock, mode, navController) { FirewallScreen(onBack = back) }
+                    locked("history", lock, mode, navController) { HistoryScreen(onBack = back) }
                     // Ids reach the view models through SavedStateHandle.
                     locked("split/{profileId}", lock, mode, navController) { SplitTunnelScreen(onDone = back) }
                     locked("group/{groupId}", lock, mode, navController) { GroupEditorScreen(onDone = back) }

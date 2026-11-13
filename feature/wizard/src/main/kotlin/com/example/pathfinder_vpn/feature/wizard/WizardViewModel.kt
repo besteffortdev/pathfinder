@@ -214,6 +214,9 @@ class WizardViewModel @Inject constructor(
                     username = s.usernameRef?.let(values::getValue).orEmpty(),
                     password = s.passwordRef?.let(values::getValue).orEmpty(),
                     serverCertPin = s.serverCertPin.orEmpty(),
+                    pkcs12 = s.clientPkcs12Ref?.let { java.util.Base64.getDecoder().decode(values.getValue(it)) },
+                    pkcs12Name = if (s.clientPkcs12Ref != null) "the saved certificate" else "",
+                    pkcs12Password = s.clientPkcs12PasswordRef?.let(values::getValue).orEmpty(),
                 ),
             )
         }
@@ -276,6 +279,18 @@ class WizardViewModel @Inject constructor(
         }
         val name = uiState.name.ifBlank { form.suggestedName ?: form.server.trim() }
         uiState = uiState.copy(step = WizardStep.NAME, name = name, error = null)
+    }
+
+    /** A client certificate with its key for SSL VPN (PKCS#12, .p12 or .pfx). */
+    fun importSslVpnCertificate(resolver: ContentResolver, uri: Uri) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { resolver.read(uri) } }.fold(
+                onSuccess = { (name, bytes) ->
+                    uiState = uiState.copy(sslVpn = uiState.sslVpn.copy(pkcs12 = bytes, pkcs12Name = name ?: "the certificate file"), error = null)
+                },
+                onFailure = { uiState = uiState.copy(error = "The file could not be read: ${it.message}") },
+            )
+        }
     }
 
     fun updateSslVpn(transform: (SslVpnForm) -> SslVpnForm) {

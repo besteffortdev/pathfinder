@@ -15,7 +15,14 @@ class SslVpnFormTest {
     fun `missing fields and bad pins`() {
         assertNotNull(SslVpnForm().missing)
         assertNotNull(complete.copy(server = "vpn example.com").missing)
-        assertNotNull(complete.copy(password = "").missing)
+        // Credentials are optional (asked when connecting), but a password needs its user name.
+        assertNull(complete.copy(password = "").missing)
+        assertNotNull(complete.copy(username = "").missing)
+        val p12 = java.io.ByteArrayOutputStream().also { out ->
+            java.security.KeyStore.getInstance("PKCS12").apply { load(null, null) }.store(out, "pw".toCharArray())
+        }.toByteArray()
+        assertNull(complete.copy(pkcs12 = p12, pkcs12Name = "c.p12", pkcs12Password = "pw").missing)
+        assertNotNull(complete.copy(pkcs12 = p12, pkcs12Name = "c.p12", pkcs12Password = "x").missing)
         assertNotNull(complete.copy(serverCertPin = "pin-sha256:AAAA").missing)
         assertNull(complete.copy(serverCertPin = " pin-sha256:" + "A".repeat(43) + "= ").missing)
         assertNull(complete.missing)

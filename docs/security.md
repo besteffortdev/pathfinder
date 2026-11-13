@@ -19,6 +19,9 @@ Known weaknesses of VPN clients, and where Pathfinder VPN stands on each. Last r
 | **Screenshots and screen recording** of keys (other apps' screen capture, cloud screenshot sync, recents thumbnails). | Screens and dialogs that show keys or passwords set FLAG_SECURE. Accessibility services can still read their text; Android grants those separately. |
 | **Backups** of keys. | Backups and device-to-device transfer exclude all app data; secrets are encrypted with an Android Keystore key that never leaves the device. |
 | **Other apps controlling the VPN**. | The VPN service and tile accept only the system; the exported widget receivers only redraw, and widget taps go through the app's own private intents. The launcher entries only open the app. |
+| **Diagnostics bundles** leaking secrets. | Stored keys, passwords and user names are replaced wherever they appear; private keys and key-, password-, token- and cookie-like values are removed. Server names and addresses stay. See [Connection history and diagnostics](settings.md#connection-history-and-diagnostics). |
+| **Location access** for Wi-Fi rules. | Asked only when automatic connection by Wi-Fi name is turned on; used to read the network name, never stored or sent. |
+| **SAML sign-in** in the app's WebView. | Runs in a FLAG_SECURE screen inside the app; the VPN cookie goes only to OpenConnect, and the identity provider keeps its own sign-in cookies in the app as a browser would. Codes and second passwords are never saved. |
 
 ## Post-quantum key exchange
 

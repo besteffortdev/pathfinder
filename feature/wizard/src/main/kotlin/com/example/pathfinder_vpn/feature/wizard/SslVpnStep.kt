@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,7 +24,7 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.SslVpn.Flavor
 
 /** Server type, server URL, group, credentials; certificate pin under "Advanced". */
 @Composable
-internal fun SslVpnStep(form: SslVpnForm, onChange: ((SslVpnForm) -> SslVpnForm) -> Unit, onNext: () -> Unit) {
+internal fun SslVpnStep(form: SslVpnForm, onChange: ((SslVpnForm) -> SslVpnForm) -> Unit, onPickCertificate: () -> Unit, onNext: () -> Unit) {
     Text("Server type", style = MaterialTheme.typography.titleMedium)
     Flavor.entries.forEach { flavor ->
         Row(
@@ -45,7 +46,24 @@ internal fun SslVpnStep(form: SslVpnForm, onChange: ((SslVpnForm) -> SslVpnForm)
     Field("Username", form.username, { v -> onChange { it.copy(username = v) } }, KeyboardType.Text)
     Field("Password", form.password, { v -> onChange { it.copy(password = v) } }, KeyboardType.Password, secret = true)
     Text(
-        "One-time codes, client certificates and browser (SAML) sign-in are not supported yet.",
+        "Optional: leave them empty to type them at each connection. One-time codes, a second password and " +
+            "browser sign-in (SAML) are asked when connecting.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+
+    Text("Client certificate (optional)", style = MaterialTheme.typography.titleMedium)
+    if (form.pkcs12 == null) {
+        OutlinedButton(onClick = onPickCertificate) { Text("Choose a PKCS#12 file (.p12, .pfx)") }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(form.pkcs12Name, modifier = Modifier.weight(1f))
+            TextButton(onClick = { onChange { it.copy(pkcs12 = null, pkcs12Name = "", pkcs12Password = "") } }) { Text("Remove") }
+        }
+        Field("Certificate password", form.pkcs12Password, { v -> onChange { it.copy(pkcs12Password = v) } }, KeyboardType.Password, secret = true)
+    }
+    Text(
+        "The certificate and its key are kept in this app's secure storage. Certificates installed in Android's " +
+            "credential store can't be used for SSL VPN.",
         style = MaterialTheme.typography.bodySmall,
     )
 

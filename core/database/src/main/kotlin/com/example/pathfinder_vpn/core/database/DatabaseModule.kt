@@ -25,6 +25,9 @@ internal abstract class DatabaseModule {
     @Binds
     abstract fun firewallRuleRepository(impl: RoomFirewallRuleRepository): FirewallRuleRepository
 
+    @Binds
+    abstract fun connectionHistoryRepository(impl: RoomConnectionHistoryRepository): ConnectionHistoryRepository
+
     companion object {
         @Provides
         @Singleton
@@ -45,5 +48,8 @@ internal abstract class DatabaseModule {
 
         @Provides
         fun firewallRuleDao(db: AppDatabase): FirewallRuleDao = db.firewallRuleDao()
+
+        @Provides
+        fun connectionEventDao(db: AppDatabase): ConnectionEventDao = db.connectionEventDao()
     }
 }

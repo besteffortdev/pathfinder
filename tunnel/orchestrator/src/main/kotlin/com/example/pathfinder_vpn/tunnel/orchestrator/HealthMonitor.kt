@@ -45,7 +45,7 @@ internal interface HealthMonitor {
     suspend fun verify(engine: TunnelEngine, check: HealthCheck)
 
     /** Suspends while [engine] stays healthy, checking [every] so often; returns why it is not. */
-    suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int): String
+    suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int, failed: (String) -> Unit = {}): String
 }
 
 /** The connected profile's checks as the monitor last ran them. */
@@ -104,15 +104,15 @@ internal class DefaultHealthMonitor @Inject constructor(
         }
     }
 
-    override suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int): String {
+    override suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int, failed: (String) -> Unit): String {
         var failures = 0
         var lastPassed = Instant.now() // verify() has just passed
         val interval = every.toJavaDuration()
         try {
             while (true) {
                 source.publish(HealthStatus(check, lastPassed, failures, failuresAllowed, Instant.now() + interval, interval))
-                val failed = withTimeoutOrNull(every) { engine.state.first { it is EngineState.Failed } }
-                if (failed is EngineState.Failed) return failed.reason
+                val ended = withTimeoutOrNull(every) { engine.state.first { it is EngineState.Failed } }
+                if (ended is EngineState.Failed) return ended.reason
                 // Nothing can get through without a network: that is not the server's fault.
                 if (!network.available.value) {
                     failures = 0
@@ -128,6 +128,7 @@ internal class DefaultHealthMonitor @Inject constructor(
                 } else {
                     failures++
                     Log.w(TAG, "${check.describe()}: failed ($failures of $failuresAllowed)")
+                    failed("${check.describe()} failed ($failures of $failuresAllowed)")
                 }
                 if (failures >= failuresAllowed) return check.failureMessage()
             }

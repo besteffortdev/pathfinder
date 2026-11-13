@@ -1,7 +1,13 @@
 package com.example.pathfinder_vpn.feature.home
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.pathfinder_vpn.config.format.ProfileExport
+import com.example.pathfinder_vpn.config.format.ProfileFormat
+import com.example.pathfinder_vpn.config.format.ProfileFormats
+import com.example.pathfinder_vpn.config.format.ProvisioningCrypto
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
@@ -29,11 +35,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HomeUiState(
     val tunnel: TunnelState = TunnelState.Disconnected,
@@ -188,6 +197,41 @@ class HomeViewModel @Inject constructor(
             else -> return
         }
         viewModelScope.launch { profiles.upsert(profile.copy(settings = updated, updatedAt = Instant.now())) }
+    }
+
+    /** The file chosen in the export dialog, kept until the save picker returns. */
+    private var pendingExport: ProfileExport? = null
+
+    /** The result of an export, for a dialog. */
+    val exportMessage = MutableStateFlow<String?>(null)
+
+    /** Writes [profile] as [format]; a file format is then saved with [saveExport]. Null on failure. */
+    suspend fun prepareExport(profile: Profile, format: ProfileFormat, credentials: Boolean, password: CharArray?): ProfileExport? = try {
+        val values = profile.settings.secretRefs().associateWith { secrets.get(it) }
+        withContext(Dispatchers.Default) {
+            val export = ProfileFormats.write(profile, format, credentials) { values[it] }
+            val text = password?.let { ProvisioningCrypto.encrypt(export.text, it) } ?: export.text
+            export.copy(text = text, notes = export.notes + listOfNotNull("Protected with a password.".takeIf { password != null }))
+        }.also { if (format != ProfileFormat.WIREGUARD_QR) pendingExport = it }
+    } catch (e: Exception) {
+        exportMessage.value = "Could not export ${profile.name}: ${e.message}"
+        null
+    } finally {
+        password?.fill(' ')
+    }
+
+    fun saveExport(resolver: ContentResolver, uri: Uri?) {
+        val export = pendingExport ?: return
+        pendingExport = null
+        if (uri == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            exportMessage.value = try {
+                checkNotNull(resolver.openOutputStream(uri, "wt")) { "the file can't be written" }.use { it.write(export.text.toByteArray()) }
+                (listOf("Saved.") + export.notes).joinToString("\n\n")
+            } catch (e: Exception) {
+                "Could not save the file: ${e.message}"
+            }
+        }
     }
 }
 

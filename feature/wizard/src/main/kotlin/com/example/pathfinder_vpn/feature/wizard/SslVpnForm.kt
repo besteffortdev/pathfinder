@@ -4,6 +4,9 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.SslVpn
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.SslVpn.Flavor
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.ServerCertPin
+import java.io.ByteArrayInputStream
+import java.security.KeyStore
+import java.util.Base64
 
 val Flavor.label: String
     get() = when (this) {
@@ -31,14 +34,18 @@ data class SslVpnForm(
     val username: String = "",
     val password: String = "",
     val serverCertPin: String = "",
+    /** A client certificate with its key (PKCS#12), from a file or the profile being edited. */
+    val pkcs12: ByteArray? = null,
+    val pkcs12Name: String = "",
+    val pkcs12Password: String = "",
 ) {
     /** Why Next is not possible yet, or null. */
     val missing: String?
         get() = when {
             server.isBlank() -> "Enter the server"
             server.trim().any { it.isWhitespace() } -> "The server must be a host name or a URL, without spaces"
-            username.isBlank() -> "Enter the username"
-            password.isEmpty() -> "Enter the password"
+            username.isBlank() && password.isNotEmpty() -> "Enter the username for this password"
+            pkcs12 != null && !opensPkcs12(pkcs12, pkcs12Password) -> "The certificate password does not open $pkcs12Name"
             serverCertPin.isNotBlank() && !ServerCertPin.isValid(serverCertPin.trim()) ->
                 "The certificate pin must be a complete fingerprint, e.g. pin-sha256:… as OpenConnect shows it"
             else -> null
@@ -52,9 +59,17 @@ data class SslVpnForm(
     suspend fun toSettings(secret: suspend (String) -> SecretRef) = SslVpn(
         flavor = flavor,
         server = server.trim(),
-        usernameRef = secret(username.trim()),
-        passwordRef = secret(password),
+        // Without them the server asks at each connection (or the sign-in is SSO or a certificate).
+        usernameRef = username.trim().takeIf { it.isNotEmpty() }?.let { secret(it) },
+        passwordRef = password.takeIf { it.isNotEmpty() && username.isNotBlank() }?.let { secret(it) },
+        clientPkcs12Ref = pkcs12?.let { secret(Base64.getEncoder().encodeToString(it)) },
+        clientPkcs12PasswordRef = pkcs12Password.takeIf { pkcs12 != null && it.isNotEmpty() }?.let { secret(it) },
         group = group.trim().ifEmpty { null },
         serverCertPin = serverCertPin.trim().ifEmpty { null },
     )
 }
+
+/** Whether [password] opens the PKCS#12 file (an empty password is tried as none). */
+internal fun opensPkcs12(pkcs12: ByteArray, password: String): Boolean = runCatching {
+    KeyStore.getInstance("PKCS12").load(ByteArrayInputStream(pkcs12), password.toCharArray())
+}.isSuccess

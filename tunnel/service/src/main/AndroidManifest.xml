@@ -12,6 +12,14 @@
         protected sockets: a VPN server on the LAN (e.g. a home router) fails with EPERM.
     -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!--
+        Automatic connection by Wi-Fi network: Android shows Wi-Fi names (SSIDs) only with precise
+        location, and in the background only with "Allow all the time".
+    -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <application>
         <!--
@@ -19,6 +27,11 @@
             Lint only knows the exact-alarm route to systemExempted; we qualify as the active VPN
             app (consent or always-on), which it cannot see.
         -->
+        <!-- Woken by network callbacks while the app is not running (NetworkRulesWatcher). -->
+        <receiver
+            android:name=".NetworkRulesReceiver"
+            android:exported="false" />
+
         <service
             android:name=".AppVpnService"
             android:exported="false"

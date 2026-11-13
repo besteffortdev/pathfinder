@@ -11,6 +11,7 @@ import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterSettings
+import com.example.pathfinder_vpn.core.model.NetworkRules
 import com.example.pathfinder_vpn.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -33,6 +34,7 @@ private val DISCREET_TEXT = stringPreferencesKey("discreet_notification_text")
 private val HIDE_LAUNCHER = booleanPreferencesKey("hide_launcher_icon")
 private val DNS_FILTER = stringPreferencesKey("dns_filter")
 private val APP_LOCK = stringPreferencesKey("app_lock")
+private val NETWORK_RULES = stringPreferencesKey("network_rules")
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 @Singleton
@@ -54,7 +56,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             dnsFilter = prefs[DNS_FILTER]?.let { runCatching { json.decodeFromString(DnsFilterSettings.serializer(), it) }.getOrNull() }
                 ?: DnsFilterSettings(),
             appLock = AppLockMode.entries.firstOrNull { it.name == prefs[APP_LOCK] } ?: AppLockMode.OFF,
+            networkRules = prefs[NETWORK_RULES]?.let { runCatching { json.decodeFromString(NetworkRules.serializer(), it) }.getOrNull() }
+                ?: NetworkRules(),
         )
+    }
+
+    suspend fun setNetworkRules(rules: NetworkRules) {
+        context.dataStore.edit { it[NETWORK_RULES] = json.encodeToString(NetworkRules.serializer(), rules) }
     }
 
     suspend fun setDnsFilter(settings: DnsFilterSettings) {

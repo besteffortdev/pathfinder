@@ -286,14 +286,16 @@
       "type": "object",
       "required": ["flavor", "server"],
       "additionalProperties": false,
-      "dependentRequired": { "username": ["password"], "password": ["username"] },
+      "dependentRequired": { "username": ["password"], "password": ["username"], "pkcs12Password": ["pkcs12"] },
       "properties": {
         "flavor": { "enum": ["anyconnect", "fortinet", "globalprotect", "pulse", "f5", "array"] },
         "server": { "$ref": "#/$defs/nonEmpty", "description": "Host name, host:port, or a URL with a path (e.g. an AnyConnect group URL)" },
         "group": { "type": "string", "description": "AnyConnect auth group, GlobalProtect gateway or realm, chosen automatically at sign-in" },
         "username": { "$ref": "#/$defs/nonEmpty" },
         "password": { "type": "string" },
-        "keyChainAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate: not supported by the SSL VPN engine yet (the connection fails)" },
+        "keyChainAlias": { "$ref": "#/$defs/nonEmpty", "description": "Not usable for SSL VPN (OpenConnect needs the key itself): the connection fails. Use pkcs12." },
+        "pkcs12": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate and key: a PKCS#12 (.p12/.pfx) file in Base64" },
+        "pkcs12Password": { "type": "string", "description": "Password of the PKCS#12 file (omit or empty for none)" },
         "serverCertPin": {
           "type": "string",
           "description": "Accept only this server certificate (OpenConnect's format); nothing else is trusted then",

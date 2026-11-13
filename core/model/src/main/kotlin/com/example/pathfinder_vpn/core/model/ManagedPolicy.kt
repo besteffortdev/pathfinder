@@ -49,6 +49,12 @@ data class ManagedPolicy(
     val dnsBlocklistUrls: List<String> = emptyList(),
     /** dns_block_doh: forces "block DNS-over-HTTPS servers" on or off. Null: the user's switch. */
     val dnsBlockDoh: Boolean? = null,
+    /** auto_connect_untrusted_wifi, auto_connect_mobile_data, disconnect_on_trusted_wifi: null leaves each to the user. */
+    val autoConnectUntrustedWifi: Boolean? = null,
+    val autoConnectMobileData: Boolean? = null,
+    val disconnectOnTrustedWifi: Boolean? = null,
+    /** trusted_wifi_ssids: replaces the user's trusted networks when set. */
+    val trustedWifiSsids: List<String>? = null,
     /** Locked, evaluated before every other rule. */
     val firewallRules: List<FirewallRule> = emptyList(),
 ) {

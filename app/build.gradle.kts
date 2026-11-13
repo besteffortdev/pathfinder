@@ -70,6 +70,7 @@ dependencies {
     implementation(project(":feature:failover"))
     implementation(project(":feature:firewall"))
     implementation(project(":feature:adblock"))
+    implementation(project(":feature:diagnostics"))
     implementation(project(":tunnel:packet"))
     implementation(project(":config:watcher"))
     implementation(project(":config:managed"))

@@ -54,11 +54,21 @@ for what a file must contain.
 | Server type | Cisco AnyConnect / ocserv, Fortinet, Palo Alto GlobalProtect, Pulse / Ivanti Connect Secure, F5, Array. |
 | Server | Host name, `host:port`, or a URL with a path (an AnyConnect group URL). |
 | Group | AnyConnect group, GlobalProtect gateway or realm. Optional; picked automatically at sign-in. |
-| User name / password | Can also be set later with **⋮ → Sign-in details**. |
+| User name / password | Optional: left empty, they are asked when connecting. Can also be set later with **⋮ → Sign-in details**. |
+| Client certificate | Optional PKCS#12 file (`.p12`/`.pfx`) with its password, kept in the app's secure storage. Certificates installed in Android's credential store can't be used for SSL VPN. |
 | Server certificate pin | Optional. When set, only that exact certificate is trusted (`pin-sha256:…`, `sha256:…` or `sha1:…`); a wrong pin's error message shows the server's real one. |
 
-Not supported yet: one-time passwords (OTP), a second password, SAML / single sign-on, and client
-certificates. Those servers fail with a message saying which one is needed.
+What the server asks beyond the saved details appears while connecting, on a **Sign in to …**
+screen (or a *Sign-in needed* notification when the app is in the background):
+
+- **One-time codes** (OTP, FortiToken, RSA), a **second password** or a challenge answer: typed
+  each time, never saved.
+- **Web sign-in (SAML / single sign-on)**: the identity provider's page opens in the app; the
+  connection goes on once you have signed in. Servers that require the system browser open it
+  instead.
+
+Time spent on these screens doesn't count against a group's seconds per attempt. **Cancel** stops
+the attempt.
 
 ## The profile menu (⋮)
 
@@ -71,6 +81,7 @@ Each row on Home has a **⋮** menu. Options depend on the profile:
 | **Split tunneling** | Which apps and addresses use the VPN for this profile. See [Settings](settings.md#split-tunneling). |
 | **Sign-in details** | User name and password for OpenVPN and SSL VPN. |
 | **Certificate** | Pick the client certificate from Android's credential store. |
+| **Export** | Share the profile as a file: a WireGuard `.conf` or QR code, an OpenVPN `.ovpn`, a strongSwan `.sswan` (not for pre-shared keys), or a provisioning file (`.vpnconf.json`, optionally password-protected) for any protocol. Passwords are left out unless you tick **Include the user name and password**; private keys are always in the file, so treat it as secret. Not available for managed profiles. |
 | **Disable / Enable** | A disabled profile is dimmed and never connects, including from groups, widgets and the tile. |
 | **Delete** | Removes the profile and its keys from the device. |
 

@@ -176,9 +176,11 @@ or structured fields in `wireguard`:
 | `sslvpn.flavor` | yes | `anyconnect`, `fortinet`, `globalprotect`, `pulse`, `f5`, `array`. |
 | `sslvpn.server` | yes | Host, `host:port` or URL with a path. |
 | `sslvpn.group` | no | AnyConnect group, GlobalProtect gateway or realm. |
-| `sslvpn.username`, `password` | together | |
+| `sslvpn.username`, `password` | together | Optional: without them, the user is asked when connecting. |
+| `sslvpn.pkcs12` | no | Client certificate and key: a PKCS#12 (`.p12`/`.pfx`) file in Base64 (`base64 -w0 cert.p12`). The import is refused if `pkcs12Password` doesn't open it. |
+| `sslvpn.pkcs12Password` | no | Password of the PKCS#12 file. |
 | `sslvpn.serverCertPin` | no | Trust only this certificate: `pin-sha256:<base64>`, `sha256:<hex>` or `sha1:<hex>`. |
-| `sslvpn.keyChainAlias` | no | Client certificate. Not supported by the engine yet: the connection fails. |
+| `sslvpn.keyChainAlias` | no | Not usable for SSL VPN (OpenConnect needs the key itself): the connection fails. Use `pkcs12`. |
 
 ## Failover groups
 
