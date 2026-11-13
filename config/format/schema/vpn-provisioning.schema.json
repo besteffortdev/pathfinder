@@ -81,7 +81,8 @@
         "upstream": { "type": "array", "items": { "type": "string", "pattern": "^(https://\\S+|[0-9A-Fa-f:.]+)$" }, "description": "IP addresses (become the tunnel's DNS) or one https:// DNS-over-HTTPS URL." },
         "blocklistUrls": { "type": "array", "items": { "type": "string", "pattern": "^https://\\S+$" }, "description": "Hosts files or AdBlock-style domain lists, refreshed daily." },
         "allowlist": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Never blocked, with their subdomains." },
-        "denylist": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Always blocked, with their subdomains." }
+        "denylist": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Always blocked, with their subdomains." },
+        "blockDoh": { "type": "boolean", "default": false, "description": "Also block well-known DNS-over-HTTPS servers (Google, Cloudflare, Quad9, ...) so apps fall back to DNS the filter sees. The DoH server in upstream stays reachable." }
       }
     },
     "settings": {

@@ -61,6 +61,7 @@ internal class DnsFilterDto(
     val blocklistUrls: List<String> = emptyList(),
     val allowlist: List<String> = emptyList(),
     val denylist: List<String> = emptyList(),
+    val blockDoh: Boolean = false,
 )
 
 @Serializable

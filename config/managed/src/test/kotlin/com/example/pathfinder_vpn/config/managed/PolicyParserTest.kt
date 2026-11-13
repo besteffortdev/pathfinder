@@ -46,6 +46,7 @@ class PolicyParserTest {
                 "app_icon" to "calculator",
                 "hide_launcher_icon" to "hide",
                 "dns_filter_mode" to "local",
+                "dns_block_doh" to "on",
                 "dns_filter_upstream" to "1.1.1.2, 2606:4700:4700::1112",
                 "dns_blocklist_urls" to "https://lists.example.com/hosts.txt",
                 "firewall_rules" to """[{"id":"t","action":"block","destination":"telemetry.example.com"}]""",
@@ -73,6 +74,7 @@ class PolicyParserTest {
             appIcon = AppIcon.CALCULATOR,
             hideLauncherIcon = true,
             dnsFilterMode = DnsFilterMode.LOCAL,
+            dnsBlockDoh = true,
             dnsFilterUpstream = listOf("1.1.1.2", "2606:4700:4700::1112"),
             dnsBlocklistUrls = listOf("https://lists.example.com/hosts.txt"),
             firewallRules = listOf(
@@ -105,6 +107,7 @@ class PolicyParserTest {
                 "app_icon" to "user",
                 "hide_launcher_icon" to "user",
                 "dns_filter_mode" to "user",
+                "dns_block_doh" to "user",
                 "dns_filter_upstream" to "",
                 "dns_blocklist_urls" to "",
                 "firewall_rules" to "",

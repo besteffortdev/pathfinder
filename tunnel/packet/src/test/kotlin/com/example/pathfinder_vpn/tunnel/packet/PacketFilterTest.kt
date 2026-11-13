@@ -87,6 +87,31 @@ class PacketFilterTest {
     }
 
     @Test
+    fun `blocking DoH answers well-known DoH servers as blocked, the canary NXDOMAIN, but keeps the configured one`() {
+        val f = filter(FilterPolicy(blockDoh = true, dohUrl = "https://dns.adguard-dns.com/dns-query", allowlist = listOf("dns.quad9.net")))
+        assertTrue(FilterPolicy(blockDoh = true).usesPacketFilter)
+        for (name in listOf("dns.google", "chrome.cloudflare-dns.com", "abc123.dns.nextdns.io")) {
+            val q = query(name)
+            val dns = f.outbound(q, q.size).reply().let { it.buf.copyOfRange(it.udpPayload, it.length) }
+            assertEquals(1, dns[7].toInt(), name) // answered 0.0.0.0
+        }
+        val canary = query("use-application-dns.net")
+        val nx = f.outbound(canary, canary.size).reply()
+        assertEquals(3, nx.buf[nx.udpPayload + 3].toInt() and 0x0F) // NXDOMAIN
+        assertEquals(0, nx.buf[nx.udpPayload + 7].toInt())
+
+        val own = query("dns.adguard-dns.com") // the configured DoH server resolves through the tun's DNS
+        assertEquals(Verdict.Forward, f.outbound(own, own.size))
+        val allowed = query("dns.quad9.net") // the user's allowlist still wins
+        assertTrue(f.outbound(allowed, allowed.size) is Verdict.Resolve)
+
+        val off = filter(FilterPolicy(denylist = listOf("ads.example.com")))
+        val google = query("dns.google")
+        assertEquals(Verdict.Forward, off.outbound(google, google.size))
+        assertEquals(Verdict.Forward, off.outbound(canary, canary.size))
+    }
+
+    @Test
     fun `blocklists block their domains, DoH takes the rest except the DoH server's own name`() {
         val f = filter(
             FilterPolicy(blockLists = true, dohUrl = "https://dns.example.net/dns-query"),

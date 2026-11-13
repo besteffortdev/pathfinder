@@ -175,6 +175,16 @@ fun AdBlockScreen(onBack: () -> Unit, viewModel: AdBlockViewModel = hiltViewMode
             }
 
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            val dohLocked = policy.dnsBlockDoh != null
+            Toggle("Block DNS-over-HTTPS servers", if (dohLocked) effective.blockDoh else form.blockDoh, enabled = !dohLocked) { on ->
+                viewModel.change { it.copy(blockDoh = on) }
+            }
+            Note(
+                (if (dohLocked) "Set by your organization. " else "") +
+                    "Browsers and apps with their own secure DNS (Google, Cloudflare, Quad9, NextDNS and other " +
+                    "well-known servers) then fall back to the DNS this app filters. The filtering DNS chosen above " +
+                    "stays reachable. Apps that reach a DNS server by a hard-coded address still get past it.",
+            )
             Section("Always block")
             Lines("Domains, one per line (subdomains too)", form.denylist) { v -> viewModel.change { it.copy(denylist = v) } }
             Section("Never block")

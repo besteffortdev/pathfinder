@@ -61,7 +61,7 @@ class ProvisioningParserTest {
             parsed.firewallRules,
         )
         assertEquals(
-            DnsFilterSettings(enabled = true, upstream = listOf("https://dns.adguard-dns.com/dns-query"), denylist = listOf("ads.example.net")),
+            DnsFilterSettings(enabled = true, upstream = listOf("https://dns.adguard-dns.com/dns-query"), denylist = listOf("ads.example.net"), blockDoh = true),
             parsed.dnsFilter,
         )
         val group = parsed.groups.single()

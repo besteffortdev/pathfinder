@@ -247,6 +247,7 @@ object ProvisioningWriter {
         blocklistUrls = d.blocklistUrls,
         allowlist = d.allowlist,
         denylist = d.denylist,
+        blockDoh = d.blockDoh,
     )
 
     /** Defaults are left out so the file stays as short as one written by hand; nulls too. */

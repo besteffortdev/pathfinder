@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 (2026-11-13)
+
+### Added
+- **Block DNS-over-HTTPS servers** (Settings → Filtering → Ad blocking): blocks the names of
+  well-known public DoH servers (Google, Cloudflare, Quad9, OpenDNS, AdGuard, NextDNS, Mullvad and
+  others) and tells Firefox to keep its own DoH off, so browsers and apps with "secure DNS" fall
+  back to the DNS the ad blocker filters. Your chosen filtering DNS stays reachable. Also
+  `dnsFilter.blockDoh` in provisioning files and the managed key `dns_block_doh` (`user`, `on`,
+  `off`).
+- **Switch while connected** (Home): tap another profile or group to highlight it and get its own
+  **Connect** button, then tap it to move straight there; traffic stays blocked until the new one
+  connects. Tap the row again to cancel.
+
+### Changed
+- Firewall docs point to the new DoH switch for apps that bring their own DNS over HTTPS.
+
 ## 1.1.1 (2026-11-13)
 
 ### Fixed

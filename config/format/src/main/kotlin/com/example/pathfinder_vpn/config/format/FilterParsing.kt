@@ -86,6 +86,7 @@ object FilterParsing {
             blocklistUrls = dto.blocklistUrls.map(String::trim),
             allowlist = dto.allowlist.map { Domains.normalize(it.removePrefix("*.")) },
             denylist = dto.denylist.map { Domains.normalize(it.removePrefix("*.")) },
+            blockDoh = dto.blockDoh,
         )
     }
 

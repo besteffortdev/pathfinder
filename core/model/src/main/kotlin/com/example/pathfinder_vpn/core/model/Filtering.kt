@@ -163,6 +163,8 @@ data class DnsFilterSettings(
     val blocklistUrls: List<String> = emptyList(),
     val allowlist: List<String> = emptyList(),
     val denylist: List<String> = emptyList(),
+    /** Also block well-known DNS-over-HTTPS servers, so apps can't resolve around the filter. */
+    val blockDoh: Boolean = false,
 ) {
     enum class Mode { UPSTREAM_FILTERING_DNS, LOCAL_BLOCKLIST }
 }
@@ -183,15 +185,18 @@ data class FilterPolicy(
     val dohUrl: String? = null,
     /** Replace the tun's DNS servers (Mode A with plain addresses). */
     val dnsServers: List<String> = emptyList(),
+    /** Answer lookups of well-known DoH servers as blocked (the configured [dohUrl] excepted). */
+    val blockDoh: Boolean = false,
 ) {
     /** Nothing to do per packet: the engine can have the tun itself. */
-    val usesPacketFilter: Boolean get() = rules.isNotEmpty() || blockLists || denylist.isNotEmpty() || dohUrl != null
+    val usesPacketFilter: Boolean get() = rules.isNotEmpty() || blockLists || denylist.isNotEmpty() || dohUrl != null || blockDoh
 }
 
 fun effectiveDnsFilter(user: DnsFilterSettings, policy: ManagedPolicy): DnsFilterSettings {
     val managed = user.copy(
         upstream = policy.dnsFilterUpstream.ifEmpty { user.upstream },
         blocklistUrls = policy.dnsBlocklistUrls.ifEmpty { user.blocklistUrls },
+        blockDoh = policy.dnsBlockDoh ?: user.blockDoh,
     )
     return when (policy.dnsFilterMode) {
         null -> managed
@@ -221,5 +226,6 @@ fun filterPolicy(dns: DnsFilterSettings, rules: List<FirewallRule>): FilterPolic
         denylist = dns.denylist.map(Domains::normalize),
         dohUrl = urls.firstOrNull(),
         dnsServers = addresses.filter { IpBytes.parse(it) != null },
+        blockDoh = dns.blockDoh,
     )
 }

@@ -13,6 +13,10 @@ lists every rule in force and any setting the app ignored.
   over, *Traffic blocked by the kill switch*, or the last error.
 - **Throughput graph** (while connected): download and upload over the last minute, current
   speed and totals since connecting. It counts the VPN's encrypted traffic, overhead included.
+- **Switching while connected**: tap another profile or group; it gets a light outline and its own
+  **Connect** button. Tap **Connect** to move to it (it becomes the default; traffic stays blocked
+  until it connects), or tap the row again to cancel. Not available when your organization turns
+  off `allow_profile_switch`.
 - The **notification** shows the state and a **Disconnect** button. Your organization can hide
   **Disconnect** with `allow_user_disconnect`.
 
@@ -78,6 +82,13 @@ and LAN access apply on top of each profile's settings.
 
 **Always block** and **Never block** lists work in both modes and include subdomains.
 
+**Block DNS-over-HTTPS servers** also blocks the names of well-known public DoH servers (Google,
+Cloudflare, Quad9, OpenDNS, AdGuard, NextDNS, Mullvad and others), and tells Firefox through its
+canary domain (`use-application-dns.net`) to keep its own DoH off. Browsers and apps with "secure
+DNS" then fall back to the DNS the app filters. The filtering DNS you chose stays reachable, and
+**Never block** wins over it. Apps that reach a DoH server by a hard-coded address, or use a server
+not on the list, still get past it. Your organization can lock it (`dns_block_doh`).
+
 While filtering is on, DNS-over-TLS (port 853) is refused, so apps fall back to DNS the app can
 filter. Changes apply live; a new DNS server makes the connection restart.
 
@@ -105,7 +116,8 @@ Limits worth knowing:
   Android's resolver falls back to ordinary DNS. A **Private DNS** set to a specific provider
   (strict mode) then stops resolving; *Automatic* keeps working. Apps that bring their own DNS
   over HTTPS (some browsers) or connect to hard-coded addresses still get past host-name rules:
-  block those by address, or turn off the browser's secure DNS.
+  turn on ad blocking with **Block DNS-over-HTTPS servers**, block those by address, or turn off the
+  browser's secure DNS.
 - **App rules** apply to TCP and UDP. Android can't tell which app sent an ICMP packet (ping), so
   ICMP only matches rules for all apps. When Android can't name a connection's app yet, its
   packets are held back for up to 3.5 seconds rather than let through.

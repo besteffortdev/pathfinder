@@ -74,7 +74,8 @@
       "enabled": true,
       "mode": "upstream_filtering_dns",
       "upstream": ["https://dns.adguard-dns.com/dns-query"],
-      "denylist": ["ads.example.net"]
+      "denylist": ["ads.example.net"],
+      "blockDoh": true
     },
     "settings": { "killSwitch": true, "defaultConnectTarget": "group:default", "autoConnectOnBoot": true }
   }

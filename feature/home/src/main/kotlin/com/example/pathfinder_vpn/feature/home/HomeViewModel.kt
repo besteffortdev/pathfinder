@@ -87,6 +87,15 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { settings.setDefaultTarget(target) }
     }
 
+    /** While a tunnel runs: make [target] the default and move the session to it (traffic stays blocked until it connects). */
+    fun switchTo(target: ConnectTarget) {
+        if (!uiState.value.policy.allowProfileSwitch) return
+        viewModelScope.launch {
+            settings.setDefaultTarget(target)
+            connectionManager.connect(target)
+        }
+    }
+
     fun connect() {
         uiState.value.selected?.let(connectionManager::connect)
     }

@@ -45,6 +45,7 @@ object PolicyParser {
     const val DNS_FILTER_MODE = "dns_filter_mode"
     const val DNS_FILTER_UPSTREAM = "dns_filter_upstream"
     const val DNS_BLOCKLIST_URLS = "dns_blocklist_urls"
+    const val DNS_BLOCK_DOH = "dns_block_doh"
     const val FIREWALL_RULES = "firewall_rules"
     private val DNS_MODES = mapOf("off" to DnsFilterMode.OFF, "upstream" to DnsFilterMode.UPSTREAM, "local" to DnsFilterMode.LOCAL)
 
@@ -141,6 +142,7 @@ object PolicyParser {
             dnsFilterMode = choice(DNS_FILTER_MODE, DNS_MODES),
             dnsFilterUpstream = list(DNS_FILTER_UPSTREAM, { FilterParsing.isHttpsUrl(it) || IpBytes.parse(it) != null }, "an IP address or https:// URL"),
             dnsBlocklistUrls = list(DNS_BLOCKLIST_URLS, FilterParsing::isHttpsUrl, "an https:// URL"),
+            dnsBlockDoh = choice(DNS_BLOCK_DOH, ON_OFF),
             firewallRules = string(FIREWALL_RULES)?.let { text ->
                 FilterParsing.parseRules(text, ProfileSource.MANAGED_CONFIG).also { problems += it.errors.map { e -> "$FIREWALL_RULES: $e" } }.rules
             }.orEmpty(),

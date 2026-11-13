@@ -187,14 +187,18 @@ file's (locked), then the user's.
   "upstream": ["https://dns.adguard-dns.com/dns-query"],
   "blocklistUrls": [],
   "allowlist": ["intranet.example.com"],
-  "denylist": ["ads.example.net"]
+  "denylist": ["ads.example.net"],
+  "blockDoh": true
 }
 ```
 
 - `mode`: `upstream_filtering_dns` uses `upstream`, which is IP addresses or one `https://` DoH URL.
 - `local_blocklist` downloads `blocklistUrls` (hosts files or domain lists) and blocks on the device.
+- `blockDoh` (default `false`): also block well-known DNS-over-HTTPS servers, so browsers fall back
+  to DNS the filter sees. The DoH server in `upstream` stays reachable.
 
-This sets the device's ad blocking. The user can change it unless the MDM sets `dns_filter_mode`.
+This sets the device's ad blocking. The user can change it unless the MDM sets `dns_filter_mode`
+(or `dns_block_doh` for `blockDoh`).
 
 ## `settings`
 

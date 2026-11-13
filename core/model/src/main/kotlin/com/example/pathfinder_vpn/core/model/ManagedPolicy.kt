@@ -43,6 +43,8 @@ data class ManagedPolicy(
     /** Replace the user's lists when not empty. */
     val dnsFilterUpstream: List<String> = emptyList(),
     val dnsBlocklistUrls: List<String> = emptyList(),
+    /** dns_block_doh: forces "block DNS-over-HTTPS servers" on or off. Null: the user's switch. */
+    val dnsBlockDoh: Boolean? = null,
     /** Locked, evaluated before every other rule. */
     val firewallRules: List<FirewallRule> = emptyList(),
 ) {

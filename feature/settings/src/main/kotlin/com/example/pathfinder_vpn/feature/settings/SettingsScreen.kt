@@ -404,5 +404,6 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     },
     dnsFilterUpstream.takeIf { it.isNotEmpty() }?.let { "Filtering DNS: ${it.joinToString()}" },
     dnsBlocklistUrls.takeIf { it.isNotEmpty() }?.let { "Blocklists: ${it.joinToString()}" },
+    dnsBlockDoh?.let { if (it) "DNS-over-HTTPS servers blocked" else "DNS-over-HTTPS servers not blocked" },
     firewallRules.takeIf { it.isNotEmpty() }?.let { "${it.size} firewall rules" },
 )

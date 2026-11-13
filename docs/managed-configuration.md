@@ -36,6 +36,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `dns_filter_mode` | choice | `user`, `off`, `upstream`, `local` | Force ad blocking off, through a filtering DNS, or with local blocklists. |
 | `dns_filter_upstream` | string | IPs, or one `https://` DoH URL | Filtering resolver for `upstream`. |
 | `dns_blocklist_urls` | string | `https://` URLs, comma or space separated | Blocklists for `local`. |
+| `dns_block_doh` | choice | `user`, `on`, `off` | Locks "Block DNS-over-HTTPS servers": with ad blocking on, well-known DoH servers are blocked so apps fall back to DNS the filter sees. |
 | `firewall_rules` | string | JSON array of [firewall rules](provisioning-file.md#firewall-rules) | Evaluated before all other rules; the user can't change them. |
 
 The user sees what is in force in **Settings → Managed by your organization**. Values the app

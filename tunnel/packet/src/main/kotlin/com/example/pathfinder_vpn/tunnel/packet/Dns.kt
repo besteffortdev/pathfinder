@@ -8,6 +8,7 @@ internal object Dns {
     const val TYPE_CNAME = 5
     const val TYPE_AAAA = 28
     const val RCODE_SERVFAIL = 2
+    const val RCODE_NXDOMAIN = 3
 
     /** Blocked names answer this long, so unblocking takes effect soon. */
     private const val BLOCKED_TTL = 60

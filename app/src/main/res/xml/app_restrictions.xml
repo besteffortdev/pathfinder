@@ -149,6 +149,14 @@
         android:title="@string/mc_dns_blocklist_urls_title"
         android:description="@string/mc_dns_blocklist_urls_desc" />
     <restriction
+        android:key="dns_block_doh"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_on_off_entries"
+        android:entryValues="@array/mc_on_off_values"
+        android:title="@string/mc_dns_block_doh_title"
+        android:description="@string/mc_dns_block_doh_desc" />
+    <restriction
         android:key="firewall_rules"
         android:restrictionType="string"
         android:title="@string/mc_firewall_rules_title"

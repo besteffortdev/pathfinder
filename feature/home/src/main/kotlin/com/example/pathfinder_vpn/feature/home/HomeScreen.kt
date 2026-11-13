@@ -20,6 +20,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -107,6 +109,22 @@ fun HomeScreen(
     val selectable = state.profiles.filter(state::canSelect)
     val picked = selection?.let { ids -> selectable.filter { it.id in ids } }.orEmpty()
     LaunchedEffect(state.active) { if (state.active) selection = null }
+    // While connected, a tap picks a row to switch to (its own Connect button) instead of
+    // changing the default at once. Saved as a ConnectTarget key.
+    var switchTo by rememberSaveable { mutableStateOf<String?>(null) }
+    val pendingTarget = switchTo?.let(ConnectTarget::parse)?.takeIf { state.active && it != state.selected }
+    val pick: (ConnectTarget) -> Unit = { target ->
+        if (!state.active) {
+            viewModel.select(target)
+        } else {
+            // A second tap on the picked row, or a tap on the connected one, cancels the pick.
+            switchTo = target.key.takeUnless { target == state.selected || target == pendingTarget }
+        }
+    }
+    val switch: (ConnectTarget) -> Unit = { target ->
+        switchTo = null
+        viewModel.switchTo(target)
+    }
     BackHandler(enabled = selection != null) { selection = null }
     var signIn by remember { mutableStateOf<Profile?>(null) }
     val scope = rememberCoroutineScope()
@@ -196,12 +214,14 @@ fun HomeScreen(
                     }
                 }
                 items(state.groups, key = { "group:${it.id}" }) { group ->
+                    val target = ConnectTarget.Group(group.id)
                     TargetRow(
                         title = group.name,
                         subtitle = group.subtitle(state),
-                        selected = state.selected == ConnectTarget.Group(group.id),
-                        enabled = !state.active && state.policy.allowProfileSwitch,
-                        onSelect = { viewModel.select(ConnectTarget.Group(group.id)) },
+                        selected = state.selected == target,
+                        enabled = state.policy.allowProfileSwitch,
+                        onSelect = { pick(target) },
+                        onSwitch = { switch(target) }.takeIf { pendingTarget == target },
                         actions = listOfNotNull(
                             (if (group.locked) "View" else "Edit") to { onEditGroup(group.id) },
                             ("Delete" to { pendingDelete = group }).takeUnless { group.locked || state.active },
@@ -236,12 +256,14 @@ fun HomeScreen(
             }
             items(state.profiles, key = { "profile:${it.id}" }) { profile ->
                 val ids = selection
+                val target = ConnectTarget.Single(profile.id)
                 TargetRow(
                     title = profile.name,
                     subtitle = profile.subtitle(state.policy),
-                    selected = state.selected == ConnectTarget.Single(profile.id),
-                    enabled = !state.active && state.policy.allowProfileSwitch && state.policy.allows(profile.protocol) && profile.enabled,
-                    onSelect = { viewModel.select(ConnectTarget.Single(profile.id)) },
+                    selected = state.selected == target,
+                    enabled = state.policy.allowProfileSwitch && state.policy.allows(profile.protocol) && profile.enabled,
+                    onSelect = { pick(target) },
+                    onSwitch = { switch(target) }.takeIf { pendingTarget == target },
                     icon = { ProtocolIcon(profile.protocol) },
                     dimmed = !profile.enabled,
                     checked = ids?.let { profile.id in it && state.canSelect(profile) },
@@ -406,6 +428,8 @@ private fun TargetRow(
     enabled: Boolean,
     onSelect: () -> Unit,
     actions: List<Pair<String, () -> Unit>>,
+    /** Non-null on the row picked while connected: it is highlighted and offers Connect. */
+    onSwitch: (() -> Unit)? = null,
     icon: (@Composable () -> Unit)? = null,
     dimmed: Boolean = false,
     checked: Boolean? = null,   // non-null in bulk selection mode
@@ -416,12 +440,18 @@ private fun TargetRow(
     val click = if (checked != null) {
         Modifier.toggleable(value = checked, enabled = checkable, role = Role.Checkbox, onValueChange = { onCheck() })
     } else {
-        Modifier.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+        Modifier.selectable(selected = selected || onSwitch != null, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
     }
-    // A card per row; the default target gets the amber outline (style guide section 6).
+    // A card per row; the default target gets the amber outline (style guide section 6), the row
+    // picked to switch to a steel one.
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
-    val outline = if (selected && checked == null) Modifier.border(2.dp, colors.primary, shape) else Modifier
+    val outline = when {
+        checked != null -> Modifier
+        selected -> Modifier.border(2.dp, colors.primary, shape)
+        onSwitch != null -> Modifier.border(2.dp, colors.secondary, shape)
+        else -> Modifier
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -437,8 +467,11 @@ private fun TargetRow(
         if (checked != null) Checkbox(checked = checked, onCheckedChange = null, enabled = checkable)
         icon?.let { Box(Modifier.alpha(if (dimmed) 0.4f else 1f)) { it() } }
         Column(modifier = Modifier.weight(1f).alpha(if (dimmed) 0.6f else 1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = if (onSwitch != null) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        if (onSwitch != null && checked == null) {
+            Button(onClick = onSwitch, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Connect") }
         }
         if (checked == null) Box {
             IconButton(onClick = { menu = true }) { Icon(PathfinderIcons.MoreVert, contentDescription = "More options for $title") }

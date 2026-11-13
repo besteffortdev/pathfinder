@@ -104,7 +104,7 @@ class ProvisioningWriterTest {
             FirewallRule("no-quic", action = FirewallRule.Action.BLOCK, appPackage = "com.android.chrome", protocol = FirewallRule.L4.UDP, ports = "443", priority = 20),
             FirewallRule("from-file", action = FirewallRule.Action.ALLOW, source = ProfileSource.FILE_IMPORT),
         ),
-        dnsFilter = DnsFilterSettings(true, DnsFilterSettings.Mode.LOCAL_BLOCKLIST, blocklistUrls = listOf("https://lists.example.com/hosts"), denylist = listOf("ads.example.net")),
+        dnsFilter = DnsFilterSettings(true, DnsFilterSettings.Mode.LOCAL_BLOCKLIST, blocklistUrls = listOf("https://lists.example.com/hosts"), denylist = listOf("ads.example.net"), blockDoh = true),
         defaultTarget = ConnectTarget.Group("auto"),
         killSwitch = true,
     )

@@ -102,4 +102,13 @@ class ManagedPolicyTest {
         assertEquals(null, effectiveLauncherIcon(AppSettings(), ManagedPolicy(hideLauncherIcon = true)))
         assertEquals(null, effectiveLauncherIcon(AppSettings(), ManagedPolicy(appIcon = AppIcon.NOTES, hideLauncherIcon = true)))
     }
+
+    @Test
+    fun `the managed DoH switch overrides the user's and reaches the filter policy`() {
+        val user = DnsFilterSettings(enabled = true, upstream = listOf("94.140.14.14"))
+        assertEquals(false, filterPolicy(effectiveDnsFilter(user, ManagedPolicy()), emptyList()).blockDoh)
+        assertEquals(true, filterPolicy(effectiveDnsFilter(user, ManagedPolicy(dnsBlockDoh = true)), emptyList()).usesPacketFilter)
+        assertEquals(false, effectiveDnsFilter(user.copy(blockDoh = true), ManagedPolicy(dnsBlockDoh = false)).blockDoh)
+        assertEquals(false, filterPolicy(user.copy(enabled = false, blockDoh = true), emptyList()).blockDoh)
+    }
 }

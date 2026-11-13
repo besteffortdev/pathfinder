@@ -55,16 +55,18 @@ class CompiledPolicy(
     /** Outbound block rules on a host name alone also answer its DNS queries with 0.0.0.0. */
     private val blockedHosts = outboundRules.filter { it.block && it.uid < 0 && it.protocols == null && it.ports == null && it.host != null }
         .map { it.host!! }
-    private val allow = DomainSet.of(source.allowlist)
+    internal val dohHost: String? = source.dohUrl?.let { runCatching { java.net.URI(it).host?.lowercase() }.getOrNull() }
+    /** The configured DoH server stays reachable when DoH servers are blocked. */
+    private val allow = DomainSet.of(source.allowlist + listOfNotNull(dohHost.takeIf { source.blockDoh }))
     private val deny = DomainSet.Builder().apply {
         source.denylist.forEach(::add)
         blockedHosts.forEach(::add)
         if (source.blockLists) addAll(blocklist)
+        if (source.blockDoh) DohServers.NAMES.forEach(::add)
     }.build()
 
     /** Whether the filter answers or forwards DNS queries itself. */
     internal val filtersDns = deny.size > 0 || source.dohUrl != null
-    internal val dohHost: String? = source.dohUrl?.let { runCatching { java.net.URI(it).host?.lowercase() }.getOrNull() }
 
     internal fun blocks(name: String) = !allow.covers(name) && deny.covers(name)
 
@@ -201,6 +203,10 @@ class PacketFilter(
     private fun dns(p: PacketView, policy: CompiledPolicy): Verdict {
         val at = p.udpPayload
         val q = Dns.question(p.buf, at, p.udpPayloadLength) ?: return Verdict.Forward
+        if (policy.source.blockDoh && Domains.coveredBy(q.name, DohServers.FIREFOX_CANARY)) {
+            blockedQueries++
+            return Verdict.Reply(PacketBuilder.udpReply(p, Dns.errorAnswer(p.buf, at, q, Dns.RCODE_NXDOMAIN)))
+        }
         if (policy.blocks(q.name)) {
             blockedQueries++
             return Verdict.Reply(PacketBuilder.udpReply(p, Dns.blockedAnswer(p.buf, at, q)))

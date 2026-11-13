@@ -146,6 +146,8 @@
     <string name="mc_dns_filter_upstream_desc">IP addresses of a filtering resolver, or one https:// DNS-over-HTTPS URL, separated by commas or spaces. Replaces the user\'s choice.</string>
     <string name="mc_dns_blocklist_urls_title">DNS blocklists</string>
     <string name="mc_dns_blocklist_urls_desc">https:// URLs of hosts files or AdBlock-style domain lists for local blocking, separated by commas or spaces.</string>
+    <string name="mc_dns_block_doh_title">Block DNS-over-HTTPS servers</string>
+    <string name="mc_dns_block_doh_desc">While ad blocking is on, also block well-known DNS-over-HTTPS servers so apps can\'t resolve around the filter. user: the user\'s switch.</string>
     <string name="mc_firewall_rules_title">Firewall rules</string>
     <string name="mc_firewall_rules_desc">A JSON array of rules in the provisioning file format, e.g. [{\"id\":\"no-telemetry\",\"action\":\"block\",\"destination\":\"telemetry.example.com\"}]. Evaluated before every other rule; the user cannot change them.</string>
 

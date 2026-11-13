@@ -33,6 +33,7 @@ data class AdBlockForm(
     val blocklistUrls: String = "",
     val allowlist: String = "",
     val denylist: String = "",
+    val blockDoh: Boolean = false,
     val error: String? = null,
     val saved: Boolean = false,
 )
@@ -64,7 +65,7 @@ class AdBlockViewModel @Inject constructor(
             val s = settings.settings.first().dnsFilter
             _form.value = AdBlockForm(
                 s.enabled, s.mode, s.upstream.joinToString("\n"), s.blocklistUrls.joinToString("\n"),
-                s.allowlist.joinToString("\n"), s.denylist.joinToString("\n"),
+                s.allowlist.joinToString("\n"), s.denylist.joinToString("\n"), s.blockDoh,
             )
         }
     }
@@ -85,7 +86,7 @@ class AdBlockViewModel @Inject constructor(
             ?: "Add at least one blocklist".takeIf { f.enabled && f.mode == Mode.LOCAL_BLOCKLIST && urls.isEmpty() && policy.value.dnsBlocklistUrls.isEmpty() }
         if (problem != null) return _form.update { it.copy(error = problem) }
         viewModelScope.launch {
-            settings.setDnsFilter(DnsFilterSettings(f.enabled, f.mode, upstream, urls, allow.map(Domains::normalize), deny.map(Domains::normalize)))
+            settings.setDnsFilter(DnsFilterSettings(f.enabled, f.mode, upstream, urls, allow.map(Domains::normalize), deny.map(Domains::normalize), f.blockDoh))
             _form.update { it.copy(saved = true) }
         }
     }
