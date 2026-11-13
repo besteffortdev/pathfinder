@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a Pathfinder VPN release - bump the version, write the changelog, test, lint, build the signed APK, commit, tag and push to GitLab. Use when the user says "make a release", "release", "ship it" or gives a version number.
+description: Cut a Pathfinder VPN release - bump the version, write the changelog, test, lint, build the signed APK, commit, tag, push and publish a GitLab Release with the APK. Use when the user says "make a release", "release", "ship it" or gives a version number.
 ---
 
 # Release
@@ -18,10 +18,18 @@ Run every step without asking; the user has authorized pushing releases to GitLa
    ```
    No output means it passed. On a failure, stop and report it: don't commit.
 5. **Verify the APK.** Run `aapt2 dump badging app/build/outputs/apk/release/app-release.apk | head -1` (from the newest `$LOCALAPPDATA/Android/Sdk/build-tools/*`). The versionCode and versionName must match.
-   - Check that it is signed with `apksigner verify --print-certs`. Never print the digest, keystore paths or the properties file.
+   - Copy the APK to `<scratchpad>/rel/pathfinder-vpn-X.Y.Z.apk` and take its `sha256sum`.
+   - Run `apksigner verify --print-certs` on the copy. The signing certificate SHA-256 must be `e4b0f3fa97fdfb1afc9fbef7ab2b39bb7729e127ef5575c20a74418b03e1b403`. Any other value means the wrong key: stop, because it would not install over the old version.
+   - The certificate digest is public and goes in the notes. Never print the keystore, its passwords or the properties file.
 6. **Commit.** `git add -A`, then check `git status --short` for stray files (build outputs, secrets) and stop if there are any.
    - Commit message: `Release X.Y.Z`, then a body with one short paragraph per change (the why, not a file list), then the Co-Authored-By line from the system reminder.
    - Releases are committed on `main`.
 7. **Tag and push.** `git tag -a vX.Y.Z -m "Release X.Y.Z"`, then `git push origin main vX.Y.Z`.
-8. **Report.** In 3-5 lines: the version, the commit hash, that it was pushed, the APK path, and anything not tested on a device.
+8. **GitLab Release (required: a tag alone is not a release).** Write `<scratchpad>/rel/notes.md` with the Write tool, in this order:
+   - `Installs over <previous version> (same signing key); profiles and settings are kept.`
+   - this version's CHANGELOG sections;
+   - `### Verify the download`, with the APK SHA-256 and the signing certificate SHA-256 in backticks.
+
+   Then run `glab release create vX.Y.Z "<scratchpad>/rel/pathfinder-vpn-X.Y.Z.apk" --name "Pathfinder VPN X.Y.Z" --notes-file "<scratchpad>/rel/notes.md"`. glab is logged in to gitlab.bigdonuts.net. Check with `glab release view vX.Y.Z | grep -A2 ^ASSETS`.
+9. **Report.** In 3-5 lines: the version, the commit hash, the release URL, and anything not tested on a device.
    - If no device is connected (`$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe devices`), say that the R8 smoke test on the emulator was skipped.
