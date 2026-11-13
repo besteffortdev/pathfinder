@@ -23,7 +23,7 @@ lists every rule in force and any setting the app ignored.
 - **Block traffic while reconnecting or failing over**: traffic is blocked instead of going
   out unprotected.
 - **Stay blocked when no profile works, until you disconnect**: when every attempt fails, keep
-  blocking until you tap Disconnect.
+  blocking until you tap Disconnect. Your organization can lock it (`block_on_stop`).
 
 The strongest protection is Android's own setting: **Settings → System VPN settings → Open Android
 VPN settings**, then on Pathfinder VPN turn on **Always-on VPN** and **Block connections without
@@ -105,7 +105,8 @@ off, traffic goes straight to the VPN engine.
 - **Hide from the home screen and app list**: no launcher icon at all; the VPN, the tile, widgets
   and always-on keep working. To open the app: Android Settings → Apps → Pathfinder VPN → the
   app's settings link (*Additional settings in the app*), a long press on the Quick Settings tile,
-  or a tap on the notification. Not available when your organization sets the icon.
+  or a tap on the notification. Not available when your organization sets the icon, and your
+  organization can force it on or off (`hide_launcher_icon`).
 
 ## Widgets
 

@@ -86,6 +86,30 @@
         <item>include_only</item>
         <item>exclude</item>
     </string-array>
+    <string name="mc_block_on_stop_title">Stay blocked when no profile works</string>
+    <string name="mc_block_on_stop_desc">With the kill switch on: after every profile failed, keep blocking traffic until the user disconnects. On and Off lock the user\'s switch.</string>
+    <string-array name="mc_on_off_entries">
+        <item>Let the user choose</item>
+        <item>On</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="mc_on_off_values" translatable="false">
+        <item>user</item>
+        <item>on</item>
+        <item>off</item>
+    </string-array>
+    <string name="mc_hide_icon_title">Hide from the home screen and app list</string>
+    <string name="mc_hide_icon_desc">Hide: no launcher icon (the app opens from App info, the Quick Settings tile or the notification). Show: the user cannot hide it. Hide wins over App icon.</string>
+    <string-array name="mc_hide_icon_entries">
+        <item>Let the user choose</item>
+        <item>Hide</item>
+        <item>Show</item>
+    </string-array>
+    <string-array name="mc_hide_icon_values" translatable="false">
+        <item>user</item>
+        <item>hide</item>
+        <item>show</item>
+    </string-array>
     <string name="mc_app_icon_title">App icon</string>
     <string name="mc_app_icon_desc">Force the launcher icon and name. A discreet icon also hides the VPN from the notification text.</string>
     <string-array name="mc_app_icon_entries">

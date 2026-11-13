@@ -483,6 +483,7 @@ Pipeline:
 | `allow_user_disconnect` | bool | |
 | `allowed_protocols` | multi-select | |
 | `kill_switch` | choice | `off`, `on`, `on_locked` (user cannot turn off) |
+| `block_on_stop` | choice | `user`, `on`, `off`: locks staying blocked after a final failure |
 | `split_tunnel_app_mode` / `split_tunnel_packages` | choice / string | Global per-app policy |
 | `excluded_routes` / `allow_lan` | string / bool | |
 | `dns_servers` / `search_domains` | string | Global overrides |
@@ -490,6 +491,7 @@ Pipeline:
 | `firewall_rules` | string (JSON array) | Admin firewall rules, locked |
 | `health_check_url` / `failover_connect_timeout_sec` | string / integer | |
 | `app_icon` | choice | Force a discreet icon (see 10.2) |
+| `hide_launcher_icon` | choice | `user`, `hide`, `show`: locks hiding the launcher icon (wins over `app_icon`) |
 | `theme` | choice | `system`, `light`, `dark` |
 | `decryption_key` / `signing_public_key` | string (hidden) | Encrypted-envelope phase |
 

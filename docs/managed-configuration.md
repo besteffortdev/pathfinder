@@ -24,6 +24,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `allowed_protocols` | multi-select | `wireguard`, `openvpn`, `ikev2`, `sslvpn`; none = all | Profiles of other protocols can't be used or added. |
 | `theme` | choice | `user`, `system`, `light`, `dark` | Force the theme. |
 | `kill_switch` | choice | `user`, `off`, `on`, `on_locked` | `off`/`on` set the user's switch once; `on_locked` forces it on. |
+| `block_on_stop` | choice | `user`, `on`, `off` | Locks "Stay blocked when no profile works, until you disconnect". It only acts while the kill switch is on, so pair `on` with `kill_switch` = `on_locked`. |
 | `split_tunnel_app_mode` | choice | `user`, `all`, `include_only`, `exclude` | Replaces every profile's app selection. |
 | `split_tunnel_packages` | string | package names, comma or newline separated | Apps for the mode above. |
 | `excluded_routes` | string | CIDRs, comma separated | Ranges that bypass the VPN for every profile. |
@@ -31,6 +32,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `health_check_url` | string | URL answering `204` | Replaces every group's health check. |
 | `failover_connect_timeout_sec` | integer | `0` = keep each group's | Seconds per connection attempt. |
 | `app_icon` | choice | `user`, `default`, `calculator`, `notes`, `weather`, `plain` | Force the launcher icon; a discreet one also neutralizes the notification. |
+| `hide_launcher_icon` | choice | `user`, `hide`, `show` | Locks "Hide from the home screen and app list". `hide` removes every launcher icon, even with `app_icon` set; `show` keeps one. A hidden app opens from App info, the Quick Settings tile or the notification. |
 | `dns_filter_mode` | choice | `user`, `off`, `upstream`, `local` | Force ad blocking off, through a filtering DNS, or with local blocklists. |
 | `dns_filter_upstream` | string | IPs, or one `https://` DoH URL | Filtering resolver for `upstream`. |
 | `dns_blocklist_urls` | string | `https://` URLs, comma or space separated | Blocklists for `local`. |

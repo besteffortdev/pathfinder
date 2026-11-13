@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 (2026-11-12)
+
+### Added
+- **Export** (Home → Import → Export to a file): writes your profiles, failover groups, firewall
+  rules, ad blocking, default connection and kill switch as a provisioning file
+  (`pathfinder-<date>.vpnconf.json`) that "Import a file" or the provisioning folder reads on
+  another device. Keys and passwords are in clear text. Profiles and rules from your organization
+  are left out; certificates from Android's credential store are referenced by alias only.
+- **Managed keys** `block_on_stop` (`user`, `on`, `off`) and `hide_launcher_icon` (`user`, `hide`,
+  `show`) lock "Stay blocked when no profile works, until you disconnect" and "Hide from the home
+  screen and app list". `hide` wins over `app_icon`.
+
 ## 1.0.2 (2026-11-12)
 
 ### Added

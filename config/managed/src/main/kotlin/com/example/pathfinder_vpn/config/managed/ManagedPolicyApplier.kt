@@ -22,6 +22,7 @@ import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
+import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import com.example.pathfinder_vpn.tunnel.orchestrator.DefaultTargetSource
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelPolicy
@@ -132,7 +133,7 @@ internal class ManagedTunnelPolicy @Inject constructor(
         val policy = repository.policy.value
         return TunnelPolicy(
             killSwitch = effectiveKillSwitch(user, policy),
-            blockOnStop = user.blockOnStop,
+            blockOnStop = effectiveBlockOnStop(user, policy),
             splitAppMode = policy.splitTunnelAppMode,
             splitPackages = policy.splitTunnelPackages,
             excludedRoutes = policy.excludedRoutes,

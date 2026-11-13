@@ -18,6 +18,8 @@ import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
+import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
+import com.example.pathfinder_vpn.core.model.effectiveHideLauncherIcon
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -136,6 +138,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setBlockOnStop(enabled: Boolean) {
+        if (policy.value.blockOnStop != null) return
         viewModelScope.launch { repository.setBlockOnStop(enabled) }
     }
 
@@ -146,7 +149,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setHideLauncherIcon(hide: Boolean) {
-        if (policy.value.appIcon != null) return
+        if (policy.value.appIcon != null || policy.value.hideLauncherIcon != null) return
         viewModelScope.launch { repository.setHideLauncherIcon(hide) }
     }
 
@@ -228,10 +231,11 @@ private fun AppIconSection(
 ) {
     val icon = effectiveAppIcon(settings, policy)
     val locked = policy.appIcon != null
-    val hidden = settings.hideLauncherIcon && !locked
+    val hideLocked = locked || policy.hideLauncherIcon != null
+    val hidden = effectiveHideLauncherIcon(settings, policy)
     Text("App icon", style = MaterialTheme.typography.titleMedium)
-    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
-    SwitchRow("Hide from the home screen and app list", hidden, enabled = !locked, onChange = onHide)
+    if (hideLocked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    SwitchRow("Hide from the home screen and app list", hidden, enabled = !hideLocked, onChange = onHide)
     if (hidden) {
         Text(
             "Pathfinder keeps running in the background. To open it: Android Settings → Apps → Pathfinder VPN → " +
@@ -294,7 +298,14 @@ private fun KillSwitchSection(
     Text("Kill switch", style = MaterialTheme.typography.titleMedium)
     SwitchRow("Block traffic while reconnecting or failing over", killSwitch, enabled = !locked, onChange = onKillSwitch)
     if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
-    SwitchRow("Stay blocked when no profile works, until you disconnect", settings.blockOnStop, enabled = killSwitch, onChange = onBlockOnStop)
+    val blockLocked = policy.blockOnStop != null
+    SwitchRow(
+        "Stay blocked when no profile works, until you disconnect",
+        effectiveBlockOnStop(settings, policy),
+        enabled = killSwitch && !blockLocked,
+        onChange = onBlockOnStop,
+    )
+    if (blockLocked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
 
     Text("System VPN settings", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
     Text(
@@ -370,6 +381,8 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
             KillSwitchMode.ON_LOCKED -> "Kill switch always on"
         }
     },
+    blockOnStop?.let { if (it) "Stays blocked when no profile works" else "Never stays blocked after a failure" },
+    hideLauncherIcon?.let { if (it) "Hidden from the home screen and app list" else "Always shown on the home screen" },
     splitTunnelAppMode?.let {
         when (it) {
             SplitTunnel.AppMode.ALL -> "Every app uses the VPN"

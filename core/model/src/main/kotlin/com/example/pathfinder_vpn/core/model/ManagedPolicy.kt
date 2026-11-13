@@ -22,6 +22,8 @@ data class ManagedPolicy(
     val allowedProtocols: Set<Protocol>? = null,
     val theme: ThemeMode? = null,
     val killSwitch: KillSwitchMode? = null,
+    /** block_on_stop: forces "stay blocked until you disconnect" (it acts only with the kill switch on). Null: the user's switch. */
+    val blockOnStop: Boolean? = null,
     /** When set, replaces every profile's per-app split tunnel. */
     val splitTunnelAppMode: SplitTunnel.AppMode? = null,
     val splitTunnelPackages: List<String> = emptyList(),
@@ -34,6 +36,8 @@ data class ManagedPolicy(
     val failoverConnectTimeoutSec: Int? = null,
     /** Forces the launcher icon; the user cannot change it. */
     val appIcon: AppIcon? = null,
+    /** hide_launcher_icon: true hides every launcher entry, false always shows one. Null: the user's switch. */
+    val hideLauncherIcon: Boolean? = null,
     /** Null: the user's DNS filter. */
     val dnsFilterMode: DnsFilterMode? = null,
     /** Replace the user's lists when not empty. */
@@ -53,9 +57,18 @@ fun effectiveKillSwitch(settings: AppSettings, policy: ManagedPolicy) =
 
 fun effectiveAppIcon(settings: AppSettings, policy: ManagedPolicy) = policy.appIcon ?: settings.appIcon
 
-/** The launcher entry, or null when hidden. An icon set by the organization is always shown. */
+fun effectiveBlockOnStop(settings: AppSettings, policy: ManagedPolicy) = policy.blockOnStop ?: settings.blockOnStop
+
+/**
+ * Whether the launcher entries are hidden. hide_launcher_icon decides when set; otherwise the
+ * user's switch, which an icon set by the organization (app_icon) overrides.
+ */
+fun effectiveHideLauncherIcon(settings: AppSettings, policy: ManagedPolicy) =
+    policy.hideLauncherIcon ?: (settings.hideLauncherIcon && policy.appIcon == null)
+
+/** The launcher entry, or null when hidden. */
 fun effectiveLauncherIcon(settings: AppSettings, policy: ManagedPolicy): AppIcon? =
-    if (settings.hideLauncherIcon && policy.appIcon == null) null else effectiveAppIcon(settings, policy)
+    if (effectiveHideLauncherIcon(settings, policy)) null else effectiveAppIcon(settings, policy)
 
 /**
  * What Home shows as selected and what always-on and the QS tile connect to.

@@ -33,6 +33,8 @@ object PolicyParser {
     const val ALLOWED_PROTOCOLS = "allowed_protocols"
     const val THEME = "theme"
     const val KILL_SWITCH = "kill_switch"
+    const val BLOCK_ON_STOP = "block_on_stop"
+    const val HIDE_LAUNCHER_ICON = "hide_launcher_icon"
     const val SPLIT_TUNNEL_APP_MODE = "split_tunnel_app_mode"
     const val SPLIT_TUNNEL_PACKAGES = "split_tunnel_packages"
     const val EXCLUDED_ROUTES = "excluded_routes"
@@ -55,6 +57,8 @@ object PolicyParser {
     )
     private val THEMES = mapOf("system" to ThemeMode.SYSTEM, "light" to ThemeMode.LIGHT, "dark" to ThemeMode.DARK)
     private val ICONS = AppIcon.entries.associateBy { it.name.lowercase() }
+    private val ON_OFF = mapOf("on" to true, "off" to false)
+    private val VISIBILITY = mapOf("hide" to true, "show" to false)
     private val KILL_SWITCHES = mapOf("off" to KillSwitchMode.OFF, "on" to KillSwitchMode.ON, "on_locked" to KillSwitchMode.ON_LOCKED)
     private val APP_MODES = mapOf(
         "all" to SplitTunnel.AppMode.ALL,
@@ -125,6 +129,7 @@ object PolicyParser {
             allowedProtocols = protocols,
             theme = choice(THEME, THEMES),
             killSwitch = choice(KILL_SWITCH, KILL_SWITCHES),
+            blockOnStop = choice(BLOCK_ON_STOP, ON_OFF),
             splitTunnelAppMode = choice(SPLIT_TUNNEL_APP_MODE, APP_MODES),
             splitTunnelPackages = list(SPLIT_TUNNEL_PACKAGES, PACKAGE::matches, "a package name"),
             excludedRoutes = list(EXCLUDED_ROUTES, RouteCalculator::isCidr, "a CIDR route"),
@@ -132,6 +137,7 @@ object PolicyParser {
             healthCheckUrl = healthUrl,
             failoverConnectTimeoutSec = timeout,
             appIcon = choice(APP_ICON, ICONS),
+            hideLauncherIcon = choice(HIDE_LAUNCHER_ICON, VISIBILITY),
             dnsFilterMode = choice(DNS_FILTER_MODE, DNS_MODES),
             dnsFilterUpstream = list(DNS_FILTER_UPSTREAM, { FilterParsing.isHttpsUrl(it) || IpBytes.parse(it) != null }, "an IP address or https:// URL"),
             dnsBlocklistUrls = list(DNS_BLOCKLIST_URLS, FilterParsing::isHttpsUrl, "an https:// URL"),

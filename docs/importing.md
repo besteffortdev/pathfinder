@@ -110,6 +110,27 @@ What happens to a file:
 `"mode": "merge"` adds and updates by `id`. `"mode": "replace"` also removes profiles and groups that
 earlier files imported and this file no longer lists.
 
+## Exporting (moving to another device)
+
+**Home → Import → Export to a file** writes a provisioning file (`pathfinder-<date>.vpnconf.json`)
+that **Import a file** or the provisioning folder reads on another device. It contains:
+
+- your profiles, with their keys and passwords in **clear text** (keep the file private and delete
+  it once imported);
+- your failover groups (members that weren't exported are dropped);
+- your firewall rules, your ad blocking settings, the default connection and the kill switch.
+
+Left out: locked profiles and groups (from your organization's file or MDM) and firewall rules that
+came from a file or the MDM. The screen lists what was left out and what needs attention:
+
+- Client and CA certificates stay in Android's credential store: only their alias is exported, so
+  install the same certificate on the other device.
+- Disabled profiles come back enabled.
+- Imported firewall rules are locked on the other device, like any rule from a file.
+
+Don't save the export in the provisioning folder of the same device: it would be imported again,
+and profiles created on this device are never overwritten by a file.
+
 ## Managed configuration
 
 An MDM can push the same JSON document in the hidden `provisioning_payload` key, with no file on the

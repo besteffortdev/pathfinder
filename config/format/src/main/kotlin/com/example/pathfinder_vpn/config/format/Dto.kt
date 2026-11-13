@@ -108,7 +108,7 @@ internal class SettingsDto(
 )
 
 @Serializable
-internal class ProfileDto(
+internal data class ProfileDto(
     val id: String,
     val name: String,
     val protocol: ProtocolDto,

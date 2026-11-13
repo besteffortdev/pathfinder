@@ -20,7 +20,7 @@ Android 11 (API 30) or later. The app is sideloaded or pushed by an MDM; it is n
 
 | Guide | For |
 |---|---|
-| [Importing configurations](docs/importing.md) | `.conf`, `.ovpn`, `.sswan`, QR codes, the provisioning folder |
+| [Importing configurations](docs/importing.md) | `.conf`, `.ovpn`, `.sswan`, QR codes, the provisioning folder, exporting |
 | [Creating and managing profiles](docs/creating-profiles.md) | The add-profile wizard per protocol, editing, cloning, failover groups |
 | [Settings and features](docs/settings.md) | Kill switch, split tunneling, ad blocking, firewall, appearance, widgets |
 | [Provisioning file reference](docs/provisioning-file.md) | Every field of `*.vpnconf.json` |

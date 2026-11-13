@@ -85,4 +85,21 @@ class ManagedPolicyTest {
         assertEquals(false, effectiveKillSwitch(AppSettings(), ManagedPolicy(killSwitch = KillSwitchMode.ON)))
         assertEquals(true, effectiveKillSwitch(AppSettings(), ManagedPolicy(killSwitch = KillSwitchMode.ON_LOCKED)))
     }
+
+    @Test
+    fun `a managed block_on_stop replaces the user's switch`() {
+        assertEquals(true, effectiveBlockOnStop(AppSettings(blockOnStop = true), ManagedPolicy()))
+        assertEquals(false, effectiveBlockOnStop(AppSettings(blockOnStop = true), ManagedPolicy(blockOnStop = false)))
+        assertEquals(true, effectiveBlockOnStop(AppSettings(), ManagedPolicy(blockOnStop = true)))
+    }
+
+    @Test
+    fun `hide_launcher_icon decides over the user and app_icon`() {
+        val hiddenByUser = AppSettings(hideLauncherIcon = true)
+        assertEquals(null, effectiveLauncherIcon(hiddenByUser, ManagedPolicy()))
+        assertEquals(AppIcon.NOTES, effectiveLauncherIcon(hiddenByUser, ManagedPolicy(appIcon = AppIcon.NOTES)))
+        assertEquals(AppIcon.DEFAULT, effectiveLauncherIcon(hiddenByUser, ManagedPolicy(hideLauncherIcon = false)))
+        assertEquals(null, effectiveLauncherIcon(AppSettings(), ManagedPolicy(hideLauncherIcon = true)))
+        assertEquals(null, effectiveLauncherIcon(AppSettings(), ManagedPolicy(appIcon = AppIcon.NOTES, hideLauncherIcon = true)))
+    }
 }

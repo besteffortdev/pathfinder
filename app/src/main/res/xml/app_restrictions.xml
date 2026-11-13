@@ -72,6 +72,14 @@
         android:title="@string/mc_kill_switch_title"
         android:description="@string/mc_kill_switch_desc" />
     <restriction
+        android:key="block_on_stop"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_on_off_entries"
+        android:entryValues="@array/mc_on_off_values"
+        android:title="@string/mc_block_on_stop_title"
+        android:description="@string/mc_block_on_stop_desc" />
+    <restriction
         android:key="split_tunnel_app_mode"
         android:restrictionType="choice"
         android:defaultValue="user"
@@ -114,6 +122,14 @@
         android:entryValues="@array/mc_app_icon_values"
         android:title="@string/mc_app_icon_title"
         android:description="@string/mc_app_icon_desc" />
+    <restriction
+        android:key="hide_launcher_icon"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_hide_icon_entries"
+        android:entryValues="@array/mc_hide_icon_values"
+        android:title="@string/mc_hide_icon_title"
+        android:description="@string/mc_hide_icon_desc" />
     <restriction
         android:key="dns_filter_mode"
         android:restrictionType="choice"

@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.importer.ProvisioningExporter
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.config.watcher.FolderAccess
 import com.example.pathfinder_vpn.config.watcher.ProvisioningFolder
@@ -14,6 +15,7 @@ import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,7 @@ class ImportViewModel @Inject constructor(
     private val folder: ProvisioningFolder,
     private val watcher: ProvisioningWatcher,
     private val pipeline: ImportPipeline,
+    private val exporter: ProvisioningExporter,
     private val settings: SettingsRepository,
     policy: ManagedPolicyRepository,
     history: ImportHistoryRepository,
@@ -79,6 +82,23 @@ class ImportViewModel @Inject constructor(
         val record = if (bytes == null) pipeline.reject(name, "The file is larger than 1 MB") else pipeline.import(name, bytes)
         message.value = "${record.fileName}: ${record.status.label()}. It contains keys, so delete it once you are done."
     }
+
+    /** Writes the user's profiles to a file the user picked, in the format "Import a file" reads. */
+    fun exportTo(resolver: ContentResolver, uri: Uri) = run {
+        val file = exporter.export()
+        withContext(Dispatchers.IO) {
+            (resolver.openOutputStream(uri, "wt") ?: error("The file could not be written")).use { it.write(file.text.toByteArray()) }
+        }
+        val counts = listOfNotNull(
+            "${file.profiles} profile(s)",
+            "${file.groups} failover group(s)".takeIf { file.groups > 0 },
+            "${file.rules} firewall rule(s)".takeIf { file.rules > 0 },
+        ).joinToString(", ")
+        message.value = (listOf("Exported $counts. The file contains your keys and passwords in clear text: keep it private and delete it once imported.") + file.notes)
+            .joinToString("\n")
+    }
+
+    fun exportFileName(): String = "pathfinder-${LocalDate.now()}.vpnconf.json"
 
     fun setDeleteAfterImport(delete: Boolean) {
         viewModelScope.launch { settings.setDeleteImportedFiles(delete) }
