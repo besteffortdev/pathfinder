@@ -1,0 +1,43 @@
+# Security notes
+
+Known weaknesses of VPN clients, and where Pathfinder VPN stands on each. Last reviewed
+2026-11-13 (version 1.2.0).
+
+## Attacks on VPN clients in general
+
+| Issue | Status |
+|---|---|
+| **TunnelVision** (CVE-2024-3661): a rogue DHCP server pushes routes (option 121) that pull traffic out of the tunnel. | Not affected: Android ignores DHCP option 121. |
+| **TunnelCrack LocalNet** (CVE-2023-36672, CVE-2023-35838): a rogue Wi-Fi hands out a public range as the "local network", and "allow LAN" exempts it. | Not affected: **Allow LAN access** exempts only fixed private, link-local and multicast ranges (`10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `224/4`, `fc00::/7`, `fe80::/10`, `ff00::/8`), never the network's own prefix. |
+| **TunnelCrack ServerIP** (CVE-2023-36673, CVE-2023-36671): a spoofed DNS answer for the VPN server makes the client route a victim address outside the tunnel. | Not affected: engines reach their servers through protected sockets, so no route ever exempts the server address. OpenVPN's server host route is compiled out on Android. |
+| **IPv6 leaks**: a tunnel that only carries IPv4 lets IPv6 out. | Not affected: Android blocks an address family the VPN doesn't configure. Only a profile that routes part of the traffic (WireGuard `AllowedIPs` that aren't a full tunnel, or **Only these addresses**) lets the other family use the normal network, as intended. |
+| **DNS leaks** during reconnects, failover and blocking. | Fixed in 1.1.1: blocking tunnels answer DNS themselves. See [Kill switch](settings.md#kill-switch). |
+| **TLS server impersonation** in OpenVPN: without `remote-cert-tls server`, `verify-x509-name` or `peer-fingerprint`, any client certificate from the same CA is accepted as the server. | The import warns about such files. The setting itself belongs in the file. |
+| **Untrusted provisioning files**: any app can create files in `Documents/` without a permission. | Folder files wait for the user's approval, or need the organization's signature (`provisioning_signing_key`). See [Importing](importing.md#provisioning-folder). |
+| **Backups** of keys. | Backups and device-to-device transfer exclude all app data; secrets are encrypted with an Android Keystore key that never leaves the device. |
+| **Other apps controlling the VPN**. | The VPN service and tile accept only the system; the exported widget receivers only redraw, and widget taps go through the app's own private intents. The launcher entries only open the app. |
+
+## Android limits no app can fix
+
+- **QUIC connection-close leak** (Android 16, reported by Mullvad, May 2026): any app can have the
+  system send a small UDP packet outside the VPN, even with **Block connections without VPN**.
+  Google won't fix it. Mullvad's post gives an `adb` command that turns the feature off until the
+  next system update.
+- **Connectivity checks**: Android checks each network outside the VPN (captive portal detection),
+  even in lockdown. They reveal that the device is online, nothing about the traffic.
+- **CVE-2019-14899**: an attacker on the same Wi-Fi can probe for the VPN's address and, in theory,
+  inject into tunneled TCP connections. The fix belongs in the kernel's reverse-path filtering.
+
+## Bundled libraries
+
+| Component | Version | Notes |
+|---|---|---|
+| OpenVPN | 2.8 development snapshot (via ics-openvpn, 2026-11-03) | Includes the 2026 fixes (e.g. CVE-2026-11771, NTLM proxy). |
+| OpenSSL (OpenVPN, OpenConnect, strongSwan) | 4.1.0 | Five low-severity issues announced 2026-11-10 (QUIC, AES-GCM-SIV, CMS); 4.1.1 is due 2026-12-01. Update then. |
+| strongSwan | 6.1.0 | Fixes the September 2026 batch, including CVE-2026-78135 (Child SA before authentication). |
+| OpenConnect | 9.21 | No open client advisories known. |
+| libxml2 | 2.15.4 | Fixes CVE-2026-86137 to 86144 and CVE-2026-11979. |
+| wireguard-go / Go | Go 1.27.4 | `govulncheck`: no vulnerable code reached. `golang.org/x/crypto` and `x/net` are old, but the affected code (SSH, HTML) isn't used. |
+
+To check again: `govulncheck` in `tunnel/wireguard/src/main/go` (Android target, NDK clang as
+`CC`), plus the advisory pages of each project above.

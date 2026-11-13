@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -9,6 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -35,8 +39,17 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var policyRepository: ManagedPolicyRepository
 
+    /** A screen to open on top of Home, from a notification. */
+    private var openRequest by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRequest = intent.getStringExtra(EXTRA_OPEN)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) openRequest = intent.getStringExtra(EXTRA_OPEN)
         enableEdgeToEdge()
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -54,6 +67,10 @@ class MainActivity : ComponentActivity() {
             }
             PathfinderTheme(darkTheme = darkTheme) {
                 val navController = rememberNavController()
+                LaunchedEffect(openRequest) {
+                    if (openRequest == OPEN_IMPORT) navController.navigate("import") { launchSingleTop = true }
+                    openRequest = null
+                }
                 NavHost(navController, startDestination = "home") {
                     composable("home") {
                         HomeScreen(
@@ -84,5 +101,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        const val EXTRA_OPEN = "com.example.pathfinder_vpn.OPEN"
+        const val OPEN_IMPORT = "import"
     }
 }

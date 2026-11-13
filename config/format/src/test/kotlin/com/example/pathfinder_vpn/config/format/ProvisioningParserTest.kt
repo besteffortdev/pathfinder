@@ -148,7 +148,7 @@ class ProvisioningParserTest {
     fun `openvpn key material and inline credentials go to the secret store`() {
         fun ovpn(id: String, config: String, extra: String = "") =
             """{"id":"$id","name":"$id","protocol":"openvpn","openvpn":{"config":"$config"$extra}}"""
-        val base = "client\\ndev tun\\nremote h 443 tcp\\n"
+        val base = "client\\ndev tun\\nremote h 443 tcp\\nremote-cert-tls server\\n"
         val parsed = parse(
             file(
                 ovpn("inline", base + "up x.sh\\n<auth-user-pass>\\njdoe\\npw\\n</auth-user-pass>\\n<cert>\\nC\\n</cert>\\n<key>\\nK\\n</key>"),
@@ -161,7 +161,7 @@ class ProvisioningParserTest {
         assertEquals(listOf("inline", "ask"), parsed.profiles.map { it.profile.id })
         val inline = parsed.profiles[0]
         val settings = inline.profile.settings as ProtocolSettings.OpenVpn
-        assertEquals("client\ndev tun\nremote h 443 tcp\n<cert>\nC\n</cert>\nauth-user-pass\n", settings.ovpnConfig)
+        assertEquals("client\ndev tun\nremote h 443 tcp\nremote-cert-tls server\n<cert>\nC\n</cert>\nauth-user-pass\n", settings.ovpnConfig)
         assertEquals("jdoe", inline.secrets[settings.usernameRef])
         assertEquals("pw", inline.secrets[settings.passwordRef])
         assertEquals("<key>\nK\n</key>\n", inline.secrets[settings.keyMaterialRef])

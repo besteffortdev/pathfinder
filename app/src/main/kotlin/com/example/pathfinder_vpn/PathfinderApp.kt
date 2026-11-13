@@ -19,6 +19,7 @@ class PathfinderApp : Application() {
     @Inject lateinit var blocklistUpdater: BlocklistUpdater
     @Inject lateinit var throughputMonitor: ThroughputMonitor
     @Inject lateinit var alwaysOnRecovery: AlwaysOnRecovery
+    @Inject lateinit var pendingImportNotifier: PendingImportNotifier
 
     override fun onCreate() {
         super.onCreate()
@@ -30,5 +31,6 @@ class PathfinderApp : Application() {
         blocklistUpdater.start()
         throughputMonitor.start()
         alwaysOnRecovery.start()
+        pendingImportNotifier.start()
     }
 }

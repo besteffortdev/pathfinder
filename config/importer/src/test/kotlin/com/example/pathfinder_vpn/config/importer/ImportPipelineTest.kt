@@ -174,7 +174,7 @@ class ImportPipelineTest {
 
     @Test
     fun `profiles without an engine import with a warning, and a broken file fails`() = runTest {
-        val ovpn = """{"id":"o","name":"o","protocol":"openvpn","openvpn":{"config":"client\ndev tun\nremote h\nauth-user-pass","username":"u","password":"p"}}"""
+        val ovpn = """{"id":"o","name":"o","protocol":"openvpn","openvpn":{"config":"client\ndev tun\nremote h\nremote-cert-tls server\nauth-user-pass","username":"u","password":"p"}}"""
         val record = pipeline.import("a.vpnconf.json", file(ovpn))
         assertEquals(ImportStatus.SUCCESS, record.status)
         assertEquals(listOf("OpenVPN profiles were saved but cannot connect yet: this version has no OpenVPN engine"), record.warnings)
@@ -186,7 +186,7 @@ class ImportPipelineTest {
 
     @Test
     fun `credentials the user entered for a provisioned profile survive imports`() = runTest {
-        fun ovpn(remote: String) = """{"id":"o","name":"o","protocol":"openvpn","openvpn":{"config":"client\ndev tun\nremote $remote\nauth-user-pass"}}"""
+        fun ovpn(remote: String) = """{"id":"o","name":"o","protocol":"openvpn","openvpn":{"config":"client\ndev tun\nremote $remote\nremote-cert-tls server\nauth-user-pass"}}"""
         pipeline.import("Managed configuration", file(ovpn("a")), ProfileSource.MANAGED_CONFIG)
         val provisioned = profiles.all.getValue("o")
         val user = SecretRef("u")

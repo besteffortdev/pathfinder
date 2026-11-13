@@ -53,6 +53,9 @@ object OvpnParser {
         "dhcp-renew", "dhcp-release", "win-sys", "service", "show-net-up", "allow-nonadmin", "windows-driver",
     )
 
+    /** Any of these stops another client's certificate from the same CA passing as the server (TLS MITM). */
+    private val SERVER_CHECKS = setOf("remote-cert-tls", "verify-x509-name", "peer-fingerprint", "remote-cert-eku", "remote-cert-ku")
+
     /** Scripts and plugins cannot run on Android: dropped with a warning. */
     private val SCRIPTS = setOf(
         "up", "down", "route-up", "route-pre-down", "ipchange", "tls-verify", "auth-user-pass-verify",
@@ -113,6 +116,11 @@ object OvpnParser {
         val needsCredentials = "auth-user-pass" in r.directives || r.username != null
         if (r.username != null && "auth-user-pass" !in r.directives) r.kept.appendLine("auth-user-pass")
         val hasCert = ("cert" in r.publicTags && "key" in r.secretTags) || "pkcs12" in r.secretTags
+        val checksServer = SERVER_CHECKS.any { it in r.directives } || "peer-fingerprint" in r.publicTags
+        if ("secret" !in r.secretTags && !checksServer) {
+            r.warnings += "The server's certificate is only checked against the CA: another client of this VPN could pose as the server. " +
+                "Ask for 'remote-cert-tls server' or 'verify-x509-name' in the file"
+        }
         val proto = r.defaultProto ?: "udp"
         return OvpnConfig(
             config = r.kept.toString(),

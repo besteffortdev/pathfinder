@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +38,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pathfinder_vpn.config.watcher.FolderAccess
+import com.example.pathfinder_vpn.config.watcher.PendingFile
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
 import java.time.ZoneId
@@ -48,6 +50,8 @@ import java.time.format.FormatStyle
 @Composable
 fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pending by viewModel.pending.collectAsStateWithLifecycle()
+    val signedOnly by viewModel.signedOnly.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -78,9 +82,20 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
             Text("Provisioning folder", style = MaterialTheme.typography.titleMedium)
             Text(state.folderPath, style = MaterialTheme.typography.bodySmall)
             when (state.access) {
-                is FolderAccess.AllFiles -> Text("Watched with all files access. New files are imported automatically.")
+                is FolderAccess.AllFiles -> Text("Watched with all files access.")
                 is FolderAccess.PickedFolder -> Text("Using the folder you picked. It is checked every 15 minutes and when you open this screen.")
                 FolderAccess.None -> Text("The app cannot read the folder yet.", color = MaterialTheme.colorScheme.error)
+            }
+            Text(
+                if (signedOnly) {
+                    "Files signed by your organization apply on their own; others are refused."
+                } else {
+                    "Other apps can put files in this folder, so each new file waits here until you apply it."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            pending.forEach { file ->
+                PendingItem(file, enabled = !state.busy, onApply = { viewModel.approve(file) }, onRefuse = { viewModel.refuse(file) })
             }
             if (state.access !is FolderAccess.AllFiles) {
                 Button(onClick = { openAllFilesAccess(context) }, modifier = Modifier.fillMaxWidth()) { Text("Allow all files access") }
@@ -126,6 +141,21 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
             Text("History", style = MaterialTheme.typography.titleMedium)
             if (state.history.isEmpty()) Text("No imports yet.")
             state.history.forEach { HistoryItem(it) }
+        }
+    }
+}
+
+@Composable
+private fun PendingItem(file: PendingFile, enabled: Boolean, onApply: () -> Unit, onRefuse: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(file.name, style = MaterialTheme.typography.titleSmall)
+            Text("Waiting for you. Apply it only if you expected it from your organization or yourself:", style = MaterialTheme.typography.bodySmall)
+            file.changes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onApply, enabled = enabled) { Text("Apply") }
+                OutlinedButton(onClick = onRefuse, enabled = enabled) { Text("Don't apply") }
+            }
         }
     }
 }

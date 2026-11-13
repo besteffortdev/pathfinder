@@ -12,6 +12,8 @@ data class ManagedPolicy(
     /** A full provisioning file, imported as the desired state of the managed profiles. */
     val provisioningPayload: String? = null,
     val provisioningDirectory: String? = null,
+    /** PEM public key: folder files apply only with a matching detached signature. */
+    val provisioningSigningKey: String? = null,
     val deleteAfterImport: Boolean? = null,
     val defaultTarget: ConnectTarget? = null,
     val autoConnectOnBoot: Boolean = false,

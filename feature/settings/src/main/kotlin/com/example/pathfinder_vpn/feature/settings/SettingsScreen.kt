@@ -366,6 +366,7 @@ private fun ManagedSection(policy: ManagedPolicy, problems: List<String>) {
 private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     "Profiles are provided by the MDM".takeIf { provisioningPayload != null },
     provisioningDirectory?.let { "Provisioning folder: $it" },
+    provisioningSigningKey?.let { "Folder files must be signed by your organization" },
     deleteAfterImport?.let { if (it) "Imported files are deleted" else "Imported files are kept in processed/" },
     defaultTarget?.let { "Default connection: ${it.key}" },
     "Connects automatically after a restart".takeIf { autoConnectOnBoot },

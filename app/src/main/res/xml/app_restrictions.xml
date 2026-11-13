@@ -14,6 +14,11 @@
         android:title="@string/mc_directory_title"
         android:description="@string/mc_directory_desc" />
     <restriction
+        android:key="provisioning_signing_key"
+        android:restrictionType="string"
+        android:title="@string/mc_signing_key_title"
+        android:description="@string/mc_signing_key_desc" />
+    <restriction
         android:key="delete_after_import"
         android:restrictionType="bool"
         android:defaultValue="true"

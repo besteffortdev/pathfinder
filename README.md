@@ -26,6 +26,7 @@ Android 11 (API 30) or later. The app is sideloaded or pushed by an MDM; it is n
 | [Provisioning file reference](docs/provisioning-file.md) | Every field of `*.vpnconf.json` |
 | [Managed configuration (MDM)](docs/managed-configuration.md) | Keys an administrator can set remotely |
 | [Building from source](docs/building.md) | Toolchain, native builds, tests |
+| [Security notes](docs/security.md) | Known VPN client weaknesses, Android limits, bundled library versions |
 
 ## Quick start
 

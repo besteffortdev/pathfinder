@@ -66,6 +66,9 @@ auth-user-pass
 - Rejected: `dev tap`, server configs, and references to other files (`ca ca.crt`). Paste the
   file contents inside the matching `<…>` block instead.
 - Removed for safety: scripts (`up`, `down`, `script-security`…) and `management` lines.
+- A warning appears when nothing checks that the server certificate belongs to a server
+  (`remote-cert-tls server`, `verify-x509-name` or `peer-fingerprint`): any other client of the
+  same VPN could then pose as the server and collect passwords. Ask your administrator to add one.
 - If the file has `auth-user-pass` without credentials, the wizard asks for them. You can change
   them later with **⋮ → Sign-in details** on Home.
 - If the file has no `<cert>`, you can use a certificate from Android's credential store with
@@ -90,13 +93,20 @@ For several profiles at once, failover groups and settings, write a provisioning
 
 Open **Home → Import** to set up access to that folder once:
 
-- **Allow all files access** (recommended). The app watches the folder and imports new files a few
+- **Allow all files access** (recommended). The app watches the folder and picks up new files a few
   seconds after they appear. An MDM can grant this permission in advance (SOTI:
   `appops set com.example.pathfinder_vpn MANAGE_EXTERNAL_STORAGE allow`).
 - **Pick the folder** (no special permission). The app checks it every 15 minutes, at app start,
   and when you open the Import screen or tap **Scan now**.
 
 **Import a file** on the same screen imports one file from anywhere, once.
+
+**Approval.** Any app can create files in `Documents/` without a permission, so a file that
+appears in the folder is never applied unseen. It waits on the Import screen (with a notification)
+and lists what it would change: profiles, the default connection, the kill switch, ad blocking DNS,
+firewall rules. Tap **Apply**, or **Don't apply** to move it to `failed/`. When your organization
+sets a signing key (`provisioning_signing_key`), files signed with it apply on their own and
+unsigned ones are refused (see [Signing](provisioning-file.md#signing)).
 
 What happens to a file:
 

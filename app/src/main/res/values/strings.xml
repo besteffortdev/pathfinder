@@ -6,6 +6,8 @@
     <string name="mc_payload_desc">A complete .vpnconf.json document. Its profiles are locked and replace any earlier payload.</string>
     <string name="mc_directory_title">Provisioning folder</string>
     <string name="mc_directory_desc">Absolute path watched for .vpnconf.json files. Default: Documents/VpnProvisioning.</string>
+    <string name="mc_signing_key_title">Provisioning signing key</string>
+    <string name="mc_signing_key_desc">A PEM public key (EC P-256, RSA or Ed25519). Folder files then apply only with a matching .sig file made by openssl dgst -sha256 -sign; others are refused. Without it, the user approves each folder file.</string>
     <string name="mc_delete_title">Delete files after import</string>
     <string name="mc_delete_desc">Remove provisioning files once imported, so secrets do not stay in shared storage.</string>
     <string name="mc_default_title">Default connection</string>

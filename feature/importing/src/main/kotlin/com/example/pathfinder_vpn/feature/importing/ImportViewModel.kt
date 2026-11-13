@@ -9,6 +9,7 @@ import com.example.pathfinder_vpn.config.importer.ImportPipeline
 import com.example.pathfinder_vpn.config.importer.ProvisioningExporter
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.config.watcher.FolderAccess
+import com.example.pathfinder_vpn.config.watcher.PendingFile
 import com.example.pathfinder_vpn.config.watcher.ProvisioningFolder
 import com.example.pathfinder_vpn.config.watcher.ProvisioningWatcher
 import com.example.pathfinder_vpn.core.database.ImportHistoryRepository
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +50,13 @@ class ImportViewModel @Inject constructor(
     policy: ManagedPolicyRepository,
     history: ImportHistoryRepository,
 ) : ViewModel() {
+    /** Folder files waiting for the user to apply them. */
+    val pending: StateFlow<List<PendingFile>> = folder.pending
+
+    /** The MDM set provisioning_signing_key: folder files need its signature instead of approval. */
+    val signedOnly: StateFlow<Boolean> = policy.policy.map { it.provisioningSigningKey != null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     private val access = MutableStateFlow<FolderAccess>(FolderAccess.None)
     private val busy = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
@@ -68,6 +77,16 @@ class ImportViewModel @Inject constructor(
     fun scanNow() = run {
         val records = folder.scan()
         message.value = if (records.isEmpty()) "No new files in the folder" else "Processed ${records.size} file(s)"
+    }
+
+    fun approve(file: PendingFile) = run {
+        val record = folder.approve(file).firstOrNull { it.fileName == file.name }
+        message.value = record?.let { "${it.fileName}: ${it.status.label()}" } ?: "${file.name} changed or is gone, so it was not applied"
+    }
+
+    fun refuse(file: PendingFile) = run {
+        folder.refuse(file)
+        message.value = "${file.name} was not applied and moved to failed/"
     }
 
     fun usePickedFolder(uri: Uri) = run {

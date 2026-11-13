@@ -19,7 +19,25 @@ the provisioning folder ([Importing](importing.md#provisioning-folder)) or pushe
 ```
 
 Only `"alg": "none"` is supported in this version, so the file holds clear-text keys. It is
-deleted after import by default. Encrypted and signed envelopes are reserved for later.
+deleted after import by default. Encrypted envelopes are reserved for later.
+
+## Signing
+
+Files in the provisioning folder wait for the user to approve them, because any app can write to
+`Documents/`. To have them apply on their own, set the managed key `provisioning_signing_key` to a
+PEM public key and put a detached signature next to each file (`<file>.sig`). Unsigned files and
+bad signatures are then refused and moved to `failed/`.
+
+```sh
+openssl ecparam -name prime256v1 -genkey -noout -out signing-key.pem   # keep it private
+openssl ec -in signing-key.pem -pubout -out signing-public.pem         # paste into provisioning_signing_key
+openssl dgst -sha256 -sign signing-key.pem -out office.vpnconf.json.sig office.vpnconf.json
+```
+
+EC P-256, RSA (SHA-256, PKCS#1 v1.5) and Ed25519 keys work; the `.sig` may be binary, as openssl
+writes it, or Base64. Copy the `.sig` first, then the file. The signature covers the exact bytes, so
+any change to the file needs a new one. Files picked with **Import a file** and the managed
+`provisioning_payload` are not affected.
 
 ## Payload
 

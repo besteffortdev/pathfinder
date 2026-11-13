@@ -7,14 +7,18 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.example.pathfinder_vpn.config.format.ProvisioningParser
+import com.example.pathfinder_vpn.config.format.ProvisioningSignature
+import com.example.pathfinder_vpn.config.format.ProvisioningSummary
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
+import com.example.pathfinder_vpn.core.model.ProfileSource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -22,6 +26,8 @@ import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,6 +43,9 @@ sealed interface FolderAccess {
 
     data object None : FolderAccess
 }
+
+/** A folder file the user has to approve: [changes] says what applying it would do. */
+data class PendingFile(val name: String, val sha256: String, val changes: List<String>)
 
 @Singleton
 class ProvisioningFolder @Inject internal constructor(
@@ -71,6 +80,30 @@ class ProvisioningFolder @Inject internal constructor(
         settings.setProvisioningTreeUri(uri.toString())
     }
 
+    private val pendingFiles = MutableStateFlow<List<PendingFile>>(emptyList())
+
+    /**
+     * Folder files waiting for the user: any app can create files in Documents/ without a
+     * permission, so without the organization's signing key nothing there applies unseen.
+     */
+    val pending: StateFlow<List<PendingFile>> = pendingFiles
+
+    // Content ids (SHA-256) the user decided on; guarded by [mutex].
+    private val approved = mutableSetOf<String>()
+    private val refused = mutableSetOf<String>()
+
+    /** Applies [file] if the folder still holds exactly the content the user saw. */
+    suspend fun approve(file: PendingFile): List<ImportRecord> {
+        mutex.withLock { approved += file.sha256 }
+        return scan()
+    }
+
+    /** Moves [file] to failed/ without applying it. */
+    suspend fun refuse(file: PendingFile): List<ImportRecord> {
+        mutex.withLock { refused += file.sha256 }
+        return scan()
+    }
+
     /** Imports every new provisioning file in the folder. Safe to call from several triggers. */
     suspend fun scan(): List<ImportRecord> = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -81,31 +114,88 @@ class ProvisioningFolder @Inject internal constructor(
                 }.orEmpty()
                 FolderAccess.None -> emptyList()
             }
-            process(entries.filter { ProvisioningParser.isProvisioningFile(it.name) })
+            val signatures = entries.filter { it.name.endsWith(ProvisioningSignature.SUFFIX) }.associateBy { it.name }
+            process(entries.filter { ProvisioningParser.isProvisioningFile(it.name) }, signatures)
         }
     }
 
-    private suspend fun process(candidates: List<Entry>): List<ImportRecord> {
-        if (candidates.isEmpty()) return emptyList()
+    private suspend fun process(candidates: List<Entry>, signatures: Map<String, Entry>): List<ImportRecord> {
+        if (candidates.isEmpty()) {
+            pendingFiles.value = emptyList()
+            return emptyList()
+        }
         // Skip files the MDM is still writing; the next trigger picks them up.
         val sizes = candidates.associateWith { it.size() }
         delay(STABLE_MS)
         val deleteAfter = policy.policy.value.deleteAfterImport ?: settings.settings.first().deleteImportedFiles
-        return candidates.filter { it.size() == sizes[it] }.map { entry ->
+        val signingKey = policy.policy.value.provisioningSigningKey
+        val held = mutableListOf<PendingFile>()
+        val (settled, unsettled) = candidates.partition { it.size() == sizes[it] }
+        val records = settled.mapNotNull { entry ->
+            val signature = signatures[entry.name + ProvisioningSignature.SUFFIX]
             val record = try {
                 if (sizes.getValue(entry) > MAX_BYTES) {
                     pipeline.reject(entry.name, "The file is larger than 1 MB")
                 } else {
-                    pipeline.import(entry.name, entry.read())
+                    val bytes = entry.read()
+                    when (val trust = trust(bytes, signature, signingKey)) {
+                        Trust.Apply -> pipeline.import(entry.name, bytes)
+                        is Trust.Refuse -> pipeline.reject(entry.name, trust.reason)
+                        Trust.Hold -> null.also { held += pendingFile(entry.name, bytes) }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
                 pipeline.reject(entry.name, "The file could not be read: ${e.message}")
             }
-            dispose(entry, record, deleteAfter)
-            record
+            record?.also {
+                dispose(entry, it, deleteAfter)
+                signature?.let { sig -> dispose(sig, it, deleteAfter) }
+            }
         }
+        // Files still being written stay listed until they settle.
+        pendingFiles.value = held + pendingFiles.value.filter { old -> unsettled.any { it.name == old.name } }
+        return records
+    }
+
+    private suspend fun trust(bytes: ByteArray, signature: Entry?, signingKey: String?): Trust {
+        if (signingKey != null) {
+            val key = ProvisioningSignature.publicKey(signingKey)
+                ?: return Trust.Refuse("provisioning_signing_key is not a valid public key, so no folder file can be trusted")
+            val sig = signature ?: return Trust.Refuse("Not signed: your organization only accepts files with a matching .sig file")
+            return if (ProvisioningSignature.verify(bytes, sig.read(), key)) {
+                Trust.Apply
+            } else {
+                Trust.Refuse("The signature does not match the file or your organization's key")
+            }
+        }
+        val id = pipeline.contentId(bytes)
+        return when {
+            refused.remove(id) -> Trust.Refuse("Not applied: you chose not to apply it")
+            approved.remove(id) -> Trust.Apply
+            // Re-delivered content changes nothing; the pipeline records it as a duplicate.
+            pipeline.isLastImport(bytes) -> Trust.Apply
+            else -> Trust.Hold
+        }
+    }
+
+    private fun pendingFile(name: String, bytes: ByteArray): PendingFile {
+        val parsed = ProvisioningParser.parse(bytes.decodeToString(), ProfileSource.FILE_IMPORT, Instant.now())
+        return PendingFile(
+            name = name,
+            sha256 = pipeline.contentId(bytes),
+            changes = parsed.fold(
+                onSuccess = { ProvisioningSummary.describe(it).ifEmpty { listOf("Changes nothing") } },
+                onFailure = { listOf("The file can't be read: ${it.message}") },
+            ),
+        )
+    }
+
+    private sealed interface Trust {
+        data object Apply : Trust
+        data object Hold : Trust
+        data class Refuse(val reason: String) : Trust
     }
 
     private fun dispose(entry: Entry, record: ImportRecord, deleteAfter: Boolean) {
@@ -114,7 +204,9 @@ class ProvisioningFolder @Inject internal constructor(
             when {
                 record.status == ImportStatus.FAILED -> {
                     entry.moveTo(FAILED_DIR, stamped)
-                    entry.writeNote(FAILED_DIR, "$stamped.error.txt", record.errors.joinToString("\n"))
+                    if (!entry.name.endsWith(ProvisioningSignature.SUFFIX)) {
+                        entry.writeNote(FAILED_DIR, "$stamped.error.txt", record.errors.joinToString("\n"))
+                    }
                 }
                 deleteAfter -> entry.delete()
                 else -> entry.moveTo(PROCESSED_DIR, stamped)

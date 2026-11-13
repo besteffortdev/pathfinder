@@ -16,6 +16,7 @@ class OvpnParserTest {
         resolv-retry infinite
         nobind
         persist-tun
+        remote-cert-tls server
         auth-user-pass
         verb 3
         script-security 2
@@ -90,9 +91,20 @@ class OvpnParserTest {
 
     @Test
     fun `a credentials file is replaced by asking`() {
-        val parsed = ok("client\ndev tun\nremote h\nauth-user-pass creds.txt\nmanagement 127.0.0.1 7505\n")
+        val parsed = ok("client\ndev tun\nremote h\nremote-cert-tls server\nauth-user-pass creds.txt\nmanagement 127.0.0.1 7505\n")
         assertEquals(listOf("The username and password file was ignored: enter them in the app instead"), parsed.warnings)
-        assertEquals("client\ndev tun\nremote h\nauth-user-pass\n", parsed.config)
+        assertEquals("client\ndev tun\nremote h\nremote-cert-tls server\nauth-user-pass\n", parsed.config)
+    }
+
+    @Test
+    fun `warns when nothing checks that the certificate is the server's`() {
+        val bare = ok("client\ndev tun\nremote h\n<ca>\nCA\n</ca>\n")
+        assertTrue(bare.warnings.single().startsWith("The server's certificate is only checked against the CA"))
+        listOf("remote-cert-tls server", "verify-x509-name vpn.example.com name", "peer-fingerprint AB:CD").forEach { check ->
+            assertEquals(emptyList<String>(), ok("client\ndev tun\nremote h\n$check\n").warnings, check)
+        }
+        assertEquals(emptyList<String>(), ok("client\ndev tun\nremote h\n<peer-fingerprint>\nAB:CD\n</peer-fingerprint>\n").warnings)
+        assertEquals(emptyList<String>(), ok("dev tun\nremote h\n<secret>\nS\n</secret>\n").warnings)
     }
 
     @Test

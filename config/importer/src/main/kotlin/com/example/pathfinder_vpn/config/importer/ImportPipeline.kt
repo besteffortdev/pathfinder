@@ -103,6 +103,13 @@ class ImportPipeline @Inject internal constructor(
             if (record.status == ImportStatus.DUPLICATE && !recordDuplicate) record else history.add(record)
         }
 
+    /** The content id [import] uses to spot a re-delivered file. */
+    fun contentId(bytes: ByteArray): String = sha256(bytes)
+
+    /** [bytes] are what [source] imported last, so importing them again changes nothing. */
+    suspend fun isLastImport(bytes: ByteArray, source: ProfileSource = ProfileSource.FILE_IMPORT): Boolean =
+        history.lastImportedSha(source) == sha256(bytes)
+
     /** Records a file that never reached the parser (too large, unreadable). */
     suspend fun reject(fileName: String, reason: String, source: ProfileSource = ProfileSource.FILE_IMPORT): ImportRecord =
         history.add(

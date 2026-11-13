@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.config.managed
 
 import com.example.pathfinder_vpn.config.format.FilterParsing
+import com.example.pathfinder_vpn.config.format.ProvisioningSignature
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
@@ -24,6 +25,7 @@ data class ParsedPolicy(val policy: ManagedPolicy, val problems: List<String> = 
 object PolicyParser {
     const val PROVISIONING_PAYLOAD = "provisioning_payload"
     const val PROVISIONING_DIRECTORY = "provisioning_directory"
+    const val PROVISIONING_SIGNING_KEY = "provisioning_signing_key"
     const val DELETE_AFTER_IMPORT = "delete_after_import"
     const val DEFAULT_CONNECT_TARGET = "default_connect_target"
     const val AUTO_CONNECT_ON_BOOT = "auto_connect_on_boot"
@@ -99,6 +101,10 @@ object PolicyParser {
         val directory = string(PROVISIONING_DIRECTORY)?.takeIf {
             it.startsWith("/").also { absolute -> if (!absolute) problems += "$PROVISIONING_DIRECTORY must be an absolute path" }
         }
+        // Kept even when unreadable: the folder then refuses every file rather than trusting all.
+        val signingKey = string(PROVISIONING_SIGNING_KEY)?.also {
+            if (ProvisioningSignature.publicKey(it) == null) problems += "$PROVISIONING_SIGNING_KEY is not a PEM public key (EC, RSA or Ed25519)"
+        }
         // An empty selection would leave nothing to connect with: treat it as "no restriction".
         val protocols = when (val value = values[ALLOWED_PROTOCOLS]) {
             null -> null
@@ -121,6 +127,7 @@ object PolicyParser {
         val policy = ManagedPolicy(
             provisioningPayload = string(PROVISIONING_PAYLOAD),
             provisioningDirectory = directory,
+            provisioningSigningKey = signingKey,
             deleteAfterImport = bool(DELETE_AFTER_IMPORT),
             defaultTarget = target,
             autoConnectOnBoot = bool(AUTO_CONNECT_ON_BOOT) ?: false,

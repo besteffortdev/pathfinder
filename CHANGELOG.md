@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0 (2026-11-13)
+
+### Fixed
+- **Files planted in the provisioning folder**: any app can create files in `Documents/` without a
+  permission, and the app used to apply every `*.vpnconf.json` there silently. A planted file could
+  add a profile and make it the default, send all DNS lookups to its own server or turn off the
+  kill switch. New folder files now wait on **Home → Import** (with a notification) and list what
+  they would change; tap **Apply** or **Don't apply**. Files picked with **Import a file** and the
+  managed `provisioning_payload` are unchanged.
+
+### Added
+- **Managed key `provisioning_signing_key`**: a PEM public key (EC P-256, RSA or Ed25519). Folder
+  files signed with it (`<file>.sig`, from `openssl dgst -sha256 -sign`) apply on their own, and
+  unsigned ones are refused. See the provisioning file reference, "Signing".
+- **OpenVPN import warning** when nothing checks that the server certificate belongs to a server
+  (`remote-cert-tls server`, `verify-x509-name` or `peer-fingerprint`): any other client of the
+  same VPN could then pose as the server.
+- **Security notes** (`docs/security.md`): known VPN client weaknesses (TunnelVision, TunnelCrack,
+  IPv6 and DNS leaks) and where the app stands, Android leaks no app can fix, and bundled library
+  versions.
+
 ## 1.2.0 (2026-11-13)
 
 ### Added
