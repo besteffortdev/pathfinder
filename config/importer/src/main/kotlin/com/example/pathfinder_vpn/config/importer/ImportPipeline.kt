@@ -48,6 +48,7 @@ interface ImportSettingsStore {
     suspend fun setDefaultTarget(target: ConnectTarget)
     suspend fun setKillSwitch(enabled: Boolean)
     suspend fun setDnsFilter(settings: DnsFilterSettings)
+    suspend fun setFirewallBlockByDefault(block: Boolean)
 }
 
 /** The managed allowed_protocols policy, bound by config/managed. */
@@ -213,6 +214,7 @@ class ImportPipeline @Inject internal constructor(
         }
         parsed.killSwitch?.let { settings.setKillSwitch(it) }
         parsed.dnsFilter?.let { settings.setDnsFilter(it) }
+        parsed.firewallBlockByDefault?.let { settings.setFirewallBlockByDefault(it) }
         // A managed payload is the whole desired state: no firewallRules means none.
         val newRules = parsed.firewallRules ?: emptyList<FirewallRule>().takeIf { managed }
         val rulesChanged = newRules?.let { rules.replaceSource(source, it) } ?: 0
@@ -224,7 +226,7 @@ class ImportPipeline @Inject internal constructor(
         val status = when {
             errors.isEmpty() -> ImportStatus.SUCCESS
             accepted.isEmpty() && removed.isEmpty() && acceptedGroups.isEmpty() && removedGroups.isEmpty() &&
-                newRules.isNullOrEmpty() && rulesChanged == 0 && parsed.dnsFilter == null -> ImportStatus.FAILED
+                newRules.isNullOrEmpty() && rulesChanged == 0 && parsed.dnsFilter == null && parsed.firewallBlockByDefault == null -> ImportStatus.FAILED
             else -> ImportStatus.PARTIAL
         }
         return base.copy(
@@ -317,5 +319,6 @@ internal object ImporterModule {
         override suspend fun setDefaultTarget(target: ConnectTarget) = repository.setDefaultTarget(target)
         override suspend fun setKillSwitch(enabled: Boolean) = repository.setKillSwitch(enabled)
         override suspend fun setDnsFilter(settings: DnsFilterSettings) = repository.setDnsFilter(settings)
+        override suspend fun setFirewallBlockByDefault(block: Boolean) = repository.setFirewallBlockByDefault(block)
     }
 }

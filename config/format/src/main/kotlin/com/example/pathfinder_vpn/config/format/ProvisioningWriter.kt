@@ -24,6 +24,7 @@ data class ExportContent(
     val dnsFilter: DnsFilterSettings? = null,
     val defaultTarget: ConnectTarget? = null,
     val killSwitch: Boolean? = null,
+    val firewallBlockByDefault: Boolean? = null,
 )
 
 data class ExportedFile(
@@ -86,6 +87,7 @@ object ProvisioningWriter {
             profiles = profiles.map { json.encodeToJsonElement(it.second) },
             failoverGroups = groups.map { json.encodeToJsonElement(it) },
             firewallRules = rules.takeIf { it.isNotEmpty() }?.map { json.encodeToJsonElement(it) },
+            firewallDefault = content.firewallBlockByDefault?.let { if (it) RuleActionDto.BLOCK else RuleActionDto.ALLOW },
             dnsFilter = content.dnsFilter?.let { json.encodeToJsonElement(dnsFilter(it)) },
             settings = settings,
         )

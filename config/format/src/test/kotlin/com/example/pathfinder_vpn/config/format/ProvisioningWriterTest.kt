@@ -107,6 +107,7 @@ class ProvisioningWriterTest {
         dnsFilter = DnsFilterSettings(true, DnsFilterSettings.Mode.LOCAL_BLOCKLIST, blocklistUrls = listOf("https://lists.example.com/hosts"), denylist = listOf("ads.example.net"), blockDoh = true),
         defaultTarget = ConnectTarget.Group("auto"),
         killSwitch = true,
+        firewallBlockByDefault = true,
     )
 
     private fun parse(text: String): ParsedProvisioning {
@@ -134,6 +135,7 @@ class ProvisioningWriterTest {
         assertEquals(content.dnsFilter, parsed.dnsFilter)
         assertEquals(ConnectTarget.Group("auto"), parsed.defaultTarget)
         assertEquals(true, parsed.killSwitch)
+        assertEquals(true, parsed.firewallBlockByDefault)
         assertEquals(Triple(5, 1, 1), Triple(file.profiles, file.groups, file.rules))
     }
 

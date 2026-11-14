@@ -68,6 +68,7 @@ object ProvisioningSummary {
         parsed.killSwitch?.let { add("Turns the kill switch ${if (it) "on" else "off"}") }
         parsed.dnsFilter?.let { add(dnsFilter(it)) }
         parsed.firewallRules?.let { add("Replaces the firewall rules from files with ${count(it.size, "rule")}") }
+        parsed.firewallBlockByDefault?.let { add(if (it) "Makes the firewall block everything no rule allows" else "Makes the firewall allow everything no rule blocks") }
     }
 
     private fun dnsFilter(f: DnsFilterSettings): String = when {

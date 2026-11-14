@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.database.FirewallRuleRepository
+import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.effectiveFirewallBlockByDefault
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
@@ -40,6 +42,10 @@ data class FirewallUiState(
     /** In evaluation order: organization, provisioning file, then the user's. */
     val rules: List<FirewallRule> = emptyList(),
     val apps: Map<String, String> = emptyMap(),
+    /** Traffic no rule matches is blocked. */
+    val blockByDefault: Boolean = false,
+    /** The organization set [blockByDefault]: the switch is locked. */
+    val blockByDefaultLocked: Boolean = false,
 )
 
 /** Design section 7.4: rules apply to traffic inside the VPN at once, without reconnecting. */
@@ -47,16 +53,19 @@ data class FirewallUiState(
 class FirewallViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: FirewallRuleRepository,
+    private val settings: SettingsRepository,
     policy: ManagedPolicyRepository,
 ) : ViewModel() {
     private val apps = MutableStateFlow<List<AppChoice>>(emptyList())
     val appChoices: StateFlow<List<AppChoice>> = apps
 
-    val state: StateFlow<FirewallUiState> = combine(repository.observeAll(), policy.policy, apps) { stored, managed, installed ->
+    val state: StateFlow<FirewallUiState> = combine(repository.observeAll(), policy.policy, apps, settings.settings) { stored, managed, installed, user ->
         val order = listOf(ProfileSource.MANAGED_CONFIG, ProfileSource.FILE_IMPORT, ProfileSource.USER)
         FirewallUiState(
             rules = (managed.firewallRules + stored).sortedWith(compareBy<FirewallRule> { order.indexOf(it.source) }.thenBy { it.priority }),
             apps = installed.associate { it.packageName to it.label },
+            blockByDefault = effectiveFirewallBlockByDefault(user, managed),
+            blockByDefaultLocked = managed.firewallBlockByDefault != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FirewallUiState())
 
@@ -105,6 +114,10 @@ class FirewallViewModel @Inject constructor(
             repository.upsert(rule)
             _draft.value = null
         }
+    }
+
+    fun setBlockByDefault(block: Boolean) {
+        if (!state.value.blockByDefaultLocked) viewModelScope.launch { settings.setFirewallBlockByDefault(block) }
     }
 
     fun setEnabled(rule: FirewallRule, enabled: Boolean) {

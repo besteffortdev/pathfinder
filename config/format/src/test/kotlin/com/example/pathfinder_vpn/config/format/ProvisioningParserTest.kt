@@ -255,6 +255,9 @@ class ProvisioningParserTest {
         // An empty list is "no rules from files", absent is "leave them".
         assertEquals(emptyList<FirewallRule>(), parse(payload(""""firewallRules":[]""")).getOrThrow().firewallRules)
         assertEquals(null, parse(payload(""""profiles":[]""")).getOrThrow().firewallRules)
+        assertEquals(true, parse(payload(""""firewallDefault":"block"""")).getOrThrow().firewallBlockByDefault)
+        assertEquals(false, parse(payload(""""firewallDefault":"allow"""")).getOrThrow().firewallBlockByDefault)
+        assertEquals(null, parse(payload(""""profiles":[]""")).getOrThrow().firewallBlockByDefault)
         assertEquals(
             ParsedRules(emptyList(), listOf("firewall_rules must be a JSON array of rules")),
             FilterParsing.parseRules("{}", ProfileSource.MANAGED_CONFIG),

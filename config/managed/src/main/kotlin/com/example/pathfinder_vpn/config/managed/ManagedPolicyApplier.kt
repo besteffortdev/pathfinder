@@ -23,6 +23,7 @@ import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
 import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
+import com.example.pathfinder_vpn.core.model.effectiveFirewallBlockByDefault
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import com.example.pathfinder_vpn.tunnel.orchestrator.DefaultTargetSource
 import com.example.pathfinder_vpn.tunnel.orchestrator.TunnelPolicy
@@ -152,7 +153,11 @@ internal class ManagedFilterPolicy @Inject constructor(
     repository: ManagedPolicyRepository,
 ) : FilterPolicySource {
     override val policy: Flow<FilterPolicy> = combine(settings.settings, rules.observeAll(), repository.policy) { user, stored, managed ->
-        filterPolicy(effectiveDnsFilter(user.dnsFilter, managed), effectiveRules(stored, managed.firewallRules))
+        filterPolicy(
+            effectiveDnsFilter(user.dnsFilter, managed),
+            effectiveRules(stored, managed.firewallRules),
+            blockByDefault = effectiveFirewallBlockByDefault(user, managed),
+        )
     }.distinctUntilChanged()
 }
 

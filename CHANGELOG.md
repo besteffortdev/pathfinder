@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0 (2026-11-13)
+
+### Added
+- **Block everything else** (**Settings → Firewall**, top of the screen): only traffic an *Allow*
+  rule matches gets through, and new incoming connections are dropped. DNS lookups to the VPN's
+  DNS servers and the app's own connections (health checks, DNS over HTTPS, blocklist updates)
+  still work; a *Ping* health check needs an *Allow* rule. Changing it reconnects. Provisioning
+  files set it with `firewallDefault` (`allow` / `block`); the managed key `firewall_default`
+  locks it.
+
 ## 1.7.0 (2026-11-13)
 
 ### Added

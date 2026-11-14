@@ -49,6 +49,8 @@ data class AppSettings(
     val appliedManagedDefault: String? = null,
     /** Ad blocking (design section 7.3); a provisioning file's dnsFilter replaces it. */
     val dnsFilter: DnsFilterSettings = DnsFilterSettings(),
+    /** Firewall: block what no rule allows; a provisioning file's firewallDefault sets it. */
+    val firewallBlockByDefault: Boolean = false,
     val appLock: AppLockMode = AppLockMode.OFF,
     /** Connect or disconnect by network (Settings → Automatic connection). */
     val networkRules: NetworkRules = NetworkRules(),

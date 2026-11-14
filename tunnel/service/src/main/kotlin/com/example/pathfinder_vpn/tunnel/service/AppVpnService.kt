@@ -95,6 +95,8 @@ class AppVpnService : VpnService(), HostTun {
     @Inject internal lateinit var networks: ConnectivityNetworkMonitor
     /** The filter the current tun was built with; null without a tun or on the blocking tun. Guarded by this. */
     private var appliedFilter: FilterPolicy? = null
+    /** The DNS servers of the filtered tun, which lookups may reach when the firewall blocks by default. */
+    private var filterDns: List<String> = emptyList()
     @Volatile private var latestFilter: FilterPolicy? = null
     @Volatile private var foreground = false
 
@@ -213,6 +215,7 @@ class AppVpnService : VpnService(), HostTun {
             tun?.close()
             tun = fd
             appliedFilter = if (filtered) filter else null
+            if (filtered) filterDns = dns
             reportSystemVpn()
             if (!filtered) {
                 // The kill switch's tun: answer the engines' own lookups, drop everything else.
@@ -227,12 +230,14 @@ class AppVpnService : VpnService(), HostTun {
             )
             pipeline = packets
             packets.start()
-            Log.i(TAG, "Packet filter on: ${filter.rules.size} rules, DNS ${if (filter.dohUrl != null) "over HTTPS" else "as configured"}")
+            Log.i(TAG, "Packet filter on: ${filter.rules.size} rules${if (filter.blockByDefault) ", block by default" else ""}, DNS ${if (filter.dohUrl != null) "over HTTPS" else "as configured"}")
             return packets.engineEnd
         }
     }
 
-    private fun compile(filter: FilterPolicy, blocklist: DomainSet) = CompiledPolicy(filter, blocklist) { pkg ->
+    private fun compile(filter: FilterPolicy, blocklist: DomainSet) = CompiledPolicy(
+        filter, blocklist, ownUid = Process.myUid(), dnsServers = filterDns,
+    ) { pkg ->
         try {
             packageManager.getPackageUid(pkg, 0)
         } catch (_: PackageManager.NameNotFoundException) {

@@ -46,8 +46,10 @@ class ImportPipelineTest {
         override suspend fun setDefaultTarget(target: ConnectTarget) { defaultTarget = target }
         override suspend fun setKillSwitch(enabled: Boolean) { killSwitch = enabled }
         override suspend fun setDnsFilter(settings: DnsFilterSettings) { dnsFilter = settings }
+        override suspend fun setFirewallBlockByDefault(block: Boolean) { blockByDefault = block }
     }
     private var dnsFilter: DnsFilterSettings? = null
+    private var blockByDefault: Boolean? = null
     private val rules = FakeRules()
     private val wireGuardOnly = EngineRegistry(mapOf(Protocol.WIREGUARD to StubEngine))
     private var allowed: Set<Protocol> = Protocol.entries.toSet()
@@ -264,12 +266,13 @@ class ImportPipelineTest {
 
         val first = pipeline.import(
             "a.vpnconf.json",
-            withRules("""[{"id":"r1","action":"block","destination":"ads.example"},{"id":"r2","action":"allow","ports":"443"}]""", ""","dnsFilter":{"upstream":["1.1.1.2"]}"""),
+            withRules("""[{"id":"r1","action":"block","destination":"ads.example"},{"id":"r2","action":"allow","ports":"443"}]""", ""","dnsFilter":{"upstream":["1.1.1.2"]},"firewallDefault":"block""""),
         )
         assertEquals(ImportStatus.SUCCESS, first.status)
         assertEquals(setOf("mine", "r1", "r2"), rules.all.keys)
         assertEquals(ProfileSource.FILE_IMPORT, rules.all.getValue("r1").source)
         assertEquals(DnsFilterSettings(enabled = true, upstream = listOf("1.1.1.2")), dnsFilter)
+        assertEquals(true, blockByDefault)
 
         pipeline.import("b.vpnconf.json", withRules("""[{"id":"r2","action":"block"}]"""))
         assertEquals(setOf("mine", "r2"), rules.all.keys)

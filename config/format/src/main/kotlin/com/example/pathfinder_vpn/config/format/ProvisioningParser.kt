@@ -50,6 +50,8 @@ data class ParsedProvisioning(
     val killSwitch: Boolean? = null,
     /** Null: the file has no firewallRules, leave the stored ones. Otherwise this source's rules (bad ones left out). */
     val firewallRules: List<FirewallRule>? = null,
+    /** firewallDefault: sets the user's "block by default" switch, which the managed policy may still override. */
+    val firewallBlockByDefault: Boolean? = null,
     /** Replaces the user's DNS filter settings. */
     val dnsFilter: DnsFilterSettings? = null,
     /** Per item: one bad profile does not block the others. */
@@ -174,6 +176,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             },
             killSwitch = payload.settings?.killSwitch,
             firewallRules = rules?.rules,
+            firewallBlockByDefault = payload.firewallDefault?.let { it == RuleActionDto.BLOCK },
             dnsFilter = dnsFilter,
             errors = errors,
             warnings = warnings.toList(),

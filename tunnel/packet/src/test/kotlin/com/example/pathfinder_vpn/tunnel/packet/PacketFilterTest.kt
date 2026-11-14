@@ -301,6 +301,53 @@ class PacketFilterTest {
     }
 
     @Test
+    fun `blocking by default passes only allowed traffic, lookups to the tun's DNS and this app's own connections`() {
+        val ownUid = 10_999
+        val policy = FilterPolicy(blockByDefault = true, rules = listOf(rule("web", ALLOW) { copy(appPackage = "com.example.browser") }))
+        val f = PacketFilter(CompiledPolicy(policy, DomainSet.EMPTY, ownUid, listOf("10.0.0.1")) { apps[it] }, uids, now = { clock })
+        assertTrue(policy.usesPacketFilter)
+
+        val browser = ip4("10.0.0.2", "93.184.216.34", Proto.TCP, tcp(40000, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(browser, browser.size))
+
+        owner = 10_200 // the game: no rule
+        val game = ip4("10.0.0.2", "93.184.216.34", Proto.TCP, tcp(40001, 443, PacketView.TCP_SYN))
+        f.outbound(game, game.size).reply() // a reset
+        val gameUdp = ip4("10.0.0.2", "93.184.216.34", Proto.UDP, udp(40002, 3478, ByteArray(20)))
+        assertEquals(Verdict.Drop, f.outbound(gameUdp, gameUdp.size))
+
+        // Any app may ask the tun's DNS, but no other server.
+        val lookup = query("example.com")
+        assertEquals(Verdict.Forward, f.outbound(lookup, lookup.size))
+        val otherDns = ip4("10.0.0.2", "8.8.8.8", Proto.UDP, udp(40003, 53, dnsQuery(1, "example.com", Dns.TYPE_A)))
+        assertEquals(Verdict.Drop, f.outbound(otherDns, otherDns.size))
+
+        owner = ownUid // health checks, DoH
+        val own = ip4("10.0.0.2", "1.1.1.1", Proto.TCP, tcp(40004, 443, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(own, own.size))
+
+        val ping = ip4("10.0.0.2", "93.184.216.34", Proto.ICMP, TestPackets.icmpEcho(request = true))
+        assertEquals(Verdict.Drop, f.outbound(ping, ping.size))
+
+        // New connections from outside are dropped; replies still arrive.
+        val synIn = ip4("198.51.100.1", "10.0.0.2", Proto.TCP, tcp(5555, 22, PacketView.TCP_SYN))
+        assertEquals(Verdict.Drop, f.inbound(synIn, synIn.size))
+        val synAck = ip4("93.184.216.34", "10.0.0.2", Proto.TCP, tcp(443, 40000, PacketView.TCP_SYN or PacketView.TCP_ACK))
+        assertEquals(Verdict.Forward, f.inbound(synAck, synAck.size))
+        val dnsReply = ip4("10.0.0.1", "10.0.0.2", Proto.UDP, udp(53, 40000, dnsResponse(0x1234, "example.com", "203.0.113.7")))
+        assertEquals(Verdict.Forward, f.inbound(dnsReply, dnsReply.size))
+    }
+
+    @Test
+    fun `turning on blocking by default applies to running flows`() {
+        val f = filter(FilterPolicy())
+        val any = ip4("10.0.0.2", "93.184.216.34", Proto.UDP, udp(40002, 3478, ByteArray(20)))
+        assertEquals(Verdict.Forward, f.outbound(any, any.size))
+        f.policy = CompiledPolicy(FilterPolicy(blockByDefault = true), DomainSet.EMPTY, 10_999) { null }
+        assertEquals(Verdict.Drop, f.outbound(any, any.size))
+    }
+
+    @Test
     fun `a new policy judges existing flows again`() {
         val f = filter(FilterPolicy(rules = listOf(rule("x", ALLOW))))
         val packet = ip4("10.0.0.2", "192.0.2.1", Proto.TCP, tcp(40000, 80, PacketView.TCP_ACK))

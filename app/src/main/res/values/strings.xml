@@ -174,6 +174,18 @@
     <string name="mc_dns_block_doh_desc">While ad blocking is on, also block well-known DNS-over-HTTPS servers so apps can\'t resolve around the filter. user: the user\'s switch.</string>
     <string name="mc_firewall_rules_title">Firewall rules</string>
     <string name="mc_firewall_rules_desc">A JSON array of rules in the provisioning file format, e.g. [{\"id\":\"no-telemetry\",\"action\":\"block\",\"destination\":\"telemetry.example.com\"}]. Evaluated before every other rule; the user cannot change them.</string>
+    <string name="mc_firewall_default_title">Firewall default</string>
+    <string name="mc_firewall_default_desc">What happens to traffic inside the VPN that no firewall rule matches. Block: only what a rule allows gets through (DNS lookups and this app\'s own connections excepted). Allow and Block lock the user\'s switch.</string>
+    <string-array name="mc_firewall_default_entries">
+        <item>Let the user choose</item>
+        <item>Block</item>
+        <item>Allow</item>
+    </string-array>
+    <string-array name="mc_firewall_default_values" translatable="false">
+        <item>user</item>
+        <item>block</item>
+        <item>allow</item>
+    </string-array>
 
     <!-- Launcher names of the discreet icons (activity-aliases in the manifest). -->
     <string name="icon_calculator">Calculator</string>

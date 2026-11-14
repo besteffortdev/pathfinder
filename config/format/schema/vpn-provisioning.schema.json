@@ -49,6 +49,10 @@
           "type": "array", "items": { "$ref": "#/$defs/firewallRule" },
           "description": "Replaces every rule earlier files imported (an empty list removes them). Leave it out to keep them. Rules from files are locked; managed rules are evaluated first, user rules last."
         },
+        "firewallDefault": {
+          "enum": ["allow", "block"],
+          "description": "What happens to traffic that no firewall rule matches. block: only what a rule allows gets through (lookups to the VPN's DNS and the app's own connections excepted). Sets the user's switch; the managed firewall_default key wins. Leave it out to keep the user's choice."
+        },
         "dnsFilter": { "$ref": "#/$defs/dnsFilter" },
         "settings": { "$ref": "#/$defs/settings" }
       }
@@ -57,7 +61,7 @@
       "type": "object",
       "required": ["id", "action"],
       "additionalProperties": false,
-      "description": "The first matching rule decides; traffic no rule matches is allowed.",
+      "description": "The first matching rule decides; traffic no rule matches is allowed, or blocked with firewallDefault: block.",
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
         "enabled": { "type": "boolean", "default": true },

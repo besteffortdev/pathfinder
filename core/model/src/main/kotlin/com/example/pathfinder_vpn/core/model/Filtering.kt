@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * One firewall rule (design section 7.4), enforced by the packet filter. The first matching rule
- * decides; nothing matching means allow. Admin rules (file, managed) come first and are locked.
+ * decides; nothing matching means allow (or block, with [FilterPolicy.blockByDefault]). Admin rules (file, managed) come first and are locked.
  */
 data class FirewallRule(
     val id: String,
@@ -187,9 +187,11 @@ data class FilterPolicy(
     val dnsServers: List<String> = emptyList(),
     /** Answer lookups of well-known DoH servers as blocked (the configured [dohUrl] excepted). */
     val blockDoh: Boolean = false,
+    /** Block what no rule matches (this app's own connections and lookups to the tun's DNS excepted). */
+    val blockByDefault: Boolean = false,
 ) {
     /** Nothing to do per packet: the engine can have the tun itself. */
-    val usesPacketFilter: Boolean get() = rules.isNotEmpty() || blockLists || denylist.isNotEmpty() || dohUrl != null || blockDoh
+    val usesPacketFilter: Boolean get() = rules.isNotEmpty() || blockByDefault || blockLists || denylist.isNotEmpty() || dohUrl != null || blockDoh
 }
 
 fun effectiveDnsFilter(user: DnsFilterSettings, policy: ManagedPolicy): DnsFilterSettings {
@@ -214,8 +216,8 @@ fun effectiveRules(stored: List<FirewallRule>, managed: List<FirewallRule>): Lis
         .sortedWith(compareBy<FirewallRule> { order.indexOf(it.source) }.thenBy { it.priority })
 }
 
-fun filterPolicy(dns: DnsFilterSettings, rules: List<FirewallRule>): FilterPolicy {
-    if (!dns.enabled) return FilterPolicy(rules = rules)
+fun filterPolicy(dns: DnsFilterSettings, rules: List<FirewallRule>, blockByDefault: Boolean = false): FilterPolicy {
+    if (!dns.enabled) return FilterPolicy(rules = rules, blockByDefault = blockByDefault)
     val (urls, addresses) = dns.upstream.map(String::trim).filter(String::isNotEmpty).partition { it.startsWith("https://") }
     val local = dns.mode == DnsFilterSettings.Mode.LOCAL_BLOCKLIST
     return FilterPolicy(
@@ -227,5 +229,6 @@ fun filterPolicy(dns: DnsFilterSettings, rules: List<FirewallRule>): FilterPolic
         dohUrl = urls.firstOrNull(),
         dnsServers = addresses.filter { IpBytes.parse(it) != null },
         blockDoh = dns.blockDoh,
+        blockByDefault = blockByDefault,
     )
 }

@@ -56,6 +56,7 @@ class PolicyParserTest {
                 "dns_filter_upstream" to "1.1.1.2, 2606:4700:4700::1112",
                 "dns_blocklist_urls" to "https://lists.example.com/hosts.txt",
                 "firewall_rules" to """[{"id":"t","action":"block","destination":"telemetry.example.com"}]""",
+                "firewall_default" to "block",
             ),
         )
         val expected = ManagedPolicy(
@@ -88,6 +89,7 @@ class PolicyParserTest {
             dnsBlockDoh = true,
             dnsFilterUpstream = listOf("1.1.1.2", "2606:4700:4700::1112"),
             dnsBlocklistUrls = listOf("https://lists.example.com/hosts.txt"),
+            firewallBlockByDefault = true,
             firewallRules = listOf(
                 FirewallRule("t", action = FirewallRule.Action.BLOCK, destination = "telemetry.example.com", source = ProfileSource.MANAGED_CONFIG),
             ),

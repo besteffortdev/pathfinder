@@ -2,89 +2,47 @@ package com.example.pathfinder_vpn.feature.firewall
 
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.clickable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Column
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.FlowRow
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxSize
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.heightIn
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.padding
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.lazy.LazyColumn
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.lazy.items
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.rememberScrollState
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.selectable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.text.KeyboardOptions
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.verticalScroll
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.AlertDialog
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.HorizontalDivider
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.MaterialTheme
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.OutlinedTextField
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.RadioButton
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Scaffold
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.Text
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.TextButton
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.Composable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.getValue
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.mutableStateOf
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.remember
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.setValue
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Alignment
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.Modifier
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.semantics.Role
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.text.input.KeyboardType
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.ui.unit.dp
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.FirewallRule
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.FirewallRule.Action
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.FirewallRule.Direction
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.FirewallRule.L4
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.ProfileSource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,9 +65,11 @@ fun FirewallScreen(onBack: () -> Unit, viewModel: FirewallViewModel = hiltViewMo
             item {
                 Note(
                     "Rules apply to traffic inside the VPN while it is connected, and take effect at once. " +
-                        "The first matching rule decides; traffic no rule matches is allowed. " +
+                        "The first matching rule decides. " +
                         "Host names match the addresses DNS answered for them, including subdomains.",
                 )
+                BlockByDefaultRow(state.blockByDefault, state.blockByDefaultLocked, viewModel::setBlockByDefault)
+                HorizontalDivider()
                 if (state.rules.isEmpty()) Note("No rules yet.")
             }
             items(state.rules, key = { it.source.name + it.id }) { rule ->
@@ -119,6 +79,30 @@ fun FirewallScreen(onBack: () -> Unit, viewModel: FirewallViewModel = hiltViewMo
         }
     }
     draft?.let { RuleEditor(it, apps, viewModel::change, viewModel::save, viewModel::cancel, viewModel::delete) }
+}
+
+@Composable
+private fun BlockByDefaultRow(block: Boolean, locked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = !locked) { onChange(!block) }.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Block everything else", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (block) {
+                    "Only traffic an Allow rule matches gets through. DNS lookups and this app's own " +
+                        "connections still work. Ping health checks need an Allow rule."
+                } else {
+                    "Off: traffic no rule matches is allowed."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (locked) Text("Set by your organization", style = MaterialTheme.typography.bodySmall)
+        }
+        PathfinderSwitch(checked = block, onCheckedChange = if (locked) null else onChange, enabled = !locked)
+    }
 }
 
 @Composable

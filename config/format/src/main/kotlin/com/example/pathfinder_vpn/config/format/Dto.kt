@@ -34,6 +34,8 @@ internal class PayloadDto(
     val failoverGroups: List<JsonElement> = emptyList(),
     /** Null: leave the rules alone. A list, even empty, replaces the rules from this source. */
     val firewallRules: List<JsonElement>? = null,
+    /** What no rule matches: "allow" or "block". Null: leave the user's switch. */
+    val firewallDefault: RuleActionDto? = null,
     /** Decoded on its own, so a mistake there does not reject the profiles. */
     val dnsFilter: JsonElement? = null,
     val settings: SettingsDto? = null,

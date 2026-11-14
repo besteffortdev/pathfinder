@@ -35,6 +35,7 @@ class ProvisioningExporter @Inject internal constructor(
             dnsFilter = user.dnsFilter,
             defaultTarget = user.defaultTarget,
             killSwitch = user.killSwitch,
+            firewallBlockByDefault = user.firewallBlockByDefault,
         )
         return ProvisioningWriter.write(content) { values[it] }
     }

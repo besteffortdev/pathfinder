@@ -203,4 +203,12 @@
         android:restrictionType="string"
         android:title="@string/mc_firewall_rules_title"
         android:description="@string/mc_firewall_rules_desc" />
+    <restriction
+        android:key="firewall_default"
+        android:restrictionType="choice"
+        android:defaultValue="user"
+        android:entries="@array/mc_firewall_default_entries"
+        android:entryValues="@array/mc_firewall_default_values"
+        android:title="@string/mc_firewall_default_title"
+        android:description="@string/mc_firewall_default_desc" />
 </restrictions>

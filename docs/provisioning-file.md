@@ -1,3 +1,4 @@
+| `firewallDefault` | `"allow"` or `"block"` | What happens to traffic no rule matches. `block` lets only what an `allow` rule matches through (DNS lookups to the VPN's DNS servers and the app's own connections excepted). Sets the user's **Block everything else** switch; the managed `firewall_default` key wins. Leave it out to keep the user's choice. |
 # Provisioning file reference
 
 A provisioning file is a JSON document named `*.vpnconf.json`. The same document can be placed in

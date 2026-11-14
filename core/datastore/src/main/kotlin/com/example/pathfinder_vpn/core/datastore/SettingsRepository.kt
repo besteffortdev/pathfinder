@@ -35,6 +35,7 @@ private val HIDE_LAUNCHER = booleanPreferencesKey("hide_launcher_icon")
 private val DNS_FILTER = stringPreferencesKey("dns_filter")
 private val APP_LOCK = stringPreferencesKey("app_lock")
 private val NETWORK_RULES = stringPreferencesKey("network_rules")
+private val FIREWALL_BLOCK_BY_DEFAULT = booleanPreferencesKey("firewall_block_by_default")
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 @Singleton
@@ -55,6 +56,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             appliedManagedKillSwitch = prefs[APPLIED_MANAGED_KILL_SWITCH],
             dnsFilter = prefs[DNS_FILTER]?.let { runCatching { json.decodeFromString(DnsFilterSettings.serializer(), it) }.getOrNull() }
                 ?: DnsFilterSettings(),
+            firewallBlockByDefault = prefs[FIREWALL_BLOCK_BY_DEFAULT] ?: false,
             appLock = AppLockMode.entries.firstOrNull { it.name == prefs[APP_LOCK] } ?: AppLockMode.OFF,
             networkRules = prefs[NETWORK_RULES]?.let { runCatching { json.decodeFromString(NetworkRules.serializer(), it) }.getOrNull() }
                 ?: NetworkRules(),
@@ -63,6 +65,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setNetworkRules(rules: NetworkRules) {
         context.dataStore.edit { it[NETWORK_RULES] = json.encodeToString(NetworkRules.serializer(), rules) }
+    }
+
+    suspend fun setFirewallBlockByDefault(block: Boolean) {
+        context.dataStore.edit { it[FIREWALL_BLOCK_BY_DEFAULT] = block }
     }
 
     suspend fun setDnsFilter(settings: DnsFilterSettings) {

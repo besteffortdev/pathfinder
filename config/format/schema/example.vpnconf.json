@@ -67,6 +67,7 @@
         "policy": { "connectTimeoutSec": 15, "healthCheck": { "type": "http", "url": "https://connectivity.example.com/204" }, "failBack": true }
       }
     ],
+    "firewallDefault": "allow",
     "firewallRules": [
       { "id": "block-telemetry", "action": "block", "destination": "telemetry.example.com", "priority": 10 },
       { "id": "browser-no-quic", "action": "block", "appPackage": "com.android.chrome", "protocol": "udp", "ports": "443", "priority": 20 }

@@ -51,6 +51,7 @@ object PolicyParser {
     const val DNS_BLOCKLIST_URLS = "dns_blocklist_urls"
     const val DNS_BLOCK_DOH = "dns_block_doh"
     const val FIREWALL_RULES = "firewall_rules"
+    const val FIREWALL_DEFAULT = "firewall_default"
     const val AUTO_CONNECT_UNTRUSTED_WIFI = "auto_connect_untrusted_wifi"
     const val AUTO_CONNECT_MOBILE_DATA = "auto_connect_mobile_data"
     const val DISCONNECT_ON_TRUSTED_WIFI = "disconnect_on_trusted_wifi"
@@ -68,6 +69,7 @@ object PolicyParser {
     private val ICONS = AppIcon.entries.associateBy { it.name.lowercase() }
     private val ON_OFF = mapOf("on" to true, "off" to false)
     private val VISIBILITY = mapOf("hide" to true, "show" to false)
+    private val FIREWALL_DEFAULTS = mapOf("block" to true, "allow" to false)
     private val APP_LOCKS = mapOf("off" to AppLockMode.OFF, "changes" to AppLockMode.CHANGES, "open" to AppLockMode.OPEN)
     private val KILL_SWITCHES = mapOf("off" to KillSwitchMode.OFF, "on" to KillSwitchMode.ON, "on_locked" to KillSwitchMode.ON_LOCKED)
     private val APP_MODES = mapOf(
@@ -165,6 +167,7 @@ object PolicyParser {
             trustedWifiSsids = string(TRUSTED_WIFI_SSIDS)?.split(',', '\n')?.map { it.trim() }?.filter { it.isNotEmpty() }
                 ?.filter { (it.toByteArray().size <= 32).also { ok -> if (!ok) problems += "$TRUSTED_WIFI_SSIDS: '$it' is longer than 32 bytes" } }
                 ?.takeIf { it.isNotEmpty() },
+            firewallBlockByDefault = choice(FIREWALL_DEFAULT, FIREWALL_DEFAULTS),
             firewallRules = string(FIREWALL_RULES)?.let { text ->
                 FilterParsing.parseRules(text, ProfileSource.MANAGED_CONFIG).also { problems += it.errors.map { e -> "$FIREWALL_RULES: $e" } }.rules
             }.orEmpty(),

@@ -16,6 +16,10 @@ fun interface UidResolver {
 class CompiledPolicy(
     val source: FilterPolicy,
     blocklist: DomainSet,
+    /** With [FilterPolicy.blockByDefault]: this app's uid, whose own connections (health checks, DoH) still pass. */
+    internal val ownUid: Int = -1,
+    /** With [FilterPolicy.blockByDefault]: the tun's DNS servers, which lookups (port 53) may still reach. */
+    dnsServers: List<String> = emptyList(),
     /** Package name -> uid, or null when the app is not installed (its rules then match nothing). */
     uidOf: (String) -> Int?,
 ) {
@@ -49,6 +53,10 @@ class CompiledPolicy(
     }
     internal val outboundRules = rules.filter { !it.inbound }
     internal val inboundRules = rules.filter { it.inbound }
+    internal val blockByDefault = source.blockByDefault
+    internal val judgesOutbound = outboundRules.isNotEmpty() || blockByDefault
+    internal val judgesInbound = inboundRules.isNotEmpty() || blockByDefault
+    internal val dnsAddresses: AddressSet = if (blockByDefault) AddressSet.of(dnsServers) else AddressSet.EMPTY
     internal val needsUid = rules.any { it.uid >= 0 }
     internal val needsNames = rules.any { it.host != null }
 
@@ -165,11 +173,11 @@ class PacketFilter(
         val p = outView
         if (!p.parse(buf, length)) return Verdict.Forward
         val policy = policy
-        if (policy.inboundRules.isNotEmpty() && p.hasPorts) {
+        if (policy.judgesInbound && p.hasPorts) {
             if (started.size > MAX_FLOWS) started.clear()
             started[flowKey(p, outbound = true)] = 0L
         }
-        if (policy.outboundRules.isNotEmpty()) {
+        if (policy.judgesOutbound) {
             when (decide(p, policy, outbound = true)) {
                 Decision.ALLOW -> Unit
                 Decision.BLOCK -> {
@@ -210,7 +218,7 @@ class PacketFilter(
         if (policy.needsNames && p.protocol == Proto.UDP && p.srcPort == 53 && p.udpPayload >= 0) {
             remember(buf, p.udpPayload, p.udpPayloadLength)
         }
-        if (policy.inboundRules.isNotEmpty() && isNewInbound(p) && decide(p, policy, outbound = false) != Decision.ALLOW) {
+        if (policy.judgesInbound && isNewInbound(p) && decide(p, policy, outbound = false) != Decision.ALLOW) {
             dropped++
             return Verdict.Drop
         }
@@ -255,6 +263,7 @@ class PacketFilter(
         var uid = UNKNOWN
         var hostNames: Set<String>? = null
         var verdict = true
+        var matched = false
         for (rule in rules) {
             if (rule.protocols != null && p.protocol !in rule.protocols) continue
             if (rule.ports != null && (!p.hasPorts || rule.ports.none { remotePort in it })) continue
@@ -271,7 +280,22 @@ class PacketFilter(
                 if (uid != rule.uid) continue
             }
             verdict = !rule.block
+            matched = true
             break
+        }
+        if (!matched && policy.blockByDefault) {
+            verdict = false
+            if (outbound) {
+                // Lookups to the tun's DNS, so name rules and DoH keep working.
+                if (remotePort == 53 && p.hasPorts && policy.dnsAddresses.contains(key.remoteHi, key.remoteLo)) {
+                    verdict = true
+                } else if (policy.ownUid >= 0) {
+                    // This app's own traffic: health checks, DoH, blocklist downloads.
+                    if (uid == UNKNOWN) uid = lookUpUid(p, outbound)
+                    if (uid == -1 && p.hasPorts && ownerLookupsWork && stillWaiting(key)) return Decision.WAIT
+                    verdict = uid == policy.ownUid
+                }
+            }
         }
         if (uid >= 0) {
             ownerLookupsWork = true

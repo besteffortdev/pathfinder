@@ -1,3 +1,4 @@
+| `firewall_default` | choice | `user` (default), `block`, `allow` | What happens to traffic no rule matches. `block`: only what an *Allow* rule matches gets through (DNS lookups to the VPN's DNS servers and the app's own connections excepted). `block` and `allow` lock the user's switch. |
 # Managed configuration (MDM)
 
 Pathfinder VPN reads Android **managed configurations** (app restrictions). Any EMM that

@@ -111,9 +111,22 @@ filter. Changes apply live; a new DNS server makes the connection restart.
 | Destination | An IP address, a range (`10.0.0.0/8`) or a host name (subdomains included). Empty: anywhere. |
 | Ports | `443`, `8000-8100`, or a comma-separated list. |
 
-The **first matching rule** decides; traffic that matches no rule is allowed. Your organization's
+The **first matching rule** decides; traffic that matches no rule is allowed, unless
+**Block everything else** is on. Your organization's
 rules come first, then a provisioning file's, then yours. Those from your organization or a
 file are shown but locked. Blocked TCP connections are refused at once, so apps fail fast.
+
+**Block everything else** (top of the Firewall screen) turns the firewall into an allowlist: only
+traffic an *Allow* rule matches gets through, and new incoming connections are dropped. Two
+kinds of traffic still pass, so the VPN keeps working:
+
+- DNS lookups to the VPN's DNS servers (not to other servers), so host-name rules and ad
+  blocking still work;
+- Pathfinder's own connections: HTTP and DNS health checks, DNS over HTTPS, blocklist downloads.
+
+A **Ping** health check is not covered (Android can't tell which app sent a ping): add an *Allow*
+rule for ICMP to its address, or use another check. Changing the switch reconnects. Your
+organization can set it (`firewall_default`), and a provisioning file can (`firewallDefault`).
 
 Limits worth knowing:
 

@@ -55,6 +55,8 @@ data class ManagedPolicy(
     val disconnectOnTrustedWifi: Boolean? = null,
     /** trusted_wifi_ssids: replaces the user's trusted networks when set. */
     val trustedWifiSsids: List<String>? = null,
+    /** firewall_default: block or allow what no rule matches. Null: the user's switch. */
+    val firewallBlockByDefault: Boolean? = null,
     /** Locked, evaluated before every other rule. */
     val firewallRules: List<FirewallRule> = emptyList(),
 ) {
@@ -70,6 +72,9 @@ fun effectiveKillSwitch(settings: AppSettings, policy: ManagedPolicy) =
 fun effectiveAppIcon(settings: AppSettings, policy: ManagedPolicy) = policy.appIcon ?: settings.appIcon
 
 fun effectiveBlockOnStop(settings: AppSettings, policy: ManagedPolicy) = policy.blockOnStop ?: settings.blockOnStop
+
+fun effectiveFirewallBlockByDefault(settings: AppSettings, policy: ManagedPolicy) =
+    policy.firewallBlockByDefault ?: settings.firewallBlockByDefault
 
 /**
  * Whether the launcher entries are hidden. hide_launcher_icon decides when set; otherwise the
