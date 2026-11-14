@@ -236,6 +236,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             "openvpn".takeIf { dto.openvpn != null },
             "ikev2".takeIf { dto.ikev2 != null },
             "sslvpn".takeIf { dto.sslvpn != null },
+            "netbird".takeIf { dto.netbird != null },
         )
         blocks.firstOrNull { it != dto.protocol.key }?.let { fail("has '$it' settings but 'protocol' is \"${dto.protocol.key}\"") }
 
@@ -263,6 +264,8 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             ProtocolDto.OPENVPN -> openVpn(dto.id, dto.openvpn ?: fail("an openvpn profile needs an 'openvpn' block"), secret)
             ProtocolDto.IKEV2 -> ikev2(dto.ikev2 ?: fail("an ikev2 profile needs an 'ikev2' block"), secret)
             ProtocolDto.SSL_VPN -> sslVpn(dto.sslvpn ?: fail("an sslvpn profile needs an 'sslvpn' block"), secret)
+            // Nothing set: NetBird's cloud, with a browser sign-in.
+            ProtocolDto.NETBIRD -> netbird(dto.netbird ?: NetbirdDto(), secret)
         }
         val profile = Profile(dto.id, dto.name.trim(), dto.protocol.model, source, dto.locked, network, settings, now)
         return ProfileDraft(profile, secrets)
@@ -376,6 +379,19 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         )
     }
 
+    private fun netbird(dto: NetbirdDto, secret: (String) -> SecretRef): ProtocolSettings.Netbird {
+        val url = dto.managementUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { managementUrl(it) }
+        val key = dto.setupKey?.trim()?.takeIf { it.isNotEmpty() }
+        if (key != null && key.any(Char::isWhitespace)) fail("netbird.setupKey must not contain spaces")
+        val name = dto.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null && name.length > 64) fail("netbird.deviceName must be at most 64 characters")
+        return ProtocolSettings.Netbird(
+            managementUrl = url ?: ProtocolSettings.Netbird.DEFAULT_MANAGEMENT_URL,
+            setupKeyRef = key?.let(secret),
+            deviceName = name,
+        )
+    }
+
     private fun sslVpn(dto: SslVpnDto, secret: (String) -> SecretRef): ProtocolSettings.SslVpn {
         host(dto.server, "sslvpn.server")
         credentials(dto.username, dto.password, "sslvpn")
@@ -415,6 +431,15 @@ private fun credentials(username: String?, password: String?, where: String) {
 
 private fun host(value: String, where: String) {
     if (value.isBlank() || value.trim().any(Char::isWhitespace)) fail("$where must be a host name, address or URL")
+}
+
+/** An http(s) URL with a host; NetBird adds the port (443 for https) when it is left out. */
+internal fun managementUrl(text: String): String {
+    val uri = runCatching { java.net.URI(text) }.getOrNull()
+    if (uri == null || uri.scheme?.lowercase() !in setOf("https", "http") || uri.host.isNullOrEmpty()) {
+        fail("netbird.managementUrl must be an https:// URL, e.g. https://netbird.example.com:443")
+    }
+    return text
 }
 
 private fun required(value: String?, where: String): String = value?.trim()?.takeIf { it.isNotEmpty() } ?: fail("$where is required")

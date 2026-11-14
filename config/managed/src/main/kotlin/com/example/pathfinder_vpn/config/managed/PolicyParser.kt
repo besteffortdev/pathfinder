@@ -64,6 +64,7 @@ object PolicyParser {
         "openvpn" to Protocol.OPENVPN,
         "ikev2" to Protocol.IKEV2,
         "sslvpn" to Protocol.SSL_VPN,
+        "netbird" to Protocol.NETBIRD,
     )
     private val THEMES = mapOf("system" to ThemeMode.SYSTEM, "light" to ThemeMode.LIGHT, "dark" to ThemeMode.DARK)
     private val ICONS = AppIcon.entries.associateBy { it.name.lowercase() }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.0 (2026-11-13)
+
+### Added
+- **NetBird** mesh networks (**Add profile → NetBird**): give the phone a name and tap **Sign in**
+  to join with your NetBird account in the browser. **Manual setup** takes a self-hosted server
+  URL and a setup key, which joins the phone without signing in. The phone then reaches your other
+  peers and the networks they route, directly or through NetBird's relays. Home → ⋮ → **Sign in
+  with browser** joins an existing profile again with your account. Provisioning files have a
+  `netbird` block (server, setup key, device name), and the managed key `allowed_protocols` accepts
+  `netbird`. Firewall and ad blocking don't apply to NetBird connections yet.
+- The **New profile** page shows each protocol's official logo.
+
+### Changed
+- WireGuard and NetBird now share one native library. The app is larger: NetBird adds about 40 MB.
+
 ## 1.8.0 (2026-11-13)
 
 ### Added

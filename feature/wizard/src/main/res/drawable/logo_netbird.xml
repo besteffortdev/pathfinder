@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NetBird logo from NetBird's client (client/ui/frontend/src/assets/logos/netbird.svg, BSD-3-Clause
+  repository), paths and colors unchanged, centred in a square. NetBird is a trademark of
+  NetBird GmbH. Used only to identify the protocol.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="31"
+    android:viewportHeight="31">
+    <group android:translateY="4">
+        <path
+            android:fillColor="#F68330"
+            android:pathData="M21.4631,0.523438C17.8173,0.857913 16.0028,2.95675 15.3171,4.01871L4.66406,22.4734H17.5163L30.1929,0.523438H21.4631Z" />
+        <path
+            android:fillColor="#F68330"
+            android:pathData="M17.5265,22.4737L0,3.88525C0,3.88525 19.8177,-1.44128 21.7493,15.1738L17.5265,22.4737Z" />
+        <path
+            android:fillColor="#F05252"
+            android:pathData="M14.9236,4.70563L9.54688,14.0208L17.5158,22.4747L21.7385,15.158C21.0696,9.44682 18.2851,6.32784 14.9236,4.69727" />
+    </group>
+</vector>

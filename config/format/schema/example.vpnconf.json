@@ -57,6 +57,12 @@
         "name": "Corp SSL VPN",
         "protocol": "sslvpn",
         "sslvpn": { "flavor": "anyconnect", "server": "https://ssl.example.com", "group": "Employees", "username": "jdoe", "password": "secret" }
+      },
+      {
+        "id": "mesh",
+        "name": "Office mesh",
+        "protocol": "netbird",
+        "netbird": { "managementUrl": "https://netbird.example.com", "setupKey": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890" }
       }
     ],
     "failoverGroups": [

@@ -11,10 +11,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -142,7 +144,17 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                         onManual = viewModel::openManual,
                     )
                 }
-                WizardStep.MANUAL -> if (state.protocol == Protocol.SSL_VPN) {
+                WizardStep.MANUAL -> if (state.protocol == Protocol.NETBIRD) {
+                    NetbirdStep(
+                        form = state.netbird,
+                        signIn = state.netbirdSignIn,
+                        editing = state.editing != null,
+                        onChange = viewModel::updateNetbird,
+                        onSignIn = viewModel::signInNetbird,
+                        onCancelSignIn = viewModel::cancelNetbirdSignIn,
+                        onNext = viewModel::submitNetbird,
+                    )
+                } else if (state.protocol == Protocol.SSL_VPN) {
                     SslVpnStep(state.sslVpn, viewModel::updateSslVpn, { sslCertPicker.launch(arrayOf("application/x-pkcs12", "application/octet-stream")) }, viewModel::submitSslVpn)
                 } else if (state.protocol == Protocol.IKEV2) {
                     Ikev2Step(
@@ -198,15 +210,18 @@ private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
         return
     }
     Text("Which kind of VPN?")
-    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN)) {
+    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD)) {
         val allowed = policy.allows(protocol)
         val label = when (protocol) {
             Protocol.IKEV2 -> "IPsec / IKEv2"
             Protocol.SSL_VPN -> "SSL VPN (AnyConnect, Fortinet, GlobalProtect…)"
+            Protocol.NETBIRD -> "NetBird (mesh network)"
             else -> protocol.label()
         }
         Button(onClick = { onPick(protocol) }, enabled = allowed, modifier = Modifier.fillMaxWidth()) {
-            Text(if (allowed) label else "$label (not allowed by your organization)")
+            ProtocolLogo(protocol, enabled = allowed)
+            Spacer(Modifier.width(12.dp))
+            Text(if (allowed) label else "$label (not allowed by your organization)", modifier = Modifier.weight(1f))
         }
     }
 }

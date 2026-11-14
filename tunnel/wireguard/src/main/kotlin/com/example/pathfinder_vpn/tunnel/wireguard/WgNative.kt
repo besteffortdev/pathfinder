@@ -1,19 +1,13 @@
 package com.example.pathfinder_vpn.tunnel.wireguard
 
+import com.example.pathfinder_vpn.tunnel.golib.GoLibrary
+
 /**
- * libwg-go.so: wireguard-go built by this module (src/main/go, `:tunnel:wireguard:buildWireguardGo`).
+ * wireguard-go in libgojni.so (`:tunnel:golib`, tunnel/golib/src/main/go/wireguard.go).
  * Its tun is the VpnService tun or, with the packet filter, a datagram socket (detected natively).
  */
 internal object WgNative {
-    @Volatile private var loaded = false
-
-    fun load() {
-        if (loaded) return
-        synchronized(this) {
-            if (!loaded) System.loadLibrary("wg-go")
-            loaded = true
-        }
-    }
+    fun load() = GoLibrary.load()
 
     /** Takes ownership of [fd]. [mtu] is used for a socket. Returns a tunnel handle, negative on failure. */
     @JvmStatic external fun wgTurnOn(fd: Int, mtu: Int, settings: String): Int

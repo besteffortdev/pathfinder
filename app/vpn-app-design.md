@@ -1,3 +1,5 @@
+| NetBird (mesh) | `github.com/netbirdio/netbird/client/android` (Go), bound with gobind | BSD-3-Clause (client; the AGPL server directories are not linked) | Embedding API made for Android apps: `TunAdapter` (we return the tun fd and protect sockets), `URLOpener` (SSO), setup keys. Uses its own wireguard-go fork and pion ICE/relays. See 6.6. |
+| Tailscale (mesh, after NetBird) | `tailscale.com` + `tailscale-android/libtailscale` (Go) | BSD-3-Clause | Headscale or Tailscale control server, pre-auth keys, browser login. Same Go library as NetBird. |
 # Multi-Protocol Android VPN Client: Project Design (v2)
 
 > Purpose: bootstrap document for a new Android project. Paste this whole file into Claude in Android Studio and ask it to scaffold Phase 0, then work phase by phase. Section 0 lists decisions already made; do not re-ask them.
@@ -409,6 +411,14 @@ Note: OpenVPN, strongSwan and OpenConnect negotiate addresses and routes with th
 
 Because the code goes on GitHub and is distributed as an APK, the GPL applies. ics-openvpn is GPLv2-only and strongSwan is GPLv2+, so license the app **GPL-2.0-or-later** (combined APK is GPLv2). WireGuard (Apache/MIT) and libopenconnect (LGPL) are compatible. Avoid OpenVPN 3 Core (AGPLv3), which is not compatible with GPLv2-only code. Keep a `THIRD_PARTY_NOTICES.md` and an in-app licenses screen.
 
+### 6.6 Mesh VPNs (NetBird, then Tailscale)
+
+- **One Go library.** Two Go c-shared libraries in one process are not supported (each has its own runtime and signal handlers), so `tunnel/golib` builds a single `libgojni.so`: our wireguard-go JNI glue plus the gobind bindings of each mesh client. gobind (from `golang.org/x/mobile`, pinned in its go.mod) generates the Java classes (`go.Seq`, `com.example.pathfinder_vpn.tunnel.golib.android.*`) at build time; `go.Seq.setContext` is called once before use. NetBird's Android exec workaround links to an `os` internal with `go:linkname`; Go 1.27 already handles that case, so the library links with `-checklinkname=0`. Size: about 42 MB uncompressed per ABI (WireGuard alone: 3 MB).
+- **Engine.** `tunnel/netbird`: `NetbirdEngine` implements `TunAdapter.ConfigureInterface` by calling `establish()` (the service merges split tunnel, policy and sink DNS as for any engine) and `ProtectSocket` with `protect()`. Route and DNS changes from the netmap call `establish()` again; the service already replaces the tun in place. State and config files live under `noBackupFilesDir/netbird/<profileId>/`; the WireGuard private key in them stays on the device (excluded from backup).
+- **Sign-in.** A setup key (profile secret, provisioning file `netbird.setupKey`, never logged) registers without a browser: the MDM path. Otherwise SSO through `URLOpener` opens the IdP page in `SignInActivity`'s web view or the browser, as SSL VPN SAML does. `management_url` defaults to NetBird's cloud; self-hosted servers set it.
+- **Health.** A mesh has no single server: Connected means management and signal are connected (NetBird's `ConnectionListener`); the handshake check does not apply. Failover groups may mix a mesh profile with classic ones (for example NetBird first, WireGuard to the office as a fallback).
+- **Not in scope yet.** NetBird SSH, Rosenpass settings, exit-node selection UI, per-network route selection (all networks the admin allows are used).
+
 ### 6.5 Other libraries
 
 Hilt, Room, DataStore, WorkManager, kotlinx.serialization, coroutines, Compose BOM + Navigation Compose, Glance (widgets), CameraX + ML Kit barcode or ZXing (WireGuard QR import), Tink (future HPKE envelope), Timber, JUnit5/Turbine/MockK.
@@ -585,6 +595,8 @@ Widgets observe `ConnectionManager.state` and are refreshed with `GlanceAppWidge
 **Phase 10: Encrypted provisioning.** HPKE envelope via Tink, key delivery, signature verification, policy to reject plain-text files.
 
 **Phase 11: Hardening and optional Knox SDK.** SAML/SSO for SSL VPN, diagnostics export, battery testing, accessibility, release signing, optional Knox VPN framework integration.
+
+**Phase 12: Mesh VPNs (6.6).** `tunnel/golib` (one Go library for every Go engine, gobind bindings), then NetBird (setup key, SSO, routes and DNS from the netmap, peer list on Home), then Tailscale (Headscale or Tailscale cloud, pre-auth key, browser login) on the same library. ZeroTier (C++, Ethernet frames over an IP tun) only if still needed afterwards.
 
 ## 14. Open questions
 

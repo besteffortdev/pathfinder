@@ -70,6 +70,32 @@ screen (or a *Sign-in needed* notification when the app is in the background):
 Time spent on these screens doesn't count against a group's seconds per attempt. **Cancel** stops
 the attempt.
 
+### NetBird (mesh network)
+
+Joins this phone to a [NetBird](https://netbird.io) network: it reaches the other peers (and the
+networks they route) directly, peer to peer, or through NetBird's relays when a direct path fails.
+
+The page has a **Device name** (optional: how the phone appears in the dashboard; empty means
+the phone's name) and **Sign in**: NetBird's sign-in page opens in your browser, and once you have
+signed in the wizard goes on to the profile name. **Cancel** or Back stops the sign-in.
+
+**Manual setup**, under the button, opens a page for other servers or a setup key:
+
+| Field | Notes |
+|---|---|
+| Server URL | Leave empty for NetBird's cloud. For a self-hosted NetBird: its management URL, e.g. `https://netbird.example.com`. |
+| Setup key | Optional. A key from the dashboard (*Setup Keys*) joins the phone on its first connection, without signing in; the button then reads **Next**. Without a key, **Sign in** signs in to this server with the browser. |
+| Device name | As above. |
+
+The phone's identity (its WireGuard key) is created by the sign-in (or the first connection with a
+setup key) and kept in the app; leaving the wizard without saving discards it. Deleting the
+profile deletes it, and the dashboard then shows a new peer next time. Routes, DNS and
+access rules come from the dashboard. NetBird has no profile file of its own: share it as a
+`.vpnconf.json` (with the setup key) instead.
+
+Firewall and ad blocking don't apply to NetBird connections yet: NetBird needs a real tun, so the
+packet filter is left out while it runs.
+
 ## The profile menu (⋮)
 
 Each row on Home has a **⋮** menu. Options depend on the profile:
@@ -80,6 +106,7 @@ Each row on Home has a **⋮** menu. Options depend on the profile:
 | **Clone** | Makes "Name (copy)" with its own copy of the keys and passwords. |
 | **Split tunneling** | Which apps and addresses use the VPN for this profile. See [Settings](settings.md#split-tunneling). |
 | **Sign-in details** | User name and password for OpenVPN and SSL VPN. |
+| **Sign in with browser** | NetBird: the phone leaves NetBird and joins again with your account, through the browser. Removes the setup key from the profile and connects. The dashboard then lists the phone as a new peer; remove the old one there. Not offered for a provisioned profile with a setup key. |
 | **Certificate** | Pick the client certificate from Android's credential store. |
 | **Export** | Share the profile as a file: a WireGuard `.conf` or QR code, an OpenVPN `.ovpn`, a strongSwan `.sswan` (not for pre-shared keys), or a provisioning file (`.vpnconf.json`, optionally password-protected) for any protocol. Passwords are left out unless you tick **Include the user name and password**; private keys are always in the file, so treat it as secret. Not available for managed profiles. |
 | **Disable / Enable** | A disabled profile is dimmed and never connects, including from groups, widgets and the tile. |

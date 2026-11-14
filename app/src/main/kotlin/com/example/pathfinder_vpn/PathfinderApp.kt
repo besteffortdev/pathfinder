@@ -23,6 +23,7 @@ class PathfinderApp : Application() {
     @Inject lateinit var pendingImportNotifier: PendingImportNotifier
     @Inject lateinit var networkRulesWatcher: NetworkRulesWatcher
     @Inject lateinit var signInNotifier: SignInNotifier
+    @Inject lateinit var engineFilesPruner: EngineFilesPruner
 
     override fun onCreate() {
         super.onCreate()
@@ -37,5 +38,6 @@ class PathfinderApp : Application() {
         pendingImportNotifier.start()
         networkRulesWatcher.start()
         signInNotifier.start()
+        engineFilesPruner.start()
     }
 }

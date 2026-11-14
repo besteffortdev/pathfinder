@@ -30,12 +30,14 @@
         <item>OpenVPN</item>
         <item>IPsec / IKEv2</item>
         <item>SSL VPN</item>
+        <item>NetBird</item>
     </string-array>
     <string-array name="mc_protocol_values" translatable="false">
         <item>wireguard</item>
         <item>openvpn</item>
         <item>ikev2</item>
         <item>sslvpn</item>
+        <item>netbird</item>
     </string-array>
     <string-array name="mc_theme_entries">
         <item>Let the user choose</item>

@@ -26,4 +26,7 @@ class EngineRegistry @Inject constructor(
 abstract class EngineRegistryModule {
     @Multibinds
     abstract fun engines(): Map<Protocol, TunnelEngine>
+
+    @Multibinds
+    abstract fun deviceSignIns(): Map<Protocol, DeviceSignIn>
 }

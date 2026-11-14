@@ -34,7 +34,7 @@ openconnectSha256 = "5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc3009
 # GitLab tag archive (the release is .tar.xz only, which Gradle cannot extract); same files as the release.
 libxml2 = "2.15.4"
 libxml2Sha256 = "a569ee9c59eabb197a0d5047046d757ee14c86fb2d4a734555b633cb5584ad25"
-# Go toolchain for wireguard-go (tunnel/wireguard/src/main/go; the wireguard-go version is in its
+# Go toolchain for libgojni (wireguard-go + NetBird, tunnel/golib/src/main/go; their versions are in its
 # go.mod). Hashes from https://go.dev/dl/, one per build-machine platform.
 go = "1.27.4"
 goSha256WindowsAmd64 = "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e"

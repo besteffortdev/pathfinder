@@ -196,8 +196,9 @@ class AppVpnService : VpnService(), HostTun {
         }
         routes.forEach { val (address, prefix) = it.toRoute(); builder.addRoute(address, prefix) }
         applyApps(builder, config)
-        // Mode A: a filtering resolver replaces the profile's DNS, except on a tun that answers none.
-        val dns = if (requested.sinkDns) config.dnsServers else filter.dnsServers.ifEmpty { config.dnsServers }
+        // Mode A: a filtering resolver replaces the profile's DNS, except on a tun that answers none
+        // or one the packet filter can't sit on (the engine's own resolver is then the only one).
+        val dns = if (requested.sinkDns || requested.requiresTun) config.dnsServers else filter.dnsServers.ifEmpty { config.dnsServers }
         dns.forEach { builder.addDnsServer(it) }
         config.searchDomains.forEach { builder.addSearchDomain(it) }
         config.mtu?.let { builder.setMtu(it) }
@@ -214,7 +215,7 @@ class AppVpnService : VpnService(), HostTun {
             blocking = null
             tun?.close()
             tun = fd
-            appliedFilter = if (filtered) filter else null
+            appliedFilter = if (filtered && !requested.requiresTun) filter else null
             if (filtered) filterDns = dns
             reportSystemVpn()
             if (!filtered) {
@@ -223,6 +224,10 @@ class AppVpnService : VpnService(), HostTun {
                 return fd
             }
             if (!filter.usesPacketFilter) return fd
+            if (requested.requiresTun) {
+                Log.w(TAG, "${config.sessionName}: this engine needs the tun itself; firewall and ad blocking are off for this connection")
+                return fd
+            }
             val packets = PacketPipeline(
                 fd,
                 PacketFilter(compile(filter, blocklists.domains.value), ConnectivityUidResolver(this)),

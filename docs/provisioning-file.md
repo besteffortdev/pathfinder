@@ -98,11 +98,11 @@ Common fields:
 |---|---|---|
 | `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters. Importing again with the same id updates the profile. |
 | `name` | yes | Shown in the app, up to 100 characters. |
-| `protocol` | yes | `wireguard`, `openvpn`, `ikev2` or `sslvpn`. |
+| `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn` or `netbird`. |
 | `locked` | no, default `true` | The user can't delete the profile. |
 | `network` | no | DNS, MTU and split tunnel, below. |
 
-Then exactly one protocol section matching `protocol`.
+Then exactly one protocol section matching `protocol` (optional for `netbird`).
 
 ### `network`
 
@@ -182,6 +182,22 @@ or structured fields in `wireguard`:
 | `sslvpn.pkcs12Password` | no | Password of the PKCS#12 file. |
 | `sslvpn.serverCertPin` | no | Trust only this certificate: `pin-sha256:<base64>`, `sha256:<hex>` or `sha1:<hex>`. |
 | `sslvpn.keyChainAlias` | no | Not usable for SSL VPN (OpenConnect needs the key itself): the connection fails. Use `pkcs12`. |
+
+### NetBird
+
+```json
+{ "id": "mesh", "name": "Office mesh", "protocol": "netbird",
+  "netbird": { "managementUrl": "https://netbird.example.com", "setupKey": "A1B2C3D4-…" } }
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `netbird.managementUrl` | no, NetBird's cloud | Self-hosted management server (`https://…`). |
+| `netbird.setupKey` | no | Registers the device without a browser sign-in. Use a reusable key with an expiry, and auto-groups for its access rules. Without one, the user signs in on first connect. |
+| `netbird.deviceName` | no | Name in the dashboard (up to 64 characters); default: the phone's name. |
+
+The device's NetBird identity is created on its first connection and stays on the device. Firewall
+rules and DNS filtering don't apply to NetBird connections.
 
 ## Failover groups
 

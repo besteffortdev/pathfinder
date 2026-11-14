@@ -78,6 +78,13 @@ abstract class GoSharedLibrary : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val goSources: DirectoryProperty
 
+    /** gobind's package main (GoBindings), compiled together with [goSources]. */
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) @get:org.gradle.api.tasks.Optional
+    abstract val generatedSources: DirectoryProperty
+
+    /** Added to -ldflags. */
+    @get:Input abstract val extraLdflags: ListProperty<String>
+
     /** Written by the toolchain fetch task once the toolchain is complete. */
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
     abstract val toolchainStamp: RegularFileProperty
@@ -103,6 +110,16 @@ abstract class GoSharedLibrary : DefaultTask() {
         check(clang.isFile) { "NDK clang not found: $clang" }
         val cache = cacheDir.get().asFile
         val name = libraryName.get()
+        // One package directory: our sources plus the generated ones (both are package main).
+        val source = if (!generatedSources.isPresent) goSources.get().asFile else File(temporaryDir, "src").also { dir ->
+            fs.sync {
+                from(goSources)
+                from(generatedSources)
+                into(dir)
+                duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.FAIL
+            }
+        }
+        val ldflags = (listOf("-s", "-w", "-buildid=") + extraLdflags.getOrElse(emptyList())).joinToString(" ")
         for (abi in abis.get()) {
             val (goArch, triple) = when (abi) {
                 "arm64-v8a" -> "arm64" to "aarch64-linux-android"
@@ -113,9 +130,9 @@ abstract class GoSharedLibrary : DefaultTask() {
             }
             val library = File(out, "$abi/lib$name.so")
             exec.exec {
-                workingDir = goSources.get().asFile
+                workingDir = source
                 executable = go.path
-                args("build", "-buildmode=c-shared", "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=", "-o", library.path, ".")
+                args("build", "-buildmode=c-shared", "-trimpath", "-buildvcs=false", "-ldflags=$ldflags", "-o", library.path, ".")
                 environment("GOOS", "android")
                 environment("GOARCH", goArch)
                 if (goArch == "arm") environment("GOARM", "7")
@@ -133,5 +150,66 @@ abstract class GoSharedLibrary : DefaultTask() {
             }
             File(out, "$abi/lib$name.h").delete()
         }
+    }
+}
+
+/**
+ * Runs gobind (golang.org/x/mobile/cmd/gobind, at the version in the module's go.sum) on Go
+ * packages, as `gomobile bind` does: Java classes into [javaDir] (`go.Seq` and one class per
+ * exported type) and a Go package main into [goDir] for [GoSharedLibrary.generatedSources].
+ */
+abstract class GoBindings : DefaultTask() {
+    /** The Go module whose go.mod pins gobind and the bound packages. */
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val goSources: DirectoryProperty
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val toolchainStamp: RegularFileProperty
+    @get:Internal abstract val goRoot: DirectoryProperty
+    @get:Internal abstract val cacheDir: DirectoryProperty
+
+    @get:Input abstract val packages: ListProperty<String>
+    /** Prefix of the generated Java packages. */
+    @get:Input abstract val javaPackage: Property<String>
+    @get:OutputDirectory abstract val javaDir: DirectoryProperty
+    @get:OutputDirectory abstract val goDir: DirectoryProperty
+
+    @get:Inject abstract val exec: ExecOperations
+    @get:Inject abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun generate() {
+        val bin = goRoot.get().dir("bin").asFile
+        val go = File(bin, if (GoHost.isWindows) "go.exe" else "go")
+        val cache = cacheDir.get().asFile
+        val tool = File(temporaryDir, if (GoHost.isWindows) "gobind.exe" else "gobind")
+        val out = File(temporaryDir, "out")
+        fs.delete { delete(out) }
+        fun org.gradle.process.ExecSpec.goEnvironment() {
+            workingDir = goSources.get().asFile
+            environment("GOROOT", goRoot.get().asFile.path)
+            environment("GOPATH", File(cache, "path").path)
+            environment("GOMODCACHE", File(cache, "mod").path)
+            environment("GOCACHE", File(cache, "build").path)
+            environment("GOTOOLCHAIN", "local")
+            environment("GOFLAGS", "-mod=readonly")
+            environment("GOTELEMETRY", "off")
+            // gobind runs `go list` itself.
+            environment("PATH", bin.path + File.pathSeparator + System.getenv("PATH"))
+        }
+        exec.exec {
+            goEnvironment()
+            executable = go.path
+            args("build", "-trimpath", "-o", tool.path, "golang.org/x/mobile/cmd/gobind")
+        }
+        exec.exec {
+            goEnvironment()
+            // Type-check the bound packages as the library will be built.
+            environment("GOOS", "android")
+            environment("CGO_ENABLED", "1")
+            executable = tool.path
+            args(listOf("-lang=go,java", "-javapkg=${javaPackage.get()}", "-outdir", out.path) + packages.get())
+        }
+        fs.sync { from(File(out, "java")); into(javaDir) }
+        fs.sync { from(File(out, "src/gobind")); into(goDir) }
     }
 }

@@ -53,6 +53,11 @@ data class TunConfig(
      * kill switch's tun the service answers this app's own queries there (BlockingTun).
      */
     val sinkDns: Boolean = false,
+    /**
+     * The engine needs the tun device itself (it reads its name and flags with tun ioctls), so the
+     * service can't put the packet filter's socket in between: no firewall or ad blocking.
+     */
+    val requiresTun: Boolean = false,
 ) {
     /** Replaces the DNS servers with sink addresses routed into this tun, one per routed family. */
     fun withSinkDns(): TunConfig {

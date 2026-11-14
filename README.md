@@ -1,10 +1,11 @@
 # Pathfinder VPN
 
-An Android VPN client for WireGuard, OpenVPN, IPsec/IKEv2 and SSL VPN (AnyConnect, Fortinet,
-GlobalProtect, Pulse, F5, Array), built so it can be provisioned and locked down by an MDM.
+An Android VPN client for WireGuard, OpenVPN, IPsec/IKEv2, SSL VPN (AnyConnect, Fortinet,
+GlobalProtect, Pulse, F5, Array) and NetBird mesh networks, built so it can be provisioned and locked down by an MDM.
 
-- **Four protocols, one app.** Every engine runs inside the app's own VPN service, so the kill
-  switch, split tunneling, ad blocking and firewall work the same for all of them.
+- **Five protocols, one app.** Every engine runs inside the app's own VPN service, so the kill
+  switch and split tunneling work the same for all of them, and ad blocking and the firewall for
+  all but NetBird.
 - **Failover groups.** Try several profiles in order, with health checks and optional fail-back.
 - **Provisioning without taps.** Drop a `*.vpnconf.json` file in a folder, or push it through
   Android managed configurations (SOTI, Knox Manage, Intune, Workspace ONE…).

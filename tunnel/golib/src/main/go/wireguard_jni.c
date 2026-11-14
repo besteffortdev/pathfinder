@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// JNI entry points of WgNative.kt (static methods of the Kotlin object), forwarding to api.go.
+// JNI entry points of WgNative.kt (static methods of the Kotlin object), forwarding to wireguard.go.
 
 #include <jni.h>
 #include <stdlib.h>

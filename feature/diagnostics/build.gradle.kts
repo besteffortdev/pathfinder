@@ -16,11 +16,12 @@ val engineVersions: String = run {
         ?.let { Regex(pattern).find(it.readText())?.groupValues?.get(1) } ?: "unknown"
     val openssl = match("third_party/ics-openvpn/main/src/main/cpp/openssl/include/openssl/opensslv.h", "OPENSSL_VERSION_STR \"([^\"]+)\"")
     val openvpn = match("third_party/ics-openvpn/main/src/main/cpp/openvpn/version.m4", """PRODUCT_VERSION_MINOR\], \[(\d+)""")
-    val wireguard = match("tunnel/wireguard/src/main/go/go.mod", """golang.zx2c4.com/wireguard (\S+)""")
+    val wireguard = match("tunnel/golib/src/main/go/go.mod", """golang.zx2c4.com/wireguard (\S+)""")
+    val netbird = match("tunnel/golib/src/main/go/go.mod", """github.com/netbirdio/netbird (\S+)""")
     listOf(
         "OpenVPN 2.$openvpn", "OpenSSL $openssl", "strongSwan ${libs.versions.strongswan.get()}",
         "OpenConnect ${libs.versions.openconnect.get()}", "libxml2 ${libs.versions.libxml2.get()}",
-        "wireguard-go $wireguard", "Go ${libs.versions.go.get()}",
+        "wireguard-go $wireguard", "NetBird $netbird", "Go ${libs.versions.go.get()}",
     ).joinToString()
 }
 

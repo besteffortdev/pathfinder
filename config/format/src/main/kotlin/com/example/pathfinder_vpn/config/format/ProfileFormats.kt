@@ -38,6 +38,7 @@ object ProfileFormats {
             // The strongSwan app has no pre-shared keys.
             is ProtocolSettings.Ikev2 -> if (s.auth is ProtocolSettings.Ikev2.Auth.Psk) emptyList() else listOf(ProfileFormat.SSWAN)
             is ProtocolSettings.SslVpn -> emptyList()
+            is ProtocolSettings.Netbird -> emptyList()
         }
         return native + ProfileFormat.VPNCONF
     }

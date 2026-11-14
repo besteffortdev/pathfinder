@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.home
 
+import android.content.Context
 import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -26,11 +27,13 @@ import com.example.pathfinder_vpn.core.model.isActive
 import com.example.pathfinder_vpn.core.model.mapSecretRefs
 import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.secrets.SecretStore
+import com.example.pathfinder_vpn.tunnel.api.EngineFiles
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatusSource
 import com.example.pathfinder_vpn.tunnel.orchestrator.Throughput
 import com.example.pathfinder_vpn.tunnel.orchestrator.ThroughputMonitor
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.util.UUID
@@ -40,9 +43,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class HomeUiState(
     val tunnel: TunnelState = TunnelState.Disconnected,
@@ -62,12 +67,23 @@ data class HomeUiState(
     /** A copy is a new user profile; admin-provisioned ones are not copied (the copy would be editable). */
     fun canClone(profile: Profile) = !profile.locked && policy.allowUserProfiles && policy.allows(profile.protocol)
 
+    /**
+     * NetBird sign-in with the browser: forgets the device's identity, so the next connection
+     * registers again. Not for a locked profile with a setup key (the key would register it again).
+     */
+    fun canBrowserSignIn(profile: Profile): Boolean {
+        val settings = profile.settings as? ProtocolSettings.Netbird ?: return false
+        return profile.enabled && policy.allows(profile.protocol) && (settings.setupKeyRef == null || !profile.locked) &&
+            (policy.allowProfileSwitch || selected == ConnectTarget.Single(profile.id))
+    }
+
     /** Bulk selection: unlocked profiles, while no tunnel runs. */
     fun canSelect(profile: Profile) = !profile.locked && !active
 }
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val connectionManager: ConnectionManager,
     private val profiles: ProfileRepository,
     private val groups: FailoverGroupRepository,
@@ -182,6 +198,26 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** See [HomeUiState.canBrowserSignIn]: drops the setup key, forgets the identity and connects, which opens the sign-in page. */
+    fun browserSignIn(profile: Profile) {
+        val netbird = profile.settings as? ProtocolSettings.Netbird ?: return
+        if (!uiState.value.canBrowserSignIn(profile)) return
+        viewModelScope.launch {
+            if (connectionManager.state.value.isActive) {
+                connectionManager.disconnect()
+                withTimeoutOrNull(STOP_WAIT_MS) { connectionManager.state.first { !it.isActive } }
+            }
+            netbird.setupKeyRef?.let { key ->
+                profiles.upsert(profile.copy(settings = netbird.copy(setupKeyRef = null), updatedAt = Instant.now()))
+                secrets.delete(key)
+            }
+            withContext(Dispatchers.IO) { EngineFiles.forget(context, profile.id) }
+            val target = ConnectTarget.Single(profile.id)
+            settings.setDefaultTarget(target)
+            connectionManager.connect(target)
+        }
+    }
+
     /** Picking an alias in the system dialog also grants it to the app; a locked profile keeps its alias. */
     fun setCertificate(profile: Profile, alias: String) {
         if (profile.locked || profile.keyChainAlias == alias) return
@@ -255,3 +291,5 @@ internal val Profile.asksSignIn: Boolean
         is ProtocolSettings.SslVpn -> true
         else -> false
     }
+
+private const val STOP_WAIT_MS = 10_000L

@@ -44,7 +44,7 @@ class ProvisioningParserTest {
         val parsed = parse(example).getOrThrow()
         assertEquals(emptyList<String>(), parsed.errors)
         assertEquals(
-            listOf(Protocol.WIREGUARD, Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.IKEV2, Protocol.SSL_VPN),
+            listOf(Protocol.WIREGUARD, Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD),
             parsed.profiles.map { it.profile.protocol },
         )
         assertEquals(ConnectTarget.Group("default"), parsed.defaultTarget)
@@ -216,6 +216,24 @@ class ProvisioningParserTest {
     }
 
     @Test
+    fun `netbird profiles default to the cloud and keep the setup key secret`() {
+        val parsed = parse(
+            file(
+                """{"id":"cloud","name":"cloud","protocol":"netbird"}""",
+                """{"id":"own","name":"own","protocol":"netbird","netbird":{"managementUrl":"https://nb.example.com","setupKey":"KEY-1","deviceName":"phone"}}""",
+                """{"id":"bad-url","name":"b","protocol":"netbird","netbird":{"managementUrl":"nb.example.com"}}""",
+                """{"id":"bad-key","name":"b","protocol":"netbird","netbird":{"setupKey":"a b"}}""",
+            ),
+        ).getOrThrow()
+        val settings = parsed.profiles.associate { it.profile.id to it.profile.settings as ProtocolSettings.Netbird }
+        assertEquals(ProtocolSettings.Netbird(), settings["cloud"])
+        assertEquals(ProtocolSettings.Netbird("https://nb.example.com", SecretRef("s1"), "phone"), settings["own"])
+        assertEquals(mapOf(SecretRef("s1") to "KEY-1"), parsed.profiles.single { it.profile.id == "own" }.secrets)
+        assertEquals(setOf("cloud", "own"), settings.keys)
+        assertEquals(2, parsed.errors.size)
+    }
+
+    @Test
     fun `the published schema accepts the example and rejects what the parser rejects`() {
         val schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
             .getSchema(File("schema/vpn-provisioning.schema.json").readText())
@@ -227,6 +245,8 @@ class ProvisioningParserTest {
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"ikev2","ikev2":{"server":"h","auth":{"type":"psk"}}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"openvpn","openvpn":{"config":"c","usrname":"u"}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"wireguard"}""")).isNotEmpty())
+        assertEquals(emptySet<Any>(), violations(file("""{"id":"x","name":"x","protocol":"netbird"}""")))
+        assertTrue(violations(file("""{"id":"x","name":"x","protocol":"netbird","netbird":{"setupKey":"a b"}}""")).isNotEmpty())
     }
 
     @Test

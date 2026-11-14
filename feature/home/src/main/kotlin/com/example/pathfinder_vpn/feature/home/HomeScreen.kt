@@ -132,6 +132,7 @@ fun HomeScreen(
     BackHandler(enabled = selection != null) { selection = null }
     var signIn by remember { mutableStateOf<Profile?>(null) }
     var exporting by remember { mutableStateOf<Profile?>(null) }
+    var browserSignIn by remember { mutableStateOf<Profile?>(null) }
     var qrCode by remember { mutableStateOf<Pair<String, String>?>(null) }
     val exportMessage by viewModel.exportMessage.collectAsStateWithLifecycle()
     val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
@@ -286,6 +287,7 @@ fun HomeScreen(
                         ("Clone" to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
                         "Split tunneling" to { onOpenSplitTunnel(profile.id) },
                         ("Sign-in details" to { signIn = profile }).takeIf { profile.asksSignIn },
+                        ("Sign in with browser" to { browserSignIn = profile }).takeIf { state.canBrowserSignIn(profile) },
                         ("Export" to { exporting = profile }).takeIf { ProfileFormats.available(profile).isNotEmpty() },
                         ("Certificate" to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
                         ((if (profile.enabled) "Disable" else "Enable") to { viewModel.setEnabled(listOf(profile.id), !profile.enabled) })
@@ -308,6 +310,9 @@ fun HomeScreen(
     when (val item = pendingDelete) {
         is Profile -> ConfirmDelete(item.name, "The profile and its keys are removed from this device.", { viewModel.delete(item) }) { pendingDelete = null }
         is FailoverGroup -> ConfirmDelete(item.name, "Its profiles stay.", { viewModel.delete(item) }) { pendingDelete = null }
+    }
+    browserSignIn?.let { profile ->
+        BrowserSignInDialog(profile, onConfirm = { viewModel.browserSignIn(profile) }) { browserSignIn = null }
     }
     signIn?.let { profile ->
         SignInDialog(profile.name, onSave = { user, password -> viewModel.setSignIn(profile, user, password) }) { signIn = null }
@@ -517,6 +522,25 @@ private fun TargetRow(
             }
         }
     }
+}
+
+@Composable
+private fun BrowserSignInDialog(profile: Profile, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val usesKey = (profile.settings as? ProtocolSettings.Netbird)?.setupKeyRef != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sign in with browser?") },
+        text = {
+            Text(
+                "This phone leaves NetBird and joins again with your NetBird account: " +
+                    "the sign-in page opens in your browser while it connects. " +
+                    (if (usesKey) "The setup key is removed from this profile. " else "") +
+                    "The dashboard then lists the phone as a new peer; remove the old one there.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Sign in") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

@@ -192,6 +192,17 @@ object ProvisioningWriter {
                     ),
                 )
             }
+            is ProtocolSettings.Netbird -> {
+                // The device's NetBird key stays here: the other device registers as a new peer.
+                if (s.setupKeyRef == null) notes += "Profile '${profile.name}' has no setup key: the other device signs in to NetBird in the browser"
+                base.copy(
+                    netbird = NetbirdDto(
+                        managementUrl = s.managementUrl.takeIf { it != ProtocolSettings.Netbird.DEFAULT_MANAGEMENT_URL },
+                        setupKey = s.setupKeyRef?.let(::value),
+                        deviceName = s.deviceName,
+                    ),
+                )
+            }
         }.also { if (!profile.enabled) notes += "Profile '${profile.name}' is disabled here but will be enabled on the other device" }
     }
 

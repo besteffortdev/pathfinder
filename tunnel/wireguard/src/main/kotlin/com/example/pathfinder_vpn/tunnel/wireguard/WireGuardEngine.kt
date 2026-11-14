@@ -56,7 +56,7 @@ internal class WireGuardEngine @Inject constructor(
             throw e
         } catch (e: Exception) {
             failed(e)
-        } catch (e: LinkageError) { // libwg-go.so missing for this ABI
+        } catch (e: LinkageError) { // libgojni.so missing for this ABI
             failed(e)
         }
     }
@@ -148,7 +148,7 @@ internal class WireGuardEngine @Inject constructor(
     }
 }
 
-/** Curve25519 from libwg-go (Go's x/crypto). */
+/** Curve25519 from libgojni (Go's x/crypto). */
 internal class LibWireGuardKeys @Inject constructor() : WireGuardKeys {
     override fun generatePrivateKey(): String {
         WgNative.load()

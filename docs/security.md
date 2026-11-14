@@ -57,5 +57,5 @@ exchange ("harvest now, decrypt later"). Where each protocol stands:
 | libxml2 | 2.15.4 | Fixes CVE-2026-86137 to 86144 and CVE-2026-11979. |
 | wireguard-go / Go | Go 1.27.4 | `govulncheck`: no vulnerable code reached. `golang.org/x/crypto` and `x/net` are old, but the affected code (SSH, HTML) isn't used. |
 
-To check again: `govulncheck` in `tunnel/wireguard/src/main/go` (Android target, NDK clang as
+To check again: `govulncheck` in `tunnel/golib/src/main/go` (Android target, NDK clang as
 `CC`), plus the advisory pages of each project above.

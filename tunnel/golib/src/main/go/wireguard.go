@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// libwg-go: wireguard-go (MIT) as a JNI library for WgNative.kt. Each tunnel reads and writes
+// wireguard-go (MIT) in libgojni.so, for WgNative.kt. Each tunnel reads and writes
 // either the VpnService tun or, when the packet filter runs, one end of a datagram socketpair.
 
 package main
@@ -181,5 +181,3 @@ func wgPublicKey(privateKey string) *C.char {
 	}
 	return C.CString(base64.StdEncoding.EncodeToString(public))
 }
-
-func main() {}

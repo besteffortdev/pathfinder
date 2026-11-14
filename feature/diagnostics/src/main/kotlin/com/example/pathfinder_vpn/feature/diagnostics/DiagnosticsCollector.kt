@@ -157,6 +157,7 @@ class DiagnosticsCollector @Inject constructor(
             is ProtocolSettings.OpenVpn -> s.ovpnConfig.lineSequence().filter { it.trim().startsWith("remote ") }.joinToString { it.trim().removePrefix("remote ") }
             is ProtocolSettings.Ikev2 -> "${s.server}:${s.port}, ${s.auth::class.simpleName}, post-quantum ${s.postQuantum}"
             is ProtocolSettings.SslVpn -> "${s.flavor} ${s.server}"
+            is ProtocolSettings.Netbird -> "${s.managementUrl}, setup key ${if (s.setupKeyRef != null) "yes" else "no"}"
         }
         val flags = listOfNotNull(source.name, "locked".takeIf { locked }, "disabled".takeIf { !enabled }).joinToString()
         return "${protocol.label()}, $where ($flags); split tunnel ${network.splitTunnel.appMode}, " +

@@ -4,7 +4,7 @@ import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN }
+enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN, NETBIRD }
 
 /** Display name. */
 fun Protocol.label() = when (this) {
@@ -12,6 +12,7 @@ fun Protocol.label() = when (this) {
     Protocol.OPENVPN -> "OpenVPN"
     Protocol.IKEV2 -> "IKEv2"
     Protocol.SSL_VPN -> "SSL VPN"
+    Protocol.NETBIRD -> "NetBird"
 }
 
 enum class ProfileSource { USER, FILE_IMPORT, MANAGED_CONFIG }
@@ -160,6 +161,21 @@ sealed interface ProtocolSettings {
     ) : ProtocolSettings {
         enum class Flavor { ANYCONNECT, FORTINET, GLOBALPROTECT, PULSE, F5, ARRAY }
     }
+
+    /** A NetBird mesh network (design 6.6): peers, routes and DNS come from the management server. */
+    @Serializable
+    @SerialName("netbird")
+    data class Netbird(
+        val managementUrl: String = DEFAULT_MANAGEMENT_URL,
+        /** Registers this device without a browser sign-in. Kept: the device keeps its registration. */
+        val setupKeyRef: SecretRef? = null,
+        /** The name in the NetBird dashboard; null: the phone's name. */
+        val deviceName: String? = null,
+    ) : ProtocolSettings {
+        companion object {
+            const val DEFAULT_MANAGEMENT_URL = "https://api.netbird.io:443"
+        }
+    }
 }
 
 /** The same settings with every secret reference replaced by [map] (e.g. to copies of the secrets). */
@@ -180,6 +196,7 @@ fun ProtocolSettings.mapSecretRefs(map: (SecretRef) -> SecretRef): ProtocolSetti
         clientPkcs12Ref = clientPkcs12Ref?.let(map),
         clientPkcs12PasswordRef = clientPkcs12PasswordRef?.let(map),
     )
+    is ProtocolSettings.Netbird -> copy(setupKeyRef = setupKeyRef?.let(map))
     is ProtocolSettings.Ikev2 -> copy(
         auth = when (val auth = auth) {
             is ProtocolSettings.Ikev2.Auth.Psk -> auth.copy(pskRef = map(auth.pskRef))
@@ -202,6 +219,7 @@ fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
     is ProtocolSettings.WireGuard -> listOf(privateKeyRef) + peers.mapNotNull { it.presharedKeyRef }
     is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef, keyMaterialRef, keyPasswordRef)
     is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef, clientPkcs12Ref, clientPkcs12PasswordRef)
+    is ProtocolSettings.Netbird -> listOfNotNull(setupKeyRef)
     is ProtocolSettings.Ikev2 -> when (val auth = auth) {
         is ProtocolSettings.Ikev2.Auth.Psk -> listOf(auth.pskRef)
         is ProtocolSettings.Ikev2.Auth.EapMschapv2 -> listOf(auth.passwordRef)
