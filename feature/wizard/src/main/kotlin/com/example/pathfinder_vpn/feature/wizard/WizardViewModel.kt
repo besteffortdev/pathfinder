@@ -44,6 +44,7 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -124,6 +125,9 @@ class WizardViewModel @Inject constructor(
     // Compose state rather than a flow: text fields need synchronous updates.
     var uiState by mutableStateOf(WizardUiState())
         private set
+
+    /** Fires when the browser sign-in has succeeded, to bring the wizard back over the browser. */
+    val signedIn = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private var signInJob: Job? = null
     /** The NetBird identity from [signInNetbird], kept by [save] or discarded with the wizard. */
@@ -356,6 +360,7 @@ class WizardViewModel @Inject constructor(
                 }
                 pendingIdentity?.let { old -> withContext(Dispatchers.IO) { EngineFiles.discard(context, NETBIRD_FILES, old) } }
                 pendingIdentity = token
+                signedIn.tryEmit(Unit)
                 uiState = uiState.copy(
                     netbirdSignIn = NetbirdSignInState.Idle,
                     step = WizardStep.NAME,
@@ -502,9 +507,16 @@ class WizardViewModel @Inject constructor(
                     withContext(Dispatchers.IO) { EngineFiles.adopt(context, NETBIRD_FILES, token, profile.id) }
                     pendingIdentity = null
                 }
-                // The new values were stored under new references.
-                if (original == null) settings.setDefaultTarget(ConnectTarget.Single(profile.id))
-                else original.settings.secretRefs().forEach { secrets.delete(it) }
+                if (original == null) {
+                    // The default is what Home outlines and what always-on and the tile connect:
+                    // a new profile takes it only while nothing runs and switching is allowed.
+                    if (connectionManager.state.value.isIdle() && policy.value.allowProfileSwitch) {
+                        settings.setDefaultTarget(ConnectTarget.Single(profile.id))
+                    }
+                } else {
+                    // The new values were stored under new references.
+                    original.settings.secretRefs().forEach { secrets.delete(it) }
+                }
                 uiState = uiState.copy(saved = WizardUiState.Saved(profile.id, state.connectAfterSave && canConnectNow.value))
             } catch (e: CancellationException) {
                 throw e

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.1 (2026-11-13)
+
+### Fixed
+- After signing in to NetBird in the browser, the app comes back by itself (to the wizard, or to
+  the connection that asked for the sign-in) instead of leaving you on NetBird's "You can now
+  close this window" page. Sign-in pages now open in a browser tab inside the app.
+- Adding a profile while a VPN is running no longer makes it the default connection. The default
+  is what Home outlines and what always-on VPN and the tile connect, so a reconnect could switch
+  to the new profile, even where your organization locks switching. A new profile now becomes the
+  default only while no VPN runs and switching is allowed; otherwise tap it on Home to switch.
+
 ## 1.9.0 (2026-11-13)
 
 ### Added

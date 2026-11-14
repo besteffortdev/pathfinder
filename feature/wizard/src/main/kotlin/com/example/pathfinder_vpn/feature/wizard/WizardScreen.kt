@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.designsystem.closeBrowserPages
 import com.example.pathfinder_vpn.core.designsystem.SecureScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +69,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     BackHandler(onBack = goBack)
     // Keys, passwords and QR codes: no screenshots, recordings or recents thumbnail.
     SecureScreen()
+    // A sign-in finished in the browser: back to the wizard (NetBird's last page never redirects).
+    LaunchedEffect(viewModel) { viewModel.signedIn.collect { context.findActivity()?.closeBrowserPages() } }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importFile(context.contentResolver, uri)

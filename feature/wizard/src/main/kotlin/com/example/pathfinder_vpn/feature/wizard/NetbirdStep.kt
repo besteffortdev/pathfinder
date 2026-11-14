@@ -1,8 +1,5 @@
 package com.example.pathfinder_vpn.feature.wizard
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -15,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.pathfinder_vpn.core.designsystem.openBrowserPage
 
 /**
  * NetBird: a device name and "Sign in" (browser, NetBird cloud), or "Manual setup" for a
@@ -63,13 +61,8 @@ internal fun NetbirdStep(
 @Composable
 private fun Waiting(url: String?, onCancel: () -> Unit) {
     val context = LocalContext.current
-    val open = { page: String ->
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
-        } catch (_: ActivityNotFoundException) {
-            // The text says what to do.
-        }
-    }
+    // In a Custom Tab, which the wizard closes again once the sign-in has succeeded.
+    val open = { page: String -> context.openBrowserPage(page) }
     LaunchedEffect(url) { url?.let(open) }
     Text("Sign in to NetBird", style = MaterialTheme.typography.titleMedium)
     CircularProgressIndicator()

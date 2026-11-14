@@ -62,6 +62,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import com.example.pathfinder_vpn.core.designsystem.closeBrowserPages
+import com.example.pathfinder_vpn.core.designsystem.openBrowserPage
 import org.json.JSONArray
 
 /**
@@ -80,6 +83,19 @@ class SignInActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Passwords and codes: no screenshots, nothing in the recent apps view.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // A browser sign-in that ends (NetBird's last page never redirects): close its Custom Tab
+        // now, while this activity is still behind it; the content then finishes as usual.
+        lifecycleScope.launch {
+            var inBrowser = false
+            prompts.pending.collect { pending ->
+                if ((pending?.request as? SignInRequest.Web)?.external == true) {
+                    inBrowser = true
+                } else if (inBrowser) {
+                    inBrowser = false
+                    closeBrowserPages()
+                }
+            }
+        }
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
             val policy by policyRepository.policy.collectAsStateWithLifecycle()
@@ -184,17 +200,12 @@ private fun WebScreen(web: SignInRequest.Web, onCancel: () -> Unit) {
 @Composable
 private fun ExternalScreen(web: SignInRequest.Web, onStop: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(web) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url)))
-        } catch (_: ActivityNotFoundException) {
-            // The text below says what to do.
-        }
-    }
+    // A Custom Tab in this activity's task, closed again when the sign-in ends (see onCreate).
+    LaunchedEffect(web) { context.openBrowserPage(web.url) }
     Scaffold(topBar = { PathfinderTopBar(title = { Text("Sign in to ${web.profileName}") }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Continue in your browser. The VPN connects once you have signed in there.")
-            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web.url))) }) { Text("Open the browser again") }
+            TextButton(onClick = { context.openBrowserPage(web.url) }) { Text("Open the browser again") }
             TextButton(onClick = onStop) { Text("Stop connecting") }
         }
     }
