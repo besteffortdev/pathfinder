@@ -254,8 +254,8 @@ file's (locked), then the user's.
 
 - `mode`: `upstream_filtering_dns` uses `upstream`, which is IP addresses or one `https://` DoH URL.
 - `local_blocklist` downloads `blocklistUrls` (hosts files or domain lists) and blocks on the device.
-- `blockDoh` (default `false`): also block well-known DNS-over-HTTPS servers, so browsers fall back
-  to DNS the filter sees. The DoH server in `upstream` stays reachable.
+- `blockDoh` (default `false`): also block well-known DNS-over-HTTPS servers, by name and by address
+  (HTTPS to them is refused), so browsers fall back to DNS the filter sees. The DoH server in `upstream` stays reachable.
 
 This sets the device's ad blocking. The user can change it unless the MDM sets `dns_filter_mode`
 (or `dns_block_doh` for `blockDoh`).

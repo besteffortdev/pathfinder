@@ -1,123 +1,70 @@
 package com.example.pathfinder_vpn.feature.settings
 
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.content.Intent
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import android.provider.Settings
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.ui.platform.LocalContext
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.model.DnsFilterMode
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.model.KillSwitchMode
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.model.SplitTunnel
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
-import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
-import com.example.pathfinder_vpn.core.model.effectiveHideLauncherIcon
-import com.example.pathfinder_vpn.core.model.effectiveAppLock
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.model.ManagedPolicy
-import com.example.pathfinder_vpn.core.model.NetworkRules
-import com.example.pathfinder_vpn.core.model.effectiveNetworkRules
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.foundation.rememberScrollState
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.foundation.verticalScroll
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.material3.HorizontalDivider
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import kotlinx.coroutines.flow.StateFlow
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Column
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxSize
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.fillMaxWidth
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.padding
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.selection.toggleable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.material3.RadioButton
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.material3.Scaffold
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.material3.Text
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.material3.TextButton
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.runtime.Composable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.runtime.getValue
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.ui.Alignment
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.ui.Modifier
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.ui.semantics.Role
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.compose.ui.unit.dp
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.lifecycle.ViewModel
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import androidx.lifecycle.viewModelScope
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.datastore.SettingsRepository
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.material3.OutlinedTextField
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.runtime.setValue
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
-import com.example.pathfinder_vpn.core.model.AppIcon
-import com.example.pathfinder_vpn.core.model.AppLockMode
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.designsystem.LocalAppLock
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
+import com.example.pathfinder_vpn.core.model.AppIcon
+import com.example.pathfinder_vpn.core.model.AppLockMode
 import com.example.pathfinder_vpn.core.model.AppSettings
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import com.example.pathfinder_vpn.core.model.DnsFilterMode
+import com.example.pathfinder_vpn.core.model.KillSwitchMode
+import com.example.pathfinder_vpn.core.model.ManagedPolicy
+import com.example.pathfinder_vpn.core.model.NetworkRules
+import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.ThemeMode
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.model.effectiveAppIcon
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import com.example.pathfinder_vpn.core.model.effectiveAppLock
+import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
+import com.example.pathfinder_vpn.core.model.effectiveHideLauncherIcon
+import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
+import com.example.pathfinder_vpn.core.model.effectiveNetworkRules
 import com.example.pathfinder_vpn.core.model.label
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
+import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpnStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import javax.inject.Inject
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import kotlinx.coroutines.flow.SharingStarted
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -173,6 +120,18 @@ class SettingsViewModel @Inject constructor(
     }
 }
 
+/** The pages under Settings; ad blocking, the firewall and the history are their own routes. */
+private enum class SettingsPage(val title: String) {
+    THEME("Theme"),
+    APP_ICON("App icon"),
+    APP_LOCK("App lock"),
+    KILL_SWITCH("Kill switch"),
+    AUTOMATIC("Automatic connection"),
+    CERTIFICATES("Client certificates"),
+    MANAGED("Managed by your organization"),
+}
+
+/** A menu of short rows, each showing its current value; a row opens its page. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -186,59 +145,131 @@ fun SettingsScreen(
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val problems by viewModel.problems.collectAsStateWithLifecycle()
     val system by viewModel.system.collectAsStateWithLifecycle()
-    val theme = policy.theme ?: settings.theme
+    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = pageName?.let(SettingsPage::valueOf)
+    BackHandler(enabled = page != null) { pageName = null }
 
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Settings") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+                title = { Text(page?.title ?: "Settings") },
+                navigationIcon = { TextButton(onClick = { if (page != null) pageName = null else onBack() }) { Text("Back") } },
             )
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text("Theme", style = MaterialTheme.typography.titleMedium)
-            if (policy.theme != null) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
-            ThemeMode.entries.forEach { mode ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = theme == mode,
-                            enabled = policy.theme == null,
-                            role = Role.RadioButton,
-                            onClick = { viewModel.setTheme(mode) },
-                        )
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    RadioButton(selected = theme == mode, onClick = null, enabled = policy.theme == null)
-                    Text(
-                        when (mode) {
-                            ThemeMode.SYSTEM -> "Follow system"
-                            ThemeMode.LIGHT -> "Light"
-                            ThemeMode.DARK -> "Dark"
-                        },
-                    )
+        // A new scroll position per page.
+        key(page) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                when (page) {
+                    null -> SettingsMenu(settings, policy, problems, system, open = { pageName = it.name }, onOpenAdBlock, onOpenFirewall, onOpenHistory)
+                    SettingsPage.THEME -> ThemeSection(policy.theme ?: settings.theme, locked = policy.theme != null, viewModel::setTheme)
+                    SettingsPage.APP_ICON -> AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText, viewModel::setHideLauncherIcon)
+                    SettingsPage.APP_LOCK -> AppLockSection(effectiveAppLock(settings, policy), locked = policy.appLock != null, viewModel::setAppLock)
+                    SettingsPage.KILL_SWITCH -> KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
+                    SettingsPage.AUTOMATIC -> NetworkRulesSection(effectiveNetworkRules(settings, policy), settings.networkRules, policy, viewModel::setNetworkRules)
+                    SettingsPage.CERTIFICATES -> CertificatesPage()
+                    SettingsPage.MANAGED -> ManagedSection(policy, problems)
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText, viewModel::setHideLauncherIcon)
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            AppLockSection(effectiveAppLock(settings, policy), locked = policy.appLock != null, viewModel::setAppLock)
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            NetworkRulesSection(effectiveNetworkRules(settings, policy), settings.networkRules, policy, viewModel::setNetworkRules)
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            Text("Filtering", style = MaterialTheme.typography.titleMedium)
-            NavigationRow("Ad blocking", "Filtering DNS or local blocklists", onOpenAdBlock)
-            NavigationRow("Firewall", "Block or allow traffic by app, address or port", onOpenFirewall)
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            Text("Troubleshooting", style = MaterialTheme.typography.titleMedium)
-            NavigationRow("Connection history", "When the VPN connected, failed over or dropped, and why; share diagnostics", onOpenHistory)
-            ManagedSection(policy, problems)
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenu(
+    settings: AppSettings,
+    policy: ManagedPolicy,
+    problems: List<String>,
+    system: SystemVpn?,
+    open: (SettingsPage) -> Unit,
+    onOpenAdBlock: () -> Unit,
+    onOpenFirewall: () -> Unit,
+    onOpenHistory: () -> Unit,
+) {
+    val rules = effectiveNetworkRules(settings, policy)
+    Group("Appearance", first = true)
+    NavigationRow("Theme", (policy.theme ?: settings.theme).label) { open(SettingsPage.THEME) }
+    NavigationRow(
+        "App icon",
+        when {
+            effectiveHideLauncherIcon(settings, policy) -> "Hidden from the home screen"
+            else -> effectiveAppIcon(settings, policy).let { if (it == AppIcon.DEFAULT) it.label else "${it.label} (discreet)" }
+        },
+    ) { open(SettingsPage.APP_ICON) }
+
+    Group("Security")
+    NavigationRow("App lock", effectiveAppLock(settings, policy).label) { open(SettingsPage.APP_LOCK) }
+
+    Group("Connection")
+    NavigationRow(
+        "Kill switch",
+        listOfNotNull(
+            if (effectiveKillSwitch(settings, policy)) "On" else "Off",
+            "Block connections without VPN is on".takeIf { system?.lockdown == true },
+        ).joinToString(" · "),
+    ) { open(SettingsPage.KILL_SWITCH) }
+    NavigationRow(
+        "Automatic connection",
+        listOfNotNull(
+            "untrusted Wi-Fi".takeIf { rules.untrustedWifi },
+            "mobile data".takeIf { rules.mobileData },
+        ).takeIf { it.isNotEmpty() }?.joinToString(prefix = "Connects on ")
+            ?: if (rules.disconnectOnTrusted) "Disconnects on trusted Wi-Fi" else "Off",
+    ) { open(SettingsPage.AUTOMATIC) }
+
+    Group("Filtering")
+    NavigationRow("Ad blocking", "Filtering DNS or local blocklists", onOpenAdBlock)
+    NavigationRow("Firewall", "Block or allow traffic by app, address or port", onOpenFirewall)
+
+    Group("Troubleshooting")
+    NavigationRow("Connection history", "When the VPN connected, failed over or dropped, and why; share diagnostics", onOpenHistory)
+    NavigationRow("Client certificates", "The certificates your profiles use, and whether the app can read them") {
+        open(SettingsPage.CERTIFICATES)
+    }
+
+    if (policy.isManaged || problems.isNotEmpty()) {
+        Group("Your organization")
+        NavigationRow(
+            "Managed by your organization",
+            "${policy.describe().size} settings in force" + (if (problems.isNotEmpty()) ", ${problems.size} ignored" else ""),
+        ) { open(SettingsPage.MANAGED) }
+    }
+}
+
+@Composable
+private fun Group(title: String, first: Boolean = false) {
+    if (!first) HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 4.dp))
+}
+
+private val ThemeMode.label: String
+    get() = when (this) {
+        ThemeMode.SYSTEM -> "Follow system"
+        ThemeMode.LIGHT -> "Light"
+        ThemeMode.DARK -> "Dark"
+    }
+
+private val AppLockMode.label: String
+    get() = when (this) {
+        AppLockMode.OFF -> "Off"
+        AppLockMode.CHANGES -> "To change settings, profiles and sign-in details"
+        AppLockMode.OPEN -> "To open the app"
+    }
+
+@Composable
+private fun ThemeSection(theme: ThemeMode, locked: Boolean, onTheme: (ThemeMode) -> Unit) {
+    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    ThemeMode.entries.forEach { mode ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected = theme == mode, enabled = !locked, role = Role.RadioButton, onClick = { onTheme(mode) })
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            RadioButton(selected = theme == mode, onClick = null, enabled = !locked)
+            Text(mode.label)
         }
     }
 }
@@ -248,7 +279,6 @@ fun SettingsScreen(
 private fun AppLockSection(mode: AppLockMode, locked: Boolean, onMode: (AppLockMode) -> Unit) {
     val lock = LocalAppLock.current
     val available = lock.available
-    Text("App lock", style = MaterialTheme.typography.titleMedium)
     Text("Asks for your fingerprint, face or screen lock.", style = MaterialTheme.typography.bodySmall)
     if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
     AppLockMode.entries.forEach { option ->
@@ -270,13 +300,7 @@ private fun AppLockSection(mode: AppLockMode, locked: Boolean, onMode: (AppLockM
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             RadioButton(selected = mode == option, onClick = null, enabled = enabled)
-            Text(
-                when (option) {
-                    AppLockMode.OFF -> "Off"
-                    AppLockMode.CHANGES -> "To change settings, profiles and sign-in details"
-                    AppLockMode.OPEN -> "To open the app"
-                },
-            )
+            Text(option.label)
         }
     }
     Text(
@@ -303,7 +327,6 @@ private fun AppIconSection(
     val locked = policy.appIcon != null
     val hideLocked = locked || policy.hideLauncherIcon != null
     val hidden = effectiveHideLauncherIcon(settings, policy)
-    Text("App icon", style = MaterialTheme.typography.titleMedium)
     if (hideLocked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
     SwitchRow("Hide from the home screen and app list", hidden, enabled = !hideLocked, onChange = onHide)
     if (hidden) {
@@ -365,7 +388,6 @@ private fun KillSwitchSection(
     val context = LocalContext.current
     val killSwitch = effectiveKillSwitch(settings, policy)
     val locked = policy.killSwitch == KillSwitchMode.ON_LOCKED
-    Text("Kill switch", style = MaterialTheme.typography.titleMedium)
     SwitchRow("Block traffic while reconnecting or failing over", killSwitch, enabled = !locked, onChange = onKillSwitch)
     if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
     val blockLocked = policy.blockOnStop != null
@@ -424,9 +446,7 @@ private fun NavigationRow(title: String, subtitle: String, onClick: () -> Unit) 
 /** The effective managed policy, so support can see what the MDM set (design section 10.1). */
 @Composable
 private fun ManagedSection(policy: ManagedPolicy, problems: List<String>) {
-    if (!policy.isManaged && problems.isEmpty()) return
-    HorizontalDivider(Modifier.padding(vertical = 16.dp))
-    Text("Managed by your organization", style = MaterialTheme.typography.titleMedium)
+    Text("Rules your organization set through its device management. They can't be changed here.", style = MaterialTheme.typography.bodySmall)
     policy.describe().forEach { Text(it, modifier = Modifier.padding(top = 4.dp)) }
     problems.forEach {
         Text("Ignored: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

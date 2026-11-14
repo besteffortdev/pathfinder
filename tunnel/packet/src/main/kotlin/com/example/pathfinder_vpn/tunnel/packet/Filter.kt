@@ -65,6 +65,20 @@ class CompiledPolicy(
         if (source.blockDoh) DohServers.NAMES.forEach(::add)
     }.build()
 
+    /**
+     * Addresses of the DoH servers refused on port 443, without the providers the user allows or
+     * that serve the configured DoH URL (by name, or by address for an https://1.1.1.1/... URL).
+     */
+    internal val dohAddresses: AddressSet = if (!source.blockDoh) AddressSet.EMPTY else {
+        val dohAddress = dohHost?.let(AddressSet::key)
+        AddressSet.of(
+            DohServers.PROVIDERS.filterNot { provider ->
+                provider.names.any { allow.covers(it) || (dohHost != null && Domains.coveredBy(dohHost, it)) } ||
+                    (dohAddress != null && provider.addresses.any { AddressSet.key(it) == dohAddress })
+            }.flatMap { it.addresses },
+        )
+    }
+
     /** Whether the filter answers or forwards DNS queries itself. */
     internal val filtersDns = deny.size > 0 || source.dohUrl != null
 
@@ -167,6 +181,14 @@ class PacketFilter(
                     return Verdict.Drop
                 }
             }
+        }
+        // DoH servers built into an app by address: no lookup to answer, so refuse HTTPS to them.
+        // QUIC is dropped, and browsers fall back to TCP, which gets a reset.
+        if (policy.dohAddresses.size > 0 && p.hasPorts && p.dstPort == DohServers.HTTPS_PORT &&
+            policy.dohAddresses.contains(p.addressHi(source = false), p.addressLo(source = false))
+        ) {
+            dropped++
+            return if (p.protocol == Proto.TCP && p.l4 >= 0 && p.tcpFlags and PacketView.TCP_RST == 0) Verdict.Reply(PacketBuilder.tcpReset(p)) else Verdict.Drop
         }
         // Blocklists and host rules only see DNS over UDP port 53. DNS over TLS or over TCP would
         // get past them: refuse both, Android's resolver then uses UDP.

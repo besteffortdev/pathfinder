@@ -183,7 +183,8 @@ fun AdBlockScreen(onBack: () -> Unit, viewModel: AdBlockViewModel = hiltViewMode
                 (if (dohLocked) "Set by your organization. " else "") +
                     "Browsers and apps with their own secure DNS (Google, Cloudflare, Quad9, NextDNS and other " +
                     "well-known servers) then fall back to the DNS this app filters. The filtering DNS chosen above " +
-                    "stays reachable. Apps that reach a DNS server by a hard-coded address still get past it.",
+                    "stays reachable. Their well-known addresses are blocked too, for apps that skip the name lookup; " +
+                    "servers not on the list still get past it.",
             )
             Section("Always block")
             Lines("Domains, one per line (subdomains too)", form.denylist) { v -> viewModel.change { it.copy(denylist = v) } }

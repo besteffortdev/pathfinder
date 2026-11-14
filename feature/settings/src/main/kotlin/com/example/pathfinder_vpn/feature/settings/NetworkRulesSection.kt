@@ -1,11 +1,22 @@
 package com.example.pathfinder_vpn.feature.settings
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.net.wifi.WifiManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +28,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,12 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.NetworkRules
 import com.example.pathfinder_vpn.tunnel.orchestrator.currentWifiSsid
+import com.example.pathfinder_vpn.tunnel.orchestrator.nearbyWifiSsids
+import com.example.pathfinder_vpn.tunnel.orchestrator.requestWifiScan
 import com.example.pathfinder_vpn.tunnel.orchestrator.wifiNameAccess
 import kotlinx.coroutines.launch
 
@@ -53,7 +70,6 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
     val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { access = context.wifiNameAccess() }
     val listLocked = policy.trustedWifiSsids != null
 
-    Text("Automatic connection", style = MaterialTheme.typography.titleMedium)
     Text("Connects to the default profile or group when the network changes.", style = MaterialTheme.typography.bodySmall)
     if (policy.autoConnectUntrustedWifi != null || policy.autoConnectMobileData != null || policy.disconnectOnTrustedWifi != null || listLocked) {
         Text("Partly set by your organization.", style = MaterialTheme.typography.bodySmall)
@@ -111,7 +127,24 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
                 }
             },
         ) { Text("Trust the current Wi-Fi") }
+        var choosing by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = {
+                if (!access.precise) {
+                    askPrecise.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                } else {
+                    choosing = true
+                }
+            },
+        ) { Text("Choose from nearby networks") }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        if (choosing) {
+            NearbyWifiDialog(
+                trusted = rules.trustedSsids,
+                onTrust = { names -> onChange(user.copy(trustedSsids = (user.trustedSsids + names).distinct())) },
+                onDismiss = { choosing = false },
+            )
+        }
     }
 
     if (rules.needsWifiNames && !access.complete) {
@@ -139,6 +172,80 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
             "With Block connections without VPN on, nothing disconnects.",
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+/**
+ * Wi-Fi networks in range, to tick and trust. Android 10+ hides the device's saved networks from
+ * apps, so a scan is the closest list; a network out of range can still be typed by name.
+ */
+@Composable
+private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var networks by remember { mutableStateOf(context.nearbyWifiSsids()) }
+    var scanning by remember { mutableStateOf(false) }
+    val chosen = remember { mutableStateListOf<String>() }
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                networks = context.nearbyWifiSsids()
+                scanning = false
+            }
+        }
+        // A protected system broadcast: delivered to a receiver that isn't exported.
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        scanning = context.requestWifiScan()
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nearby Wi-Fi networks") },
+        text = {
+            Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+                if (scanning) Text("Scanning…", style = MaterialTheme.typography.bodySmall)
+                if (networks.isEmpty() && !scanning) {
+                    Text("No networks found. Wi-Fi and location must be on.", style = MaterialTheme.typography.bodySmall)
+                }
+                networks.forEach { ssid ->
+                    val already = ssid in trusted
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = already || ssid in chosen,
+                                enabled = !already,
+                                role = Role.Checkbox,
+                                onValueChange = { on -> if (on) chosen += ssid else chosen -= ssid },
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Checkbox(checked = already || ssid in chosen, onCheckedChange = null, enabled = !already)
+                        Text(if (already) "$ssid (trusted)" else ssid)
+                    }
+                }
+                Text(
+                    "Android doesn't let apps read the phone's saved networks, so only networks in range are listed. " +
+                        "Type the name of one that isn't.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onTrust(chosen.toList()); onDismiss() }, enabled = chosen.isNotEmpty()) {
+                Text(if (chosen.size > 1) "Trust ${chosen.size}" else "Trust")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { scanning = context.requestWifiScan() }, enabled = !scanning) { Text("Scan again") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
     )
 }
 

@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.7.0 (2026-11-13)
+
+### Added
+- **Automatic connection** (**Settings → Automatic connection**): connect on Wi-Fi networks you
+  don't trust and on mobile data, and disconnect on trusted Wi-Fi. Add trusted networks by name,
+  with **Trust the current Wi-Fi**, or with **Choose from nearby networks**. Works while the app is
+  closed. Needs location set to "Allow all the time" to read Wi-Fi names, and never disconnects
+  while *Block connections without VPN* is on. Managed keys `auto_connect_untrusted_wifi`,
+  `auto_connect_mobile_data`, `disconnect_on_trusted_wifi` and `trusted_wifi_ssids`.
+- **Connection history** (**Settings → Troubleshooting → Connection history**): when the VPN
+  connected, failed over, lost its health checks, dropped or gave up, and why, plus what the
+  automatic connection rules did.
+- **Share diagnostics** on the history screen: a zip for support with versions, settings, your
+  organization's configuration, profiles without keys, both histories and the engine logs. Keys,
+  passwords and user names are removed.
+- **Export one profile** (Home → ⋮ → **Export**): a WireGuard `.conf` or QR code, an OpenVPN
+  `.ovpn`, a strongSwan `.sswan`, or a Pathfinder file (optionally password-protected).
+- **SSL VPN sign-in**: one-time codes, a second password and missing user names or passwords are
+  asked while connecting (or through a *Sign-in needed* notification); web sign-in (SAML / single
+  sign-on) opens in the app. Client certificates as PKCS#12 files in the wizard and in
+  provisioning files (`sslvpn.pkcs12`, `pkcs12Password`). The user name and password are now
+  optional.
+- **Client certificates** (**Settings → Troubleshooting**): the certificates your profiles use,
+  with expiry and whether the app can use them; **Check a certificate on this device** opens
+  Android's list of installed certificates.
+
+### Changed
+- **Settings** is now a menu in groups (Appearance, Security, Connection, Filtering,
+  Troubleshooting); each row shows its current value and opens its own page.
+- **Block DNS-over-HTTPS servers** also blocks the well-known DoH servers by address (Google,
+  Cloudflare, Quad9, OpenDNS, AdGuard, Mullvad and others), for apps that skip the name lookup.
+  HTTPS to them is refused; plain DNS to them still works and is filtered.
+
 ## 1.6.1 (2026-11-13)
 
 ### Added

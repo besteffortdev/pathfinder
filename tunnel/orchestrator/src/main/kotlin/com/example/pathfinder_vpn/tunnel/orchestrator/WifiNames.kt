@@ -91,3 +91,36 @@ suspend fun Context.currentWifiSsid(): String? {
         callback?.let(connectivity::unregisterNetworkCallback)
     }
 }
+
+/**
+ * Names of the Wi-Fi networks in range, strongest first, from the last scan (precise location
+ * needed). Android 10+ no longer lets apps read the device's saved networks, so this is the
+ * nearest thing to "the phone's known Wi-Fi". Hidden networks are left out.
+ */
+@SuppressLint("MissingPermission") // callers ask for location first; without it the list is empty
+fun Context.nearbyWifiSsids(): List<String> {
+    val wifi = getSystemService(WifiManager::class.java) ?: return emptyList()
+    val results = try {
+        wifi.scanResults.orEmpty()
+    } catch (_: SecurityException) {
+        return emptyList()
+    }
+    return results.sortedByDescending { it.level }
+        .mapNotNull { result ->
+            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.wifiSsid?.toString()
+            } else {
+                @Suppress("DEPRECATION") result.SSID
+            }
+            normalizeSsid(name)
+        }
+        .distinct()
+}
+
+/** Asks for a new scan; Android allows four every two minutes and may refuse. */
+fun Context.requestWifiScan(): Boolean = try {
+    @Suppress("DEPRECATION") // still the only way to ask; throttled by the system
+    getSystemService(WifiManager::class.java)?.startScan() == true
+} catch (_: SecurityException) {
+    false
+}

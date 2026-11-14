@@ -87,6 +87,54 @@ class PacketFilterTest {
     }
 
     @Test
+    fun `blocking DoH refuses HTTPS to well-known DoH addresses, except the configured and allowed providers`() {
+        val f = filter(FilterPolicy(blockDoh = true, dohUrl = "https://dns.adguard-dns.com/dns-query", allowlist = listOf("dns.quad9.net")))
+        fun https(dst: String, proto: Int = Proto.TCP) =
+            ip4("10.0.0.2", dst, proto, if (proto == Proto.TCP) tcp(40000, 443, PacketView.TCP_SYN) else udp(40000, 443, ByteArray(20)))
+
+        val google = https("8.8.8.8")
+        assertTrue(f.outbound(google, google.size).reply().tcpFlags and PacketView.TCP_RST != 0)
+        val quic = https("1.1.1.1", Proto.UDP)
+        assertEquals(Verdict.Drop, f.outbound(quic, quic.size))
+        val v6 = ip6("fd00::2", "2606:4700:4700::1111", Proto.TCP, tcp(40000, 443, PacketView.TCP_SYN))
+        assertTrue(f.outbound(v6, v6.size) is Verdict.Reply)
+
+        // Plain DNS to them goes through the filter as usual; other ports and addresses pass.
+        val plain = ip4("10.0.0.2", "8.8.8.8", Proto.UDP, udp(40000, 53, dnsQuery(1, "example.com", Dns.TYPE_A)))
+        assertTrue(f.outbound(plain, plain.size) is Verdict.Resolve)
+        val web = ip4("10.0.0.2", "8.8.8.8", Proto.TCP, tcp(40000, 80, PacketView.TCP_SYN))
+        assertEquals(Verdict.Forward, f.outbound(web, web.size))
+        val other = https("93.184.216.34")
+        assertEquals(Verdict.Forward, f.outbound(other, other.size))
+
+        // AdGuard serves the configured URL, Quad9 is allowed by name: both stay reachable.
+        for (dst in listOf("94.140.14.14", "9.9.9.9", "149.112.112.112")) {
+            val p = https(dst)
+            assertEquals(Verdict.Forward, f.outbound(p, p.size), dst)
+        }
+        // A DoH URL with an address keeps its whole provider.
+        val byAddress = filter(FilterPolicy(blockDoh = true, dohUrl = "https://1.1.1.1/dns-query"))
+        for (dst in listOf("1.1.1.1", "1.0.0.1")) {
+            val p = https(dst)
+            assertEquals(Verdict.Forward, byAddress.outbound(p, p.size), dst)
+        }
+        assertTrue(byAddress.outbound(google, google.size) is Verdict.Reply)
+
+        val off = filter(FilterPolicy(denylist = listOf("ads.example.com")))
+        assertEquals(Verdict.Forward, off.outbound(google, google.size))
+    }
+
+    @Test
+    fun `every DoH address is an IP literal`() {
+        for (provider in DohServers.PROVIDERS) provider.addresses.forEach { assertTrue(AddressSet.key(it) != null, it) }
+        assertEquals(null, AddressSet.key("dns.google"))
+        val set = AddressSet.of(listOf("8.8.8.8", "2001:4860:4860::8888"))
+        assertTrue(AddressSet.key("8.8.8.8")!! in set)
+        assertTrue(AddressSet.key("2001:4860:4860::8888")!! in set)
+        assertTrue(AddressSet.key("8.8.4.4")!! !in set)
+    }
+
+    @Test
     fun `blocking DoH answers well-known DoH servers as blocked, the canary NXDOMAIN, but keeps the configured one`() {
         val f = filter(FilterPolicy(blockDoh = true, dohUrl = "https://dns.adguard-dns.com/dns-query", allowlist = listOf("dns.quad9.net")))
         assertTrue(FilterPolicy(blockDoh = true).usesPacketFilter)

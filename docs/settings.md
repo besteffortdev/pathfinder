@@ -1,7 +1,9 @@
 # Settings and features
 
-Open **Settings** from the top of Home. Anything your organization sets shows *Set by your
-organization* and can't be changed. **Managed by your organization**, at the bottom of Settings,
+Open **Settings** from the top of Home. It is a menu in groups (Appearance, Security, Connection,
+Filtering, Troubleshooting); each row shows its current value and opens its own page, and **Back**
+returns to the menu. Anything your organization sets shows *Set by your organization* and can't be
+changed. **Managed by your organization**, the last row when a device management policy applies,
 lists every rule in force and any setting the app ignored.
 
 ## Home screen
@@ -86,8 +88,12 @@ and LAN access apply on top of each profile's settings.
 Cloudflare, Quad9, OpenDNS, AdGuard, NextDNS, Mullvad and others), and tells Firefox through its
 canary domain (`use-application-dns.net`) to keep its own DoH off. Browsers and apps with "secure
 DNS" then fall back to the DNS the app filters. The filtering DNS you chose stays reachable, and
-**Never block** wins over it. Apps that reach a DoH server by a hard-coded address, or use a server
-not on the list, still get past it. Your organization can lock it (`dns_block_doh`).
+**Never block** wins over it. For apps that have a server's address built in and skip the lookup,
+HTTPS (TCP and QUIC, port 443) to the well-known addresses of these providers (`8.8.8.8`, `1.1.1.1`,
+`9.9.9.9`, `94.140.14.14`…) is refused too; plain DNS to them still works and is filtered. A
+provider stays reachable when it serves your filtering DNS or one of its names is on **Never
+block**. Servers not on the list, and NextDNS by address (each user has their own), still get
+past it. Your organization can lock it (`dns_block_doh`).
 
 While filtering is on, DNS-over-TLS (port 853) is refused, so apps fall back to DNS the app can
 filter. Changes apply live; a new DNS server makes the connection restart.
@@ -151,7 +157,9 @@ Connect or disconnect by itself when the device changes networks:
 | **Connect on mobile data** | Switching to mobile data connects. |
 | **Disconnect on trusted Wi-Fi** | Joining a trusted network disconnects. Never while Android's *Block connections without VPN* is on, or when your organization doesn't allow disconnecting (unless it turned this rule on itself). |
 
-**Trusted Wi-Fi networks** lists the names; **Trust the current Wi-Fi** adds the one you are on.
+**Trusted Wi-Fi networks** lists the names; **Trust the current Wi-Fi** adds the one you are on,
+and **Choose from nearby networks** scans and lets you tick several. Android doesn't let apps read
+the phone's saved networks, so only networks in range are offered; type the name of any other.
 The rules act when the network changes, not all the time: connecting or disconnecting by hand
 holds until the next change. They need the VPN to have been approved once in the app.
 
@@ -221,6 +229,20 @@ Stored keys, passwords and user names are replaced by `[secret]` everywhere in t
 private keys and anything that looks like a key, password, token or cookie become `[removed]`.
 Server names and IP addresses stay, since they are what support needs. Check the files before
 sending them if that matters.
+
+## Client certificates
+
+**Settings → Troubleshooting → Client certificates** lists the certificates your profiles use: from
+Android's credential store (by alias) or a PKCS#12 file inside an SSL VPN profile. Each shows its
+name, issuer, expiry (red once expired), key type, the profiles using it, and whether the app can
+use it. Problems are spelled out, e.g. *Not installed, or this app may not use it* when the
+certificate was removed or the app was never allowed to use it (pick it again with **⋮ →
+Certificate**).
+
+Android only shows an app the certificates someone picked for it or your organization granted, so
+the app can't list everything installed by itself. **Check a certificate on this device** opens
+Android's list of every installed certificate; the one you pick is checked and added to the page
+(and the app may use it from then on).
 
 ## Import
 
