@@ -24,14 +24,15 @@
 |------------------|-----------|-----|
 | `Navy900`        | `#0E1C2F` | Icon background, dark theme background, text on amber |
 | `Navy700`        | `#1C3555` | Shield fill, dark theme cards/surfaces, light theme headers |
-| `Navy500`        | `#2C4C74` | Shield outline, dividers and outlines on dark |
+| `Navy500`        | `#2C4C74` | Shield outline, raised surfaces on dark |
 | `Amber500`       | `#F5A524` | Compass needle (north), primary action, connected highlight |
 | `Amber700`       | `#C4841D` | Shaded needle facet, pressed state for amber |
 | `Amber900`       | `#8A5A00` | Amber **text/icons on light backgrounds** (passes AA) |
 | `Steel100`       | `#E8EEF5` | Needle (south), text on navy, light theme surface variant |
-| `Steel300`       | `#B6C4D6` | Shaded needle facet, light theme outlines |
+| `Steel300`       | `#B6C4D6` | Shaded needle facet, raised surfaces on light |
 | `Steel400`       | `#9FB2C8` | Secondary text on dark |
-| `Slate600`       | `#4A5A6E` | Secondary text on light |
+| `Steel500`       | `#8A9DB5` | Borders of text fields and outlined buttons on dark (3:1 or more, dialogs included) |
+| `Slate600`       | `#4A5A6E` | Secondary text and text field borders on light |
 | `Mist50`         | `#F3F5F8` | Light theme background |
 | `White`          | `#FFFFFF` | Light theme cards |
 
@@ -117,7 +118,7 @@ private val DarkColors = darkColorScheme(
     onSurfaceVariant     = Steel400,
     surfaceContainer     = Navy700,
     surfaceContainerHigh = Navy500,
-    outline              = Navy500,
+    outline              = Steel500,   // text field and button borders need 3:1
     outlineVariant       = Navy700,
     error                = Color(0xFFFFB4AB),
     onError              = Color(0xFF690005),
@@ -142,7 +143,7 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant     = Slate600,
     surfaceContainer     = Steel100,
     surfaceContainerHigh = Steel300,
-    outline              = Steel300,
+    outline              = Slate600,
     outlineVariant       = Steel100,
     error                = Color(0xFFBA1A1A),
     onError              = Color.White,

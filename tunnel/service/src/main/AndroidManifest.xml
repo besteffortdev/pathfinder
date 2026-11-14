@@ -17,6 +17,8 @@
         location, and in the background only with "Allow all the time".
     -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Settings → Automatic connection: a fresh scan for "Choose from nearby networks". -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />

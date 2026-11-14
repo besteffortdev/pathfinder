@@ -13,6 +13,8 @@ val Amber900 = Color(0xFF8A5A00)
 val Steel100 = Color(0xFFE8EEF5)
 val Steel300 = Color(0xFFB6C4D6)
 val Steel400 = Color(0xFF9FB2C8)
+// Borders of text fields and outlined buttons: at least 3:1 against the dark surfaces, dialogs included.
+val Steel500 = Color(0xFF8A9DB5)
 val Slate600 = Color(0xFF4A5A6E)
 val Mist50 = Color(0xFFF3F5F8)
 

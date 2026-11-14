@@ -158,8 +158,8 @@ Connect or disconnect by itself when the device changes networks:
 | **Disconnect on trusted Wi-Fi** | Joining a trusted network disconnects. Never while Android's *Block connections without VPN* is on, or when your organization doesn't allow disconnecting (unless it turned this rule on itself). |
 
 **Trusted Wi-Fi networks** lists the names; **Trust the current Wi-Fi** adds the one you are on,
-and **Choose from nearby networks** scans and lets you tick several. Android doesn't let apps read
-the phone's saved networks, so only networks in range are offered; type the name of any other.
+and **Choose from nearby networks** lists the networks around you to tick (location must be on;
+the list offers to turn it on). Type the name of a network that isn't in range.
 The rules act when the network changes, not all the time: connecting or disconnecting by hand
 holds until the next change. They need the VPN to have been approved once in the app.
 

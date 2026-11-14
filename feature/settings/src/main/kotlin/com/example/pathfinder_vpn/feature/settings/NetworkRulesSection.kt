@@ -185,6 +185,17 @@ private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> U
     var networks by remember { mutableStateOf(context.nearbyWifiSsids()) }
     var scanning by remember { mutableStateOf(false) }
     val chosen = remember { mutableStateListOf<String>() }
+    // Android gives apps no scan results while location is off; back from its settings, look again.
+    var locationOn by remember { mutableStateOf(context.wifiNameAccess().locationOn) }
+    LifecycleResumeEffect(Unit) {
+        val wasOn = locationOn
+        locationOn = context.wifiNameAccess().locationOn
+        if (locationOn && !wasOn) {
+            networks = context.nearbyWifiSsids()
+            scanning = context.requestWifiScan()
+        }
+        onPauseOrDispose { }
+    }
     DisposableEffect(Unit) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
@@ -204,9 +215,16 @@ private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> U
         title = { Text("Nearby Wi-Fi networks") },
         text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                if (scanning) Text("Scanning…", style = MaterialTheme.typography.bodySmall)
-                if (networks.isEmpty() && !scanning) {
-                    Text("No networks found. Wi-Fi and location must be on.", style = MaterialTheme.typography.bodySmall)
+                if (!locationOn) {
+                    Text("Turn on location to see the networks around you.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) {
+                        Text("Turn on location")
+                    }
+                } else {
+                    if (scanning) Text("Scanning…", style = MaterialTheme.typography.bodySmall)
+                    if (networks.isEmpty() && !scanning) {
+                        Text("No networks found. Check that Wi-Fi is on.", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 networks.forEach { ssid ->
                     val already = ssid in trusted
@@ -227,12 +245,6 @@ private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> U
                         Text(if (already) "$ssid (trusted)" else ssid)
                     }
                 }
-                Text(
-                    "Android doesn't let apps read the phone's saved networks, so only networks in range are listed. " +
-                        "Type the name of one that isn't.",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
         },
         confirmButton = {
@@ -242,7 +254,7 @@ private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> U
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { scanning = context.requestWifiScan() }, enabled = !scanning) { Text("Scan again") }
+                TextButton(onClick = { scanning = context.requestWifiScan() }, enabled = !scanning && locationOn) { Text("Scan again") }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         },

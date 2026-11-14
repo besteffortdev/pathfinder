@@ -32,6 +32,11 @@
 - **Block DNS-over-HTTPS servers** also blocks the well-known DoH servers by address (Google,
   Cloudflare, Quad9, OpenDNS, AdGuard, Mullvad and others), for apps that skip the name lookup.
   HTTPS to them is refused; plain DNS to them still works and is filtered.
+- **Text fields** have a visible border before you tap them, in both themes.
+
+### Fixed
+- **Choose from nearby networks** showed an empty list while location was off; it now says so and
+  offers **Turn on location**, and **Scan again** works.
 
 ## 1.6.1 (2026-11-13)
 
