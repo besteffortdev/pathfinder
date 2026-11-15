@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.failover
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.background
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -85,9 +87,9 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text(if (state.isNew) "New failover group" else state.name.ifBlank { "Failover group" }) },
-                navigationIcon = { TextButton(onClick = onDone) { Text("Back") } },
-                actions = { if (editable && state.loaded) TextButton(onClick = viewModel::save) { Text("Save") } },
+                title = { Text(if (state.isNew) stringResource(R.string.failover_new_failover_group) else state.name.ifBlank { stringResource(R.string.failover_failover_group) }) },
+                navigationIcon = { TextButton(onClick = onDone) { Text(stringResource(R.string.failover_back)) } },
+                actions = { if (editable && state.loaded) TextButton(onClick = viewModel::save) { Text(stringResource(R.string.failover_save)) } },
             )
         },
     ) { padding ->
@@ -95,88 +97,88 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (state.locked) Note("Set by your organization.")
+            if (state.locked) Note(stringResource(R.string.failover_set_by_your_organization))
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             OutlinedTextField(
                 value = state.name,
                 onValueChange = { value -> viewModel.edit { it.copy(name = value) } },
-                label = { Text("Group name") },
+                label = { Text(stringResource(R.string.failover_group_name)) },
                 singleLine = true,
                 enabled = editable,
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Stage(1, "Profiles", "Tried from the top. The first one that connects is used.") {
-                if (state.members.isEmpty()) Note("No profiles yet: add some below.")
+            Stage(1, stringResource(R.string.failover_profiles), stringResource(R.string.failover_tried_from_the_top_the_first)) {
+                if (state.members.isEmpty()) Note(stringResource(R.string.failover_no_profiles_yet_add_some_below))
                 state.members.forEachIndexed { index, id ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${index + 1}. ${state.name(id)}", modifier = Modifier.weight(1f))
                         if (editable) {
                             TextButton(onClick = { viewModel.move(id, -1) }, enabled = index > 0) { Text("Up") }
-                            TextButton(onClick = { viewModel.move(id, 1) }, enabled = index < state.members.lastIndex) { Text("Down") }
-                            TextButton(onClick = { viewModel.remove(id) }) { Text("Remove") }
+                            TextButton(onClick = { viewModel.move(id, 1) }, enabled = index < state.members.lastIndex) { Text(stringResource(R.string.failover_down)) }
+                            TextButton(onClick = { viewModel.remove(id) }) { Text(stringResource(R.string.failover_remove)) }
                         }
                     }
                 }
                 if (editable && state.candidates.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Note("Add a profile:")
+                    Note(stringResource(R.string.failover_add_a_profile))
                     state.candidates.forEach { profile ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(profile.name, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { viewModel.add(profile.id) }) { Text("Add") }
+                            TextButton(onClick = { viewModel.add(profile.id) }) { Text(stringResource(R.string.failover_add)) }
                         }
                     }
                 }
             }
 
-            Stage(2, "Health check", "How the app tells that a profile works. It runs when connecting and again while connected.") {
-                Choice("The server answers (WireGuard handshake)", state.check == CheckType.HANDSHAKE, editable) {
+            Stage(2, stringResource(R.string.failover_health_check), stringResource(R.string.failover_how_the_app_tells_that_a)) {
+                Choice(stringResource(R.string.failover_the_server_answers_wireguard_handshake), state.check == CheckType.HANDSHAKE, editable) {
                     viewModel.edit { it.copy(check = CheckType.HANDSHAKE) }
                 }
-                Choice("A web address answers through the VPN", state.check == CheckType.HTTP, editable) {
+                Choice(stringResource(R.string.failover_a_web_address_answers_through_the), state.check == CheckType.HTTP, editable) {
                     viewModel.edit { it.copy(check = CheckType.HTTP) }
                 }
                 if (state.check == CheckType.HTTP) {
-                    Field("Address, e.g. https://intranet.example.com/health", state.url, editable) { v -> viewModel.edit { it.copy(url = v) } }
-                    Note("It must answer 204 No Content.")
+                    Field(stringResource(R.string.failover_address_e_g_https_intranet_example), state.url, editable) { v -> viewModel.edit { it.copy(url = v) } }
+                    Note(stringResource(R.string.failover_it_must_answer_204_no_content))
                 }
-                Choice("A name resolves through the VPN", state.check == CheckType.DNS, editable) {
+                Choice(stringResource(R.string.failover_a_name_resolves_through_the_vpn), state.check == CheckType.DNS, editable) {
                     viewModel.edit { it.copy(check = CheckType.DNS) }
                 }
                 if (state.check == CheckType.DNS) {
-                    Field("Name, e.g. intranet.example.com", state.hostname, editable) { v -> viewModel.edit { it.copy(hostname = v) } }
+                    Field(stringResource(R.string.failover_name_e_g_intranet_example_com), state.hostname, editable) { v -> viewModel.edit { it.copy(hostname = v) } }
                 }
-                Choice("An address answers a ping through the VPN", state.check == CheckType.PING, editable) {
+                Choice(stringResource(R.string.failover_an_address_answers_a_ping_through), state.check == CheckType.PING, editable) {
                     viewModel.edit { it.copy(check = CheckType.PING) }
                 }
                 if (state.check == CheckType.PING) {
-                    Field("Address or name, e.g. 192.168.1.1", state.pingHost, editable) { v -> viewModel.edit { it.copy(pingHost = v) } }
+                    Field(stringResource(R.string.failover_address_or_name_e_g_192), state.pingHost, editable) { v -> viewModel.edit { it.copy(pingHost = v) } }
                 }
             }
 
-            Stage(3, "Connecting", "Each profile gets this long to connect and pass the health check once. If it doesn't, the next profile is tried.") {
-                Field("Seconds per attempt", state.connectTimeout, editable, KeyboardType.Number) { v -> viewModel.edit { it.copy(connectTimeout = v) } }
+            Stage(3, stringResource(R.string.failover_connecting), stringResource(R.string.failover_each_profile_gets_this_long_to)) {
+                Field(stringResource(R.string.failover_seconds_per_attempt), state.connectTimeout, editable, KeyboardType.Number) { v -> viewModel.edit { it.copy(connectTimeout = v) } }
             }
 
-            Stage(4, "While connected", "The health check repeats to catch a server that stops working.") {
-                Field("Seconds between checks", state.checkInterval, editable, KeyboardType.Number) { v -> viewModel.edit { it.copy(checkInterval = v) } }
-                Field("Failed checks before switching", state.failuresBeforeLost, editable, KeyboardType.Number) { v ->
+            Stage(4, stringResource(R.string.failover_while_connected), stringResource(R.string.failover_the_health_check_repeats_to_catch)) {
+                Field(stringResource(R.string.failover_seconds_between_checks), state.checkInterval, editable, KeyboardType.Number) { v -> viewModel.edit { it.copy(checkInterval = v) } }
+                Field(stringResource(R.string.failover_failed_checks_before_switching), state.failuresBeforeLost, editable, KeyboardType.Number) { v ->
                     viewModel.edit { it.copy(failuresBeforeLost = v) }
                 }
                 detectionTime(state.checkInterval, state.failuresBeforeLost)?.let { Note(it) }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                Text("Then", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.failover_then), style = MaterialTheme.typography.titleSmall)
                 listOf(
-                    RuntimeFailureAction.NEXT to "Try the next profile",
-                    RuntimeFailureAction.RETRY_SAME to "Reconnect the same profile first",
-                    RuntimeFailureAction.STOP to "Stop",
+                    RuntimeFailureAction.NEXT to stringResource(R.string.failover_try_the_next_profile),
+                    RuntimeFailureAction.RETRY_SAME to stringResource(R.string.failover_reconnect_the_same_profile_first),
+                    RuntimeFailureAction.STOP to stringResource(R.string.failover_stop),
                 ).forEach { (action, label) ->
                     Choice(label, state.onRuntimeFailure == action, editable) { viewModel.edit { it.copy(onRuntimeFailure = action) } }
                 }
             }
 
-            Stage(5, "Returning to a higher profile", "When a lower profile is in use because a higher one failed.") {
+            Stage(5, stringResource(R.string.failover_returning_to_a_higher_profile), stringResource(R.string.failover_when_a_lower_profile_is_in)) {
                 Row(
                     Modifier.fillMaxWidth()
                         .toggleable(state.failBack, enabled = editable, role = Role.Switch) { v -> viewModel.edit { it.copy(failBack = v) } }
@@ -184,8 +186,8 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Return to a higher profile")
-                        Note("Every 5 minutes, try the profiles above the current one. Traffic pauses briefly.")
+                        Text(stringResource(R.string.failover_return_to_a_higher_profile))
+                        Note(stringResource(R.string.failover_every_5_minutes_try_the_profiles))
                     }
                     PathfinderSwitch(checked = state.failBack, onCheckedChange = null, enabled = editable)
                 }
@@ -203,10 +205,10 @@ private fun detectionTime(interval: String, failures: String): String? {
     val count = failures.toIntOrNull()?.takeIf { it in 1..10 } ?: return null
     val least = every * (count - 1) + 1
     val most = (every + 10) * count
-    return "A server that goes down is noticed after about ${seconds(least)} to ${seconds(most)}."
+    return appString(R.string.failover_a_server_that_goes_down_is, seconds(least), seconds(most))
 }
 
-private fun seconds(s: Int) = if (s < 120) "$s seconds" else "${s / 60} minutes"
+private fun seconds(s: Int) = if (s < 120) appString(R.string.failover_seconds, s) else appString(R.string.failover_minutes, s / 60)
 
 /** One stage of the group's behaviour, set apart as a card. */
 @Composable

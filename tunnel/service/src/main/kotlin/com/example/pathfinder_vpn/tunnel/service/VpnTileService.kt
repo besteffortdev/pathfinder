@@ -63,7 +63,7 @@ class VpnTileService : TileService() {
         tile.state = if (state.isActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.label = icon.label
         tile.icon = Icon.createWithResource(this, if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_stat_vpn)
-        tile.subtitle = if (discreet) (if (state.isActive) "On" else "Off") else state.label()
+        tile.subtitle = if (discreet) getString(if (state.isActive) R.string.service_on else R.string.service_off) else state.label(this)
         tile.updateTile()
     }
 

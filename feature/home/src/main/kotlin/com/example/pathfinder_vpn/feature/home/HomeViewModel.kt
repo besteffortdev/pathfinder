@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.home
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.content.Context
 import android.content.ContentResolver
 import android.net.Uri
@@ -16,6 +17,9 @@ import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.FailoverGroup
+import com.example.pathfinder_vpn.core.model.isMesh
+import com.example.pathfinder_vpn.core.model.joinKeyRef
+import com.example.pathfinder_vpn.core.model.withoutJoinKey
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
@@ -68,12 +72,12 @@ data class HomeUiState(
     fun canClone(profile: Profile) = !profile.locked && policy.allowUserProfiles && policy.allows(profile.protocol)
 
     /**
-     * NetBird sign-in with the browser: forgets the device's identity, so the next connection
-     * registers again. Not for a locked profile with a setup key (the key would register it again).
+     * Mesh VPN sign-in with the browser: forgets the device's identity, so the next connection
+     * registers again. Not for a locked profile with a join key (the key would register it again).
      */
     fun canBrowserSignIn(profile: Profile): Boolean {
-        val settings = profile.settings as? ProtocolSettings.Netbird ?: return false
-        return profile.enabled && policy.allows(profile.protocol) && (settings.setupKeyRef == null || !profile.locked) &&
+        if (!profile.settings.isMesh) return false
+        return profile.enabled && policy.allows(profile.protocol) && (profile.settings.joinKeyRef == null || !profile.locked) &&
             (policy.allowProfileSwitch || selected == ConnectTarget.Single(profile.id))
     }
 
@@ -198,17 +202,17 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** See [HomeUiState.canBrowserSignIn]: drops the setup key, forgets the identity and connects, which opens the sign-in page. */
+    /** See [HomeUiState.canBrowserSignIn]: drops the join key, forgets the identity and connects, which opens the sign-in page. */
     fun browserSignIn(profile: Profile) {
-        val netbird = profile.settings as? ProtocolSettings.Netbird ?: return
+        if (!profile.settings.isMesh) return
         if (!uiState.value.canBrowserSignIn(profile)) return
         viewModelScope.launch {
             if (connectionManager.state.value.isActive) {
                 connectionManager.disconnect()
                 withTimeoutOrNull(STOP_WAIT_MS) { connectionManager.state.first { !it.isActive } }
             }
-            netbird.setupKeyRef?.let { key ->
-                profiles.upsert(profile.copy(settings = netbird.copy(setupKeyRef = null), updatedAt = Instant.now()))
+            profile.settings.joinKeyRef?.let { key ->
+                profiles.upsert(profile.copy(settings = profile.settings.withoutJoinKey(), updatedAt = Instant.now()))
                 secrets.delete(key)
             }
             withContext(Dispatchers.IO) { EngineFiles.forget(context, profile.id) }
@@ -247,10 +251,10 @@ class HomeViewModel @Inject constructor(
         withContext(Dispatchers.Default) {
             val export = ProfileFormats.write(profile, format, credentials) { values[it] }
             val text = password?.let { ProvisioningCrypto.encrypt(export.text, it) } ?: export.text
-            export.copy(text = text, notes = export.notes + listOfNotNull("Protected with a password.".takeIf { password != null }))
+            export.copy(text = text, notes = export.notes + listOfNotNull(appString(R.string.home_protected_with_a_password).takeIf { password != null }))
         }.also { if (format != ProfileFormat.WIREGUARD_QR) pendingExport = it }
     } catch (e: Exception) {
-        exportMessage.value = "Could not export ${profile.name}: ${e.message}"
+        exportMessage.value = appString(R.string.home_could_not_export, profile.name, e.message)
         null
     } finally {
         password?.fill(' ')
@@ -262,10 +266,10 @@ class HomeViewModel @Inject constructor(
         if (uri == null) return
         viewModelScope.launch(Dispatchers.IO) {
             exportMessage.value = try {
-                checkNotNull(resolver.openOutputStream(uri, "wt")) { "the file can't be written" }.use { it.write(export.text.toByteArray()) }
+                checkNotNull(resolver.openOutputStream(uri, "wt")) { appString(R.string.home_the_file_can_t_be_written) }.use { it.write(export.text.toByteArray()) }
                 (listOf("Saved.") + export.notes).joinToString("\n\n")
             } catch (e: Exception) {
-                "Could not save the file: ${e.message}"
+                appString(R.string.home_could_not_save_the_file, e.message)
             }
         }
     }

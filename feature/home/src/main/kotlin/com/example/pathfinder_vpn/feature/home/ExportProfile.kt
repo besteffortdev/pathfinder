@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.home
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,11 +58,11 @@ internal fun ExportProfileDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = SecureDialogProperties,
-        title = { Text("Export ${profile.name}") },
+        title = { Text(stringResource(R.string.home_export, profile.name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "The file holds the profile's keys in clear text. Keep it to yourself, or send it over a channel you trust.",
+                    stringResource(R.string.home_the_file_holds_the_profile_s),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 formats.forEach { option ->
@@ -85,15 +86,15 @@ internal fun ExportProfileDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Checkbox(checked = credentials, onCheckedChange = null)
-                        Text("Include the user name and password")
+                        Text(stringResource(R.string.home_include_the_user_name_and_password))
                     }
                 }
                 if (format == ProfileFormat.VPNCONF) {
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
-                        label = { Text("Password (optional)") },
-                        supportingText = { Text("At least $MIN_PASSWORD characters. Pathfinder asks for it when importing.") },
+                        label = { Text(stringResource(R.string.home_password_optional)) },
+                        supportingText = { Text(stringResource(R.string.home_at_least_characters_pathfinder_asks_for, MIN_PASSWORD)) },
                         isError = !passwordOk,
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -109,9 +110,9 @@ internal fun ExportProfileDialog(
                     onDismiss()
                 },
                 enabled = passwordOk,
-            ) { Text(if (format == ProfileFormat.WIREGUARD_QR) "Show" else "Save") }
+            ) { Text(if (format == ProfileFormat.WIREGUARD_QR) stringResource(R.string.home_show) else stringResource(R.string.home_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } },
     )
 }
 
@@ -131,14 +132,14 @@ internal fun QrCodeDialog(name: String, text: String, onDismiss: () -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (bitmap != null) {
                     // Dark modules on white, whatever the theme: scanners expect it.
-                    Image(bitmap.asImageBitmap(), contentDescription = "QR code of $name", Modifier.background(Color.White).size(260.dp))
+                    Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.home_qr_code_of, name), Modifier.background(Color.White).size(260.dp))
                 } else {
-                    Text("This configuration is too large for a QR code. Save it as a file instead.")
+                    Text(stringResource(R.string.home_this_configuration_is_too_large_for))
                 }
-                Text("Scan it in the WireGuard app: + → Scan from QR code. It contains the private key.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.home_scan_it_in_the_wireguard_app), style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_done)) } },
     )
 }
 

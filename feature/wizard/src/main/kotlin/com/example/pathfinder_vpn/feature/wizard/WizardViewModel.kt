@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.wizard
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -20,6 +21,7 @@ import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
+import com.example.pathfinder_vpn.core.model.joinKeyRef
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
@@ -78,9 +80,9 @@ data class OvpnForm(
     /** Why Save is not possible yet, or null. */
     val missing: String?
         get() = when {
-            config.needsCredentials && username.isBlank() -> "Enter the username"
-            config.keyEncrypted && keyPassword.isEmpty() -> "Enter the private key passphrase"
-            config.needsCertificate && certAlias == null -> "Choose the client certificate"
+            config.needsCredentials && username.isBlank() -> appString(R.string.wizard_enter_the_username)
+            config.keyEncrypted && keyPassword.isEmpty() -> appString(R.string.wizard_enter_the_private_key_passphrase)
+            config.needsCertificate && certAlias == null -> appString(R.string.wizard_choose_the_client_certificate)
             else -> null
         }
 }
@@ -93,8 +95,8 @@ data class WizardUiState(
     val ovpn: OvpnForm? = null,
     val ikev2: Ikev2Form = Ikev2Form(),
     val sslVpn: SslVpnForm = SslVpnForm(),
-    val netbird: NetbirdForm = NetbirdForm(),
-    val netbirdSignIn: NetbirdSignInState = NetbirdSignInState.Idle,
+    val mesh: MeshForm = MeshForm(),
+    val meshSignIn: MeshSignInState = MeshSignInState.Idle,
     val name: String = "",
     val connectAfterSave: Boolean = false,
     val saving: Boolean = false,
@@ -130,8 +132,8 @@ class WizardViewModel @Inject constructor(
     val signedIn = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private var signInJob: Job? = null
-    /** The NetBird identity from [signInNetbird], kept by [save] or discarded with the wizard. */
-    private var pendingIdentity: String? = null
+    /** The mesh identity from [signInMesh], kept by [save] or discarded with the wizard. */
+    private var pendingIdentity: Pair<String, String>? = null
 
     /** Switching tunnels in place is not supported yet, so "connect now" needs an idle tunnel. */
     val canConnectNow: StateFlow<Boolean> = connectionManager.state
@@ -151,21 +153,21 @@ class WizardViewModel @Inject constructor(
             uiState = try {
                 val profile = profiles.get(id)
                 when {
-                    profile == null -> uiState.copy(error = "This profile no longer exists")
-                    profile.locked -> uiState.copy(error = "Your organization manages this profile, so it cannot be edited")
+                    profile == null -> uiState.copy(error = appString(R.string.wizard_this_profile_no_longer_exists))
+                    profile.locked -> uiState.copy(error = appString(R.string.wizard_your_organization_manages_this_profile_so))
                     else -> editState(profile)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                uiState.copy(error = "Could not open the profile: ${e.message}")
+                uiState.copy(error = appString(R.string.wizard_could_not_open_the_profile, e.message))
             }
         }
     }
 
     /** The wizard filled from a saved profile, on the step that shows its settings. */
     private suspend fun editState(profile: Profile): WizardUiState {
-        val values = profile.settings.secretRefs().associateWith { secrets.get(it) ?: error("one of its saved secrets is missing") }
+        val values = profile.settings.secretRefs().associateWith { secrets.get(it) ?: error(appString(R.string.wizard_one_of_its_saved_secrets_is)) }
         val base = WizardUiState(protocol = profile.protocol, name = profile.name, editing = profile)
         return when (val s = profile.settings) {
             is ProtocolSettings.WireGuard -> {
@@ -222,9 +224,9 @@ class WizardViewModel @Inject constructor(
                 val caLabel = (s.serverCa as? ProtocolSettings.Ikev2.ServerCa.Pem)?.let { runCatching { toPem(it.pem.toByteArray()).second }.getOrNull() }
                 base.copy(step = WizardStep.MANUAL, ikev2 = Ikev2Form.from(s, profile.network, caLabel, values))
             }
-            is ProtocolSettings.Netbird -> base.copy(
+            is ProtocolSettings.Netbird, is ProtocolSettings.Tailscale -> base.copy(
                 step = WizardStep.MANUAL,
-                netbird = NetbirdForm.from(s, s.setupKeyRef?.let(values::getValue)),
+                mesh = MeshForm.from(s, s.joinKeyRef?.let(values::getValue))!!,
             )
             is ProtocolSettings.SslVpn -> base.copy(
                 step = WizardStep.MANUAL,
@@ -236,7 +238,7 @@ class WizardViewModel @Inject constructor(
                     password = s.passwordRef?.let(values::getValue).orEmpty(),
                     serverCertPin = s.serverCertPin.orEmpty(),
                     pkcs12 = s.clientPkcs12Ref?.let { java.util.Base64.getDecoder().decode(values.getValue(it)) },
-                    pkcs12Name = if (s.clientPkcs12Ref != null) "the saved certificate" else "",
+                    pkcs12Name = if (s.clientPkcs12Ref != null) appString(R.string.wizard_the_saved_certificate) else "",
                     pkcs12Password = s.clientPkcs12PasswordRef?.let(values::getValue).orEmpty(),
                 ),
             )
@@ -246,13 +248,13 @@ class WizardViewModel @Inject constructor(
     /** False when already on the first step: the caller leaves the wizard. */
     fun back(): Boolean {
         if (uiState.saving) return true
-        if (uiState.step == WizardStep.MANUAL && uiState.protocol == Protocol.NETBIRD) {
-            if (uiState.netbirdSignIn is NetbirdSignInState.Waiting) {
-                cancelNetbirdSignIn()
+        if (uiState.step == WizardStep.MANUAL && Mesh.of(uiState.protocol) != null) {
+            if (uiState.meshSignIn is MeshSignInState.Waiting) {
+                cancelMeshSignIn()
                 return true
             }
-            if (uiState.netbird.manual && uiState.editing == null) {
-                uiState = uiState.copy(netbird = uiState.netbird.copy(manual = false), error = null)
+            if (uiState.mesh.manual && uiState.editing == null) {
+                uiState = uiState.copy(mesh = uiState.mesh.copy(manual = false), error = null)
                 return true
             }
         }
@@ -275,9 +277,10 @@ class WizardViewModel @Inject constructor(
 
     fun pickProtocol(protocol: Protocol) {
         if (protocol in SUPPORTED && policy.value.allows(protocol)) {
-            // SSL VPN and NetBird have no profile file format: straight to the form.
+            // SSL VPN and the mesh VPNs have no profile file format: straight to the form.
             val step = if (protocol.formOnly) WizardStep.MANUAL else WizardStep.SOURCE
-            uiState = uiState.copy(step = step, protocol = protocol, error = null)
+            val mesh = Mesh.of(protocol)?.takeIf { it != uiState.mesh.mesh }?.let { MeshForm(it) } ?: uiState.mesh
+            uiState = uiState.copy(step = step, protocol = protocol, mesh = mesh, error = null)
         }
     }
 
@@ -297,7 +300,7 @@ class WizardViewModel @Inject constructor(
                 onSuccess = { (text, label) ->
                     uiState = uiState.copy(ikev2 = uiState.ikev2.copy(caPem = text, caLabel = label), error = null)
                 },
-                onFailure = { uiState = uiState.copy(error = "This is not a certificate file: ${it.message}") },
+                onFailure = { uiState = uiState.copy(error = appString(R.string.wizard_this_is_not_a_certificate_file, it.message)) },
             )
         }
     }
@@ -317,9 +320,9 @@ class WizardViewModel @Inject constructor(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { resolver.read(uri) } }.fold(
                 onSuccess = { (name, bytes) ->
-                    uiState = uiState.copy(sslVpn = uiState.sslVpn.copy(pkcs12 = bytes, pkcs12Name = name ?: "the certificate file"), error = null)
+                    uiState = uiState.copy(sslVpn = uiState.sslVpn.copy(pkcs12 = bytes, pkcs12Name = name ?: appString(R.string.wizard_the_certificate_file)), error = null)
                 },
-                onFailure = { uiState = uiState.copy(error = "The file could not be read: ${it.message}") },
+                onFailure = { uiState = uiState.copy(error = appString(R.string.wizard_the_file_could_not_be_read, it.message)) },
             )
         }
     }
@@ -328,12 +331,12 @@ class WizardViewModel @Inject constructor(
         uiState = uiState.copy(sslVpn = transform(uiState.sslVpn))
     }
 
-    fun updateNetbird(transform: (NetbirdForm) -> NetbirdForm) {
-        uiState = uiState.copy(netbird = transform(uiState.netbird))
+    fun updateMesh(transform: (MeshForm) -> MeshForm) {
+        uiState = uiState.copy(mesh = transform(uiState.mesh))
     }
 
-    fun submitNetbird() {
-        val form = uiState.netbird
+    fun submitMesh() {
+        val form = uiState.mesh
         form.missing?.let {
             uiState = uiState.copy(error = it)
             return
@@ -342,46 +345,46 @@ class WizardViewModel @Inject constructor(
     }
 
     /** The browser sign-in to the form's server; on success the name step, then save keeps the identity. */
-    fun signInNetbird() {
-        val form = uiState.netbird
-        val signIn = deviceSignIns[Protocol.NETBIRD] ?: return
+    fun signInMesh() {
+        val form = uiState.mesh
+        val signIn = deviceSignIns[form.mesh.protocol] ?: return
         form.missing?.let {
             uiState = uiState.copy(error = it)
             return
         }
         signInJob?.cancel()
-        uiState = uiState.copy(netbirdSignIn = NetbirdSignInState.Waiting(null), error = null)
+        uiState = uiState.copy(meshSignIn = MeshSignInState.Waiting(null), error = null)
         signInJob = viewModelScope.launch {
             try {
                 val token = signIn.signIn(form.server, form.deviceName) { url ->
                     viewModelScope.launch {
-                        if (uiState.netbirdSignIn is NetbirdSignInState.Waiting) uiState = uiState.copy(netbirdSignIn = NetbirdSignInState.Waiting(url))
+                        if (uiState.meshSignIn is MeshSignInState.Waiting) uiState = uiState.copy(meshSignIn = MeshSignInState.Waiting(url))
                     }
                 }
-                pendingIdentity?.let { old -> withContext(Dispatchers.IO) { EngineFiles.discard(context, NETBIRD_FILES, old) } }
-                pendingIdentity = token
+                pendingIdentity?.let { (engine, old) -> withContext(Dispatchers.IO) { EngineFiles.discard(context, engine, old) } }
+                pendingIdentity = form.mesh.files to token
                 signedIn.tryEmit(Unit)
                 uiState = uiState.copy(
-                    netbirdSignIn = NetbirdSignInState.Idle,
+                    meshSignIn = MeshSignInState.Idle,
                     step = WizardStep.NAME,
                     name = uiState.name.ifBlank { form.suggestedName },
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                uiState = uiState.copy(netbirdSignIn = NetbirdSignInState.Idle, error = e.message ?: "The sign-in failed")
+                uiState = uiState.copy(meshSignIn = MeshSignInState.Idle, error = e.message ?: appString(R.string.wizard_the_sign_in_failed))
             }
         }
     }
 
-    fun cancelNetbirdSignIn() {
+    fun cancelMeshSignIn() {
         signInJob?.cancel()
         signInJob = null
-        uiState = uiState.copy(netbirdSignIn = NetbirdSignInState.Idle)
+        uiState = uiState.copy(meshSignIn = MeshSignInState.Idle)
     }
 
     override fun onCleared() {
-        pendingIdentity?.let { EngineFiles.discard(context, NETBIRD_FILES, it) }
+        pendingIdentity?.let { (engine, token) -> EngineFiles.discard(context, engine, token) }
     }
 
     fun submitSslVpn() {
@@ -410,7 +413,7 @@ class WizardViewModel @Inject constructor(
                         else -> accept(text, suggested, fromManual = false)
                     }
                 },
-                onFailure = { uiState = uiState.copy(error = "Could not read the file: ${it.message}") },
+                onFailure = { uiState = uiState.copy(error = appString(R.string.wizard_could_not_read_the_file, it.message)) },
             )
         }
     }
@@ -464,28 +467,28 @@ class WizardViewModel @Inject constructor(
         val conf = state.conf.takeIf { state.protocol == Protocol.WIREGUARD }
         val ikev2 = state.ikev2.takeIf { state.protocol == Protocol.IKEV2 }
         val sslVpn = state.sslVpn.takeIf { state.protocol == Protocol.SSL_VPN }
-        val netbird = state.netbird.takeIf { state.protocol == Protocol.NETBIRD }
-        if (form == null && conf == null && ikev2 == null && sslVpn == null && netbird == null) return
-        (form?.missing ?: ikev2?.missing ?: sslVpn?.missing ?: netbird?.missing)?.let {
+        val mesh = state.mesh.takeIf { it.mesh.protocol == state.protocol }
+        if (form == null && conf == null && ikev2 == null && sslVpn == null && mesh == null) return
+        (form?.missing ?: ikev2?.missing ?: sslVpn?.missing ?: mesh?.missing)?.let {
             uiState = state.copy(error = it)
             return
         }
         // The MDM can change the policy while the wizard is open.
         val original = state.editing
         if (!policy.value.allowUserProfiles || !policy.value.allows(state.protocol)) {
-            uiState = state.copy(error = "Your organization does not allow ${if (original == null) "adding" else "changing"} this profile")
+            uiState = state.copy(error = if (original == null) appString(R.string.wizard_org_no_adding) else appString(R.string.wizard_org_no_changing))
             return
         }
         // A running session may read the old secrets again when it reconnects.
         if (original != null && !connectionManager.state.value.isIdle()) {
-            uiState = state.copy(error = "Disconnect first to save changes to this profile")
+            uiState = state.copy(error = appString(R.string.wizard_disconnect_first_to_save_changes_to))
             return
         }
         uiState = state.copy(saving = true, error = null)
         viewModelScope.launch {
             try {
                 val name = state.name.trim()
-                val created = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: netbird?.toProfile(name) ?: conf!!.toProfile(name)
+                val created = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: mesh?.toProfile(name) ?: conf!!.toProfile(name)
                 val profile = if (original == null) created else created.copy(
                     id = original.id,
                     source = original.source,
@@ -503,8 +506,8 @@ class WizardViewModel @Inject constructor(
                 )
                 profiles.upsert(profile)
                 // The identity from the wizard's sign-in becomes this profile's.
-                if (state.protocol == Protocol.NETBIRD) pendingIdentity?.let { token ->
-                    withContext(Dispatchers.IO) { EngineFiles.adopt(context, NETBIRD_FILES, token, profile.id) }
+                if (mesh != null) pendingIdentity?.takeIf { it.first == mesh.mesh.files }?.let { (engine, token) ->
+                    withContext(Dispatchers.IO) { EngineFiles.adopt(context, engine, token, profile.id) }
                     pendingIdentity = null
                 }
                 if (original == null) {
@@ -521,7 +524,7 @@ class WizardViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                uiState = uiState.copy(saving = false, error = "Could not save the profile: ${e.message}")
+                uiState = uiState.copy(saving = false, error = appString(R.string.wizard_could_not_save_the_profile, e.message))
             }
         }
     }
@@ -557,7 +560,7 @@ class WizardViewModel @Inject constructor(
             onSuccess = { profile ->
                 val label = profile.caPem?.let { runCatching { toPem(it.toByteArray()).second }.getOrNull() }
                 uiState = if (profile.caPem != null && label == null) {
-                    uiState.copy(error = "The profile's server certificate (remote.cert) is not valid")
+                    uiState.copy(error = appString(R.string.wizard_the_profile_s_server_certificate_remote))
                 } else {
                     uiState.copy(step = WizardStep.MANUAL, ikev2 = Ikev2Form.from(profile, label), error = null)
                 }
@@ -588,10 +591,10 @@ class WizardViewModel @Inject constructor(
         updatedAt = Instant.now(),
     )
 
-    private suspend fun NetbirdForm.toProfile(name: String) = Profile(
+    private suspend fun MeshForm.toProfile(name: String) = Profile(
         id = UUID.randomUUID().toString(),
         name = name,
-        protocol = Protocol.NETBIRD,
+        protocol = mesh.protocol,
         source = ProfileSource.USER,
         locked = false,
         network = NetworkOptions(),
@@ -645,10 +648,10 @@ class WizardViewModel @Inject constructor(
 
 private fun TunnelState.isIdle() = this is TunnelState.Disconnected || this is TunnelState.Error
 
-private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD)
+private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE)
 
 /** No profile file to import: the wizard goes straight to the form. */
-private val Protocol.formOnly get() = this == Protocol.SSL_VPN || this == Protocol.NETBIRD
+private val Protocol.formOnly get() = this == Protocol.SSL_VPN || Mesh.of(this) != null
 
 /** PEM text and subject of the first certificate in a PEM or DER file. */
 private fun toPem(bytes: ByteArray): Pair<String, String> {
@@ -669,16 +672,16 @@ private fun ContentResolver.read(uri: Uri): Pair<String?, ByteArray> {
     }
     val buffer = ByteArray(MAX_CONF_BYTES + 1)
     var size = 0
-    (openInputStream(uri) ?: error("the file could not be opened")).use { input ->
+    (openInputStream(uri) ?: error(appString(R.string.wizard_the_file_could_not_be_opened))).use { input ->
         while (size < buffer.size) {
             val read = input.read(buffer, size, buffer.size - size)
             if (read < 0) break
             size += read
         }
     }
-    check(size <= MAX_CONF_BYTES) { "it is too large to be a VPN configuration" }
+    check(size <= MAX_CONF_BYTES) { appString(R.string.wizard_it_is_too_large_to_be) }
     return name to buffer.copyOf(size)
 }
 
-/** NetBird's folder in [EngineFiles]. */
-private const val NETBIRD_FILES = "netbird"
+/** The mesh VPN's folder in [EngineFiles]. */
+private val Mesh.files get() = name.lowercase()

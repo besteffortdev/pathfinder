@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.wizard
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.SslVpn
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.SslVpn.Flavor
 import com.example.pathfinder_vpn.core.model.SecretRef
@@ -10,20 +11,20 @@ import java.util.Base64
 
 val Flavor.label: String
     get() = when (this) {
-        Flavor.ANYCONNECT -> "Cisco AnyConnect / ocserv"
-        Flavor.FORTINET -> "Fortinet FortiGate"
-        Flavor.GLOBALPROTECT -> "Palo Alto GlobalProtect"
-        Flavor.PULSE -> "Pulse / Ivanti Connect Secure"
+        Flavor.ANYCONNECT -> appString(R.string.wizard_cisco_anyconnect_ocserv)
+        Flavor.FORTINET -> appString(R.string.wizard_fortinet_fortigate)
+        Flavor.GLOBALPROTECT -> appString(R.string.wizard_palo_alto_globalprotect)
+        Flavor.PULSE -> appString(R.string.wizard_pulse_ivanti_connect_secure)
         Flavor.F5 -> "F5 BIG-IP"
-        Flavor.ARRAY -> "Array Networks"
+        Flavor.ARRAY -> appString(R.string.wizard_array_networks)
     }
 
 /** What the group field means for each server type. */
 val Flavor.groupLabel: String
     get() = when (this) {
-        Flavor.GLOBALPROTECT -> "Gateway (optional)"
-        Flavor.PULSE, Flavor.FORTINET -> "Realm (optional)"
-        else -> "Group (optional)"
+        Flavor.GLOBALPROTECT -> appString(R.string.wizard_gateway_optional)
+        Flavor.PULSE, Flavor.FORTINET -> appString(R.string.wizard_realm_optional)
+        else -> appString(R.string.wizard_group_optional)
     }
 
 /** The manual SSL VPN form. */
@@ -42,12 +43,12 @@ data class SslVpnForm(
     /** Why Next is not possible yet, or null. */
     val missing: String?
         get() = when {
-            server.isBlank() -> "Enter the server"
-            server.trim().any { it.isWhitespace() } -> "The server must be a host name or a URL, without spaces"
-            username.isBlank() && password.isNotEmpty() -> "Enter the username for this password"
-            pkcs12 != null && !opensPkcs12(pkcs12, pkcs12Password) -> "The certificate password does not open $pkcs12Name"
+            server.isBlank() -> appString(R.string.wizard_enter_the_server)
+            server.trim().any { it.isWhitespace() } -> appString(R.string.wizard_the_server_must_be_a_host_2)
+            username.isBlank() && password.isNotEmpty() -> appString(R.string.wizard_enter_the_username_for_this_password)
+            pkcs12 != null && !opensPkcs12(pkcs12, pkcs12Password) -> appString(R.string.wizard_the_certificate_password_does_not_open, pkcs12Name)
             serverCertPin.isNotBlank() && !ServerCertPin.isValid(serverCertPin.trim()) ->
-                "The certificate pin must be a complete fingerprint, e.g. pin-sha256:… as OpenConnect shows it"
+                appString(R.string.wizard_the_certificate_pin_must_be_a)
             else -> null
         }
 

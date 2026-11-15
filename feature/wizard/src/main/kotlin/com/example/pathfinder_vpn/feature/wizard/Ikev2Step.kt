@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.wizard
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,20 +38,20 @@ internal fun Ikev2Step(
 ) {
     form.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
 
-    Text("Server", style = MaterialTheme.typography.titleMedium)
-    Field("Server address", form.server, { v -> onChange { it.copy(server = v) } })
-    Field("Port", form.port, { v -> onChange { it.copy(port = v) } }, KeyboardType.Number)
-    Field("Server identity (optional)", form.remoteId, { v -> onChange { it.copy(remoteId = v) } })
+    Text(stringResource(R.string.wizard_server), style = MaterialTheme.typography.titleMedium)
+    Field(stringResource(R.string.wizard_server_address), form.server, { v -> onChange { it.copy(server = v) } })
+    Field(stringResource(R.string.wizard_port), form.port, { v -> onChange { it.copy(port = v) } }, KeyboardType.Number)
+    Field(stringResource(R.string.wizard_server_identity_optional), form.remoteId, { v -> onChange { it.copy(remoteId = v) } })
     Text(
-        "Server CA: " + (form.caLabel ?: "system and installed CAs"),
+        stringResource(R.string.wizard_server_ca) + (form.caLabel ?: stringResource(R.string.wizard_system_and_installed_cas)),
         style = MaterialTheme.typography.bodyMedium,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onPickCa) { Text("CA certificate file") }
-        if (form.caPem != null) TextButton(onClick = { onChange { it.copy(caPem = null, caLabel = null) } }) { Text("Use system CAs") }
+        OutlinedButton(onClick = onPickCa) { Text(stringResource(R.string.wizard_ca_certificate_file)) }
+        if (form.caPem != null) TextButton(onClick = { onChange { it.copy(caPem = null, caLabel = null) } }) { Text(stringResource(R.string.wizard_use_system_cas)) }
     }
 
-    Text("Authentication", style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.wizard_authentication), style = MaterialTheme.typography.titleMedium)
     Ikev2AuthType.entries.forEach { type ->
         Row(
             modifier = Modifier
@@ -64,29 +65,29 @@ internal fun Ikev2Step(
     }
     val type = form.authType
     Field(
-        if (type == Ikev2AuthType.PSK) "Local identity, e.g. device@example.com (optional)" else "Local identity (optional)",
+        if (type == Ikev2AuthType.PSK) stringResource(R.string.wizard_local_identity_e_g_device_example) else stringResource(R.string.wizard_local_identity_optional),
         form.localId, { v -> onChange { it.copy(localId = v) } },
     )
     if (type == Ikev2AuthType.PSK) {
-        Field("Pre-shared key", form.psk, { v -> onChange { it.copy(psk = v) } }, KeyboardType.Password, secret = true)
+        Field(stringResource(R.string.wizard_pre_shared_key), form.psk, { v -> onChange { it.copy(psk = v) } }, KeyboardType.Password, secret = true)
     }
     if (type.eap) {
-        Field("Username", form.username, { v -> onChange { it.copy(username = v) } }, KeyboardType.Text)
-        Field("Password", form.password, { v -> onChange { it.copy(password = v) } }, KeyboardType.Password, secret = true)
+        Field(stringResource(R.string.wizard_username), form.username, { v -> onChange { it.copy(username = v) } }, KeyboardType.Text)
+        Field(stringResource(R.string.wizard_password), form.password, { v -> onChange { it.copy(password = v) } }, KeyboardType.Password, secret = true)
     }
     if (type.certificate) {
-        Text("Client certificate: ${form.certAlias ?: "none"}", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.wizard_client_certificate_is, form.certAlias ?: stringResource(R.string.wizard_none)), style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (form.pkcs12 != null) Button(onClick = onInstallPkcs12) { Text("Install the profile's certificate") }
-            OutlinedButton(onClick = onChooseCert) { Text(if (form.certAlias == null) "Choose" else "Choose another") }
+            if (form.pkcs12 != null) Button(onClick = onInstallPkcs12) { Text(stringResource(R.string.wizard_install_the_profile_s_certificate)) }
+            OutlinedButton(onClick = onChooseCert) { Text(if (form.certAlias == null) stringResource(R.string.wizard_choose) else stringResource(R.string.wizard_choose_another)) }
         }
     }
 
     var advanced by rememberSaveable { mutableStateOf(form.ikeProposal.isNotEmpty() || form.espProposal.isNotEmpty() || !form.mobike || form.postQuantum != Ikev2.PostQuantum.OFF) }
-    TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced settings" else "Advanced settings") }
+    TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) stringResource(R.string.wizard_hide_advanced_settings) else stringResource(R.string.wizard_advanced_settings)) }
     if (advanced) {
-        Field("IKE proposal, e.g. aes256-sha256-modp2048 (optional)", form.ikeProposal, { v -> onChange { it.copy(ikeProposal = v) } })
-        Field("ESP proposal, e.g. aes256gcm16 (optional)", form.espProposal, { v -> onChange { it.copy(espProposal = v) } })
+        Field(stringResource(R.string.wizard_ike_proposal_e_g_aes256_sha256), form.ikeProposal, { v -> onChange { it.copy(ikeProposal = v) } })
+        Field(stringResource(R.string.wizard_esp_proposal_e_g_aes256gcm16_optional), form.espProposal, { v -> onChange { it.copy(espProposal = v) } })
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,21 +96,21 @@ internal fun Ikev2Step(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Checkbox(checked = form.mobike, onCheckedChange = null)
-            Text("MOBIKE (keep the connection when the network changes)")
+            Text(stringResource(R.string.wizard_mobike_keep_the_connection_when_the))
         }
         PostQuantumChoice(form.postQuantum, customProposal = form.ikeProposal.isNotBlank()) { v -> onChange { it.copy(postQuantum = v) } }
     }
-    Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Next") }
+    Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_next)) }
 }
 
 /** Hybrid ML-KEM on top of the classic key exchange; a custom IKE proposal replaces it. */
 @Composable
 private fun PostQuantumChoice(value: Ikev2.PostQuantum, customProposal: Boolean, onChange: (Ikev2.PostQuantum) -> Unit) {
-    Text("Post-quantum key exchange (ML-KEM)", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.wizard_post_quantum_key_exchange_ml_kem), style = MaterialTheme.typography.titleSmall)
     listOf(
-        Ikev2.PostQuantum.OFF to "Off",
-        Ikev2.PostQuantum.PREFER to "When the server supports it",
-        Ikev2.PostQuantum.REQUIRE to "Required: don't connect without it",
+        Ikev2.PostQuantum.OFF to stringResource(R.string.wizard_off),
+        Ikev2.PostQuantum.PREFER to stringResource(R.string.wizard_when_the_server_supports_it),
+        Ikev2.PostQuantum.REQUIRE to stringResource(R.string.wizard_required_don_t_connect_without_it),
     ).forEach { (mode, label) ->
         Row(
             modifier = Modifier
@@ -123,10 +124,9 @@ private fun PostQuantumChoice(value: Ikev2.PostQuantum, customProposal: Boolean,
     }
     Text(
         if (customProposal) {
-            "The IKE proposal above is used as written: add ke1_mlkem768 to it yourself."
+            stringResource(R.string.wizard_the_ike_proposal_above_is_used)
         } else {
-            "Protects today's traffic against decryption by a future quantum computer. The server needs strongSwan 6 " +
-                "(or another IKEv2 server with RFC 9370) and ML-KEM in its IKE proposal."
+            stringResource(R.string.wizard_protects_today_s_traffic_against_decryption)
         },
         style = MaterialTheme.typography.bodySmall,
     )

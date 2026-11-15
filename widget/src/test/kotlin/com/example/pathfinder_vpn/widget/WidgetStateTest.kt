@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class WidgetStateTest {
+    init { TestStrings.install(R.string::class.java) }
+
     private val wg = profile("wg", "Home WG", Protocol.WIREGUARD)
     private val ovpn = profile("ovpn", "Office", Protocol.OPENVPN)
     private val group = FailoverGroup("auto", "Auto", listOf("ovpn", "wg"), FailoverPolicy(), ProfileSource.USER, locked = false)

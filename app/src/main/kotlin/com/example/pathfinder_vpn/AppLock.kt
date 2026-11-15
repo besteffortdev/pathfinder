@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.app.KeyguardManager
 import android.hardware.biometrics.BiometricManager.Authenticators
@@ -78,7 +80,7 @@ internal class ActivityAppLock(private val activity: Activity, private val mode:
         AppLockSession.authenticating = true
         // A neutral title: the prompt shows over a discreet icon too.
         val prompt = BiometricPrompt.Builder(activity)
-            .setTitle("Unlock to continue")
+            .setTitle(appString(R.string.main_unlock_to_continue))
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
             .build()
         prompt.authenticate(
@@ -122,8 +124,8 @@ private fun LockScreen(lock: ActivityAppLock, onBack: (() -> Unit)?) {
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Locked") },
-                navigationIcon = { onBack?.let { TextButton(onClick = it) { Text("Back") } } },
+                title = { Text(stringResource(R.string.main_locked)) },
+                navigationIcon = { onBack?.let { TextButton(onClick = it) { Text(stringResource(R.string.main_back)) } } },
             )
         },
     ) { padding ->
@@ -132,9 +134,9 @@ private fun LockScreen(lock: ActivityAppLock, onBack: (() -> Unit)?) {
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Unlock with your fingerprint, face or screen lock.", textAlign = TextAlign.Center)
+            Text(stringResource(R.string.main_unlock_with_your_fingerprint_face_or), textAlign = TextAlign.Center)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            Button(onClick = { error = null; lock.authenticate(onError = { error = it }) }) { Text("Unlock") }
+            Button(onClick = { error = null; lock.authenticate(onError = { error = it }) }) { Text(stringResource(R.string.main_unlock)) }
         }
     }
 }

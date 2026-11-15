@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class Ikev2FormTest {
+    init { TestStrings.install(R.string::class.java) }
+
     @Test
     fun `missing fields per authentication type`() {
         assertEquals("Enter the server", Ikev2Form().missing)

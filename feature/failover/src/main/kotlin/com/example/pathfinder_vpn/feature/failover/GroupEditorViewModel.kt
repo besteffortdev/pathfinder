@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.failover
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -48,7 +49,7 @@ data class GroupEditorUiState(
     val error: String? = null,
     val saved: Boolean = false,
 ) {
-    fun name(profileId: String) = profiles.firstOrNull { it.id == profileId }?.name ?: "$profileId (missing)"
+    fun name(profileId: String) = profiles.firstOrNull { it.id == profileId }?.name ?: appString(R.string.failover_missing, profileId)
     val candidates: List<Profile> get() = profiles.filter { it.id !in members }
 }
 
@@ -123,16 +124,16 @@ class GroupEditorViewModel @Inject constructor(
         val state = _state.value
         if (state.locked) return
         val problem = when {
-            !policy.policy.value.allowUserProfiles -> "Your organization does not allow adding or changing groups"
-            state.name.isBlank() -> "Give the group a name"
-            state.members.isEmpty() -> "Add at least one profile"
-            state.connectTimeout.toIntOrNull() !in 1..300 -> "The time per attempt must be from 1 to 300 seconds"
+            !policy.policy.value.allowUserProfiles -> appString(R.string.failover_your_organization_does_not_allow_adding)
+            state.name.isBlank() -> appString(R.string.failover_give_the_group_a_name)
+            state.members.isEmpty() -> appString(R.string.failover_add_at_least_one_profile)
+            state.connectTimeout.toIntOrNull() !in 1..300 -> appString(R.string.failover_the_time_per_attempt_must_be)
             state.check == CheckType.HTTP && !state.url.trim().let { it.startsWith("https://") || it.startsWith("http://") } ->
-                "The web address must start with https:// or http://"
-            state.check == CheckType.DNS && state.hostname.isBlank() -> "Enter a name to resolve"
-            state.check == CheckType.PING && (state.pingHost.isBlank() || ' ' in state.pingHost.trim()) -> "Enter an address or a name to ping"
-            state.checkInterval.toIntOrNull() !in 5..3_600 -> "The time between checks must be from 5 to 3600 seconds"
-            state.failuresBeforeLost.toIntOrNull() !in 1..10 -> "The failed checks before switching must be from 1 to 10"
+                appString(R.string.failover_the_web_address_must_start_with)
+            state.check == CheckType.DNS && state.hostname.isBlank() -> appString(R.string.failover_enter_a_name_to_resolve)
+            state.check == CheckType.PING && (state.pingHost.isBlank() || ' ' in state.pingHost.trim()) -> appString(R.string.failover_enter_an_address_or_a_name)
+            state.checkInterval.toIntOrNull() !in 5..3_600 -> appString(R.string.failover_the_time_between_checks_must_be)
+            state.failuresBeforeLost.toIntOrNull() !in 1..10 -> appString(R.string.failover_the_failed_checks_before_switching_must)
             else -> null
         }
         if (problem != null) {

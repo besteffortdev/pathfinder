@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class SslVpnFormTest {
+    init { TestStrings.install(R.string::class.java) }
+
     private val complete = SslVpnForm(server = "https://vpn.example.com:8443/staff", username = "alice", password = "pw")
 
     @Test

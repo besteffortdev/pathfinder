@@ -27,7 +27,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `allow_user_profiles` | bool | `true` | Let the user add, clone and edit profiles. |
 | `allow_profile_switch` | bool | `true` | Let the user choose another profile or group (app and large widget). |
 | `allow_user_disconnect` | bool | `true` | Let the user disconnect from the app, notification, widgets and tile. |
-| `allowed_protocols` | multi-select | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird`; none = all | Profiles of other protocols can't be used or added. |
+| `allowed_protocols` | multi-select | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird`, `tailscale`; none = all | Profiles of other protocols can't be used or added. |
 | `theme` | choice | `user`, `system`, `light`, `dark` | Force the theme. |
 | `kill_switch` | choice | `user`, `off`, `on`, `on_locked` | `off`/`on` set the user's switch once; `on_locked` forces it on. |
 | `block_on_stop` | choice | `user`, `on`, `off` | Locks "Stay blocked when no profile works, until you disconnect". It only acts while the kill switch is on, so pair `on` with `kill_switch` = `on_locked`. |

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="split_split_tunneling">Split tunneling</string>
+    <string name="split_back">Back</string>
+    <string name="split_save">Save</string>
+    <string name="split_set_by_your_organization_with_the">Set by your organization with the profile.</string>
+    <string name="split_which_apps_use_the_vpn">Which apps use the VPN</string>
+    <string name="split_your_organization_decides_this_for_every">Your organization decides this for every profile.</string>
+    <string name="split_all_apps">All apps</string>
+    <string name="split_only_the_selected_apps">Only the selected apps</string>
+    <string name="split_all_apps_except_the_selected_ones">All apps except the selected ones</string>
+    <string name="split_search_apps">Search apps</string>
+    <string name="split_show_system_apps">Show system apps</string>
+    <string name="split_loading_apps">Loading apps…</string>
+    <string name="split_which_addresses_use_the_vpn">Which addresses use the VPN</string>
+    <string name="split_allow_lan_access_printers_casting_local">Allow LAN access (printers, casting, local servers)</string>
+    <string name="split_your_organization_allows_lan_access_for">Your organization allows LAN access for every profile.</string>
+    <string name="split_only_these_addresses_empty_what_the">Only these addresses (empty: what the server sends)</string>
+    <string name="split_never_these_addresses">Never these addresses</string>
+    <string name="split_your_organization_also_excludes">Your organization also excludes: %1$s</string>
+    <string name="split_one_address_prefix_per_line_for">One address/prefix per line, for example 192.168.1.0/24 or fd00::/8. Changes apply at the next connection; an active one restarts.</string>
+    <string name="split_not_a_route_address_prefix">Not a route (address/prefix): %1$s</string>
+</resources>

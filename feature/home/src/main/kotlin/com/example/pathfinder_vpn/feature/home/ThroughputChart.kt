@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.home
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,8 +49,8 @@ internal fun ThroughputChart(throughput: Throughput, modifier: Modifier = Modifi
     val colors = MaterialTheme.colorScheme
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend("↓ ${rate(last?.rxPerSec ?: 0)}", "${bytes(throughput.rxBytes)} received", colors.primary)
-            Legend("↑ ${rate(last?.txPerSec ?: 0)}", "${bytes(throughput.txBytes)} sent", colors.tertiary)
+            Legend("↓ ${rate(last?.rxPerSec ?: 0)}", stringResource(R.string.home_received, bytes(throughput.rxBytes)), colors.primary)
+            Legend("↑ ${rate(last?.txPerSec ?: 0)}", stringResource(R.string.home_sent, bytes(throughput.txBytes)), colors.tertiary)
         }
         if (samples.isNotEmpty()) {
             ProvideVicoTheme(rememberM3VicoTheme()) {
@@ -67,7 +69,7 @@ internal fun ThroughputChart(throughput: Throughput, modifier: Modifier = Modifi
                     animateIn = false,
                 )
             }
-            Text("Last minute, in $unit, including VPN overhead", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.home_last_minute_in_including_vpn_overhead, unit), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -83,9 +85,9 @@ private fun Legend(value: String, detail: String, color: Color) {
 private fun rate(bytesPerSec: Long): String {
     val bits = bytesPerSec * 8.0
     return when {
-        bits >= 1_000_000 -> "%.1f Mbit/s".format(bits / 1_000_000)
-        bits >= 1_000 -> "%.0f kbit/s".format(bits / 1_000)
-        else -> "%.0f bit/s".format(bits)
+        bits >= 1_000_000 -> appString(R.string.home_1f_mbit_s).format(bits / 1_000_000)
+        bits >= 1_000 -> appString(R.string.home_0f_kbit_s).format(bits / 1_000)
+        else -> appString(R.string.home_0f_bit_s).format(bits)
     }
 }
 

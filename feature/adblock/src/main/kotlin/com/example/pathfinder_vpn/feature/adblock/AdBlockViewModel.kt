@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.adblock
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
@@ -78,12 +79,12 @@ class AdBlockViewModel @Inject constructor(
         val urls = f.blocklistUrls.entries()
         val allow = f.allowlist.entries().map { it.removePrefix("*.") }
         val deny = f.denylist.entries().map { it.removePrefix("*.") }
-        val problem = upstream.firstOrNull { IpBytes.parse(it) == null && !isHttps(it) }?.let { "'$it' is neither an IP address nor an https:// URL" }
-            ?: upstream.count(::isHttps).takeIf { it > 1 }?.let { "Use one DNS-over-HTTPS URL; only the first would be used" }
-            ?: urls.firstOrNull { !isHttps(it) }?.let { "'$it' is not an https:// URL" }
-            ?: (allow + deny).firstOrNull { !Domains.isName(it) }?.let { "'$it' is not a domain name" }
-            ?: "Choose a filtering DNS".takeIf { f.enabled && f.mode == Mode.UPSTREAM_FILTERING_DNS && upstream.isEmpty() && policy.value.dnsFilterUpstream.isEmpty() }
-            ?: "Add at least one blocklist".takeIf { f.enabled && f.mode == Mode.LOCAL_BLOCKLIST && urls.isEmpty() && policy.value.dnsBlocklistUrls.isEmpty() }
+        val problem = upstream.firstOrNull { IpBytes.parse(it) == null && !isHttps(it) }?.let { appString(R.string.adblock_is_neither_an_ip_address_nor, it) }
+            ?: upstream.count(::isHttps).takeIf { it > 1 }?.let { appString(R.string.adblock_use_one_dns_over_https_url) }
+            ?: urls.firstOrNull { !isHttps(it) }?.let { appString(R.string.adblock_is_not_an_https_url, it) }
+            ?: (allow + deny).firstOrNull { !Domains.isName(it) }?.let { appString(R.string.adblock_is_not_a_domain_name, it) }
+            ?: appString(R.string.adblock_choose_a_filtering_dns).takeIf { f.enabled && f.mode == Mode.UPSTREAM_FILTERING_DNS && upstream.isEmpty() && policy.value.dnsFilterUpstream.isEmpty() }
+            ?: appString(R.string.adblock_add_at_least_one_blocklist).takeIf { f.enabled && f.mode == Mode.LOCAL_BLOCKLIST && urls.isEmpty() && policy.value.dnsBlocklistUrls.isEmpty() }
         if (problem != null) return _form.update { it.copy(error = problem) }
         viewModelScope.launch {
             settings.setDnsFilter(DnsFilterSettings(f.enabled, f.mode, upstream, urls, allow.map(Domains::normalize), deny.map(Domains::normalize), f.blockDoh))
@@ -99,8 +100,8 @@ class AdBlockViewModel @Inject constructor(
         val RESOLVERS = listOf(
             Preset("AdGuard DNS", listOf("94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff")),
             Preset("AdGuard DNS over HTTPS", listOf("https://dns.adguard-dns.com/dns-query")),
-            Preset("Mullvad ad blocking (HTTPS)", listOf("https://adblock.dns.mullvad.net/dns-query")),
-            Preset("Cloudflare for Families", listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003")),
+            Preset(appString(R.string.adblock_mullvad_ad_blocking_https), listOf("https://adblock.dns.mullvad.net/dns-query")),
+            Preset(appString(R.string.adblock_cloudflare_for_families), listOf("1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003")),
         )
         val LISTS = listOf(
             Preset("StevenBlack unified hosts", listOf("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts")),

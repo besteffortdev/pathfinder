@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.widget
 
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -116,8 +117,8 @@ class ProfilesWidget : VpnWidget() {
             }
             Spacer(GlanceModifier.height(8.dp))
             when {
-                !state.canSwitch -> Text("Your organization chose this connection.", style = textStyle(12))
-                state.items.isEmpty() -> Text("No profiles yet. Add one in the app.", style = textStyle(12))
+                !state.canSwitch -> Text(stringResource(R.string.wgt_your_organization_chose_this_connection), style = textStyle(12))
+                state.items.isEmpty() -> Text(stringResource(R.string.wgt_no_profiles_yet_add_one_in), style = textStyle(12))
                 else -> LazyColumn(GlanceModifier.fillMaxWidth().defaultWeight()) {
                     items(state.items, itemId = { it.key.hashCode().toLong() }) { item ->
                         val current = item.key == state.currentKey
@@ -230,7 +231,7 @@ private fun Buttons(state: WidgetState) {
             ToggleButton(state)
             if (state.active) {
                 Spacer(GlanceModifier.width(8.dp))
-                Button("Reconnect", onClick = reconnect)
+                Button(stringResource(R.string.wgt_reconnect), onClick = reconnect)
             }
         }
     } else {
@@ -238,7 +239,7 @@ private fun Buttons(state: WidgetState) {
             ToggleButton(state, GlanceModifier.fillMaxWidth())
             if (state.active) {
                 Spacer(GlanceModifier.height(6.dp))
-                Button("Reconnect", onClick = reconnect, modifier = GlanceModifier.fillMaxWidth())
+                Button(stringResource(R.string.wgt_reconnect), onClick = reconnect, modifier = GlanceModifier.fillMaxWidth())
             }
         }
     }
@@ -248,7 +249,7 @@ private fun Buttons(state: WidgetState) {
 @Composable
 private fun ToggleButton(state: WidgetState, modifier: GlanceModifier = GlanceModifier) {
     if (state.active && !state.canDisconnect) return
-    Button(if (state.active) "Disconnect" else "Connect", onClick = toggle(LocalContext.current, state), modifier = modifier)
+    Button(if (state.active) stringResource(R.string.wgt_disconnect) else stringResource(R.string.wgt_connect), onClick = toggle(LocalContext.current, state), modifier = modifier)
 }
 
 /** Without consent (or when disconnecting is not allowed) only the app can help. */

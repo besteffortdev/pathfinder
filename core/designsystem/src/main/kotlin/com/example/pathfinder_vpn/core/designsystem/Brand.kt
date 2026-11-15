@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.core.designsystem
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement

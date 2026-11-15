@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tailscale logo mark (3x3 dots forming a T); trademark of Tailscale Inc., see THIRD_PARTY_NOTICES.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#141414" android:fillAlpha="0.2" android:pathData="M1,4a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="0.2" android:pathData="M9,4a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="0.2" android:pathData="M17,4a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="1.0" android:pathData="M1,12a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="1.0" android:pathData="M9,12a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="1.0" android:pathData="M17,12a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="0.2" android:pathData="M1,20a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="1.0" android:pathData="M9,20a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#141414" android:fillAlpha="0.2" android:pathData="M17,20a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+</vector>

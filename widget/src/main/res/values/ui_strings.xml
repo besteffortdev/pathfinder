@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wgt_your_organization_chose_this_connection">Your organization chose this connection.</string>
+    <string name="wgt_no_profiles_yet_add_one_in">No profiles yet. Add one in the app.</string>
+    <string name="wgt_reconnect">Reconnect</string>
+    <string name="wgt_disconnect">Disconnect</string>
+    <string name="wgt_connect">Connect</string>
+    <string name="wgt_off">Off</string>
+    <string name="wgt_connecting">Connecting…</string>
+    <string name="wgt_connected">Connected</string>
+    <string name="wgt_failing_over">Failing over</string>
+    <string name="wgt_blocked">Blocked</string>
+    <string name="wgt_error">Error</string>
+    <string name="wgt_failover_group">Failover group</string>
+</resources>

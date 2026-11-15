@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn
 
+import com.example.pathfinder_vpn.core.designsystem.AppStrings
 import android.app.Application
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyApplier
 import com.example.pathfinder_vpn.config.watcher.ProvisioningWatcher
@@ -26,6 +27,8 @@ class PathfinderApp : Application() {
     @Inject lateinit var engineFilesPruner: EngineFilesPruner
 
     override fun onCreate() {
+        // Before Hilt builds anything that may format text.
+        AppStrings.init(this)
         super.onCreate()
         // These also run when always-on VPN starts the service at boot.
         managedPolicyApplier.start()

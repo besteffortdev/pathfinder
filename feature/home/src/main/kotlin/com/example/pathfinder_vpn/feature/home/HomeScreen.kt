@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.home
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -83,7 +85,9 @@ import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
+import com.example.pathfinder_vpn.core.model.joinKeyRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.label
@@ -168,21 +172,21 @@ fun HomeScreen(
                 PathfinderTopBar(
                     title = { Wordmark() },
                     actions = {
-                        TextButton(onClick = { lock.guard(onOpenImport) }, colors = quietButton()) { Text("Import") }
-                        TextButton(onClick = { lock.guard(onOpenSettings) }, colors = quietButton()) { Text("Settings") }
+                        TextButton(onClick = { lock.guard(onOpenImport) }, colors = quietButton()) { Text(stringResource(R.string.home_import)) }
+                        TextButton(onClick = { lock.guard(onOpenSettings) }, colors = quietButton()) { Text(stringResource(R.string.home_settings)) }
                     },
                 )
             } else {
                 // Enable when every checked profile is disabled, else disable.
                 val enable = picked.isNotEmpty() && picked.none { it.enabled }
                 PathfinderTopBar(
-                    title = { Text("${picked.size} selected") },
-                    navigationIcon = { TextButton(onClick = { selection = null }, colors = quietButton()) { Text("Cancel") } },
+                    title = { Text(stringResource(R.string.home_selected, picked.size)) },
+                    navigationIcon = { TextButton(onClick = { selection = null }, colors = quietButton()) { Text(stringResource(R.string.home_cancel)) } },
                     actions = {
                         TextButton(onClick = { lock.guard { viewModel.setEnabled(picked.map { it.id }, enable); selection = null } }, enabled = picked.isNotEmpty()) {
-                            Text(if (enable) "Enable" else "Disable")
+                            Text(if (enable) stringResource(R.string.home_enable) else stringResource(R.string.home_disable))
                         }
-                        TextButton(onClick = { lock.guard { confirmBulkDelete = true } }, enabled = picked.isNotEmpty()) { Text("Delete") }
+                        TextButton(onClick = { lock.guard { confirmBulkDelete = true } }, enabled = picked.isNotEmpty()) { Text(stringResource(R.string.home_delete)) }
                     },
                 )
             }
@@ -193,7 +197,7 @@ fun HomeScreen(
                 ExtendedFloatingActionButton(
                     onClick = { lock.guard(onAddProfile) },
                     icon = { Icon(PathfinderIcons.Add, contentDescription = null) },
-                    text = { Text("Add profile") },
+                    text = { Text(stringResource(R.string.home_add_profile)) },
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -220,9 +224,9 @@ fun HomeScreen(
             if (state.groups.isNotEmpty() || state.policy.allowUserProfiles) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Failover groups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(stringResource(R.string.home_failover_groups), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         if (state.policy.allowUserProfiles && state.profiles.size > 1) {
-                            TextButton(onClick = { lock.guard { onEditGroup(null) } }, colors = quietButton()) { Text("New group") }
+                            TextButton(onClick = { lock.guard { onEditGroup(null) } }, colors = quietButton()) { Text(stringResource(R.string.home_new_group)) }
                         }
                     }
                 }
@@ -236,34 +240,34 @@ fun HomeScreen(
                         onSelect = { pick(target) },
                         onSwitch = { switch(target) }.takeIf { pendingTarget == target },
                         actions = listOfNotNull(
-                            (if (group.locked) "View" else "Edit") to { onEditGroup(group.id) },
-                            ("Delete" to { pendingDelete = group }).takeUnless { group.locked || state.active },
+                            (if (group.locked) stringResource(R.string.home_view) else stringResource(R.string.home_edit)) to { onEditGroup(group.id) },
+                            (stringResource(R.string.home_delete) to { pendingDelete = group }).takeUnless { group.locked || state.active },
                         ),
                     )
                 }
                 if (state.groups.isEmpty()) {
-                    item { Text("Try several profiles in order. Needs two profiles or more.", style = MaterialTheme.typography.bodySmall) }
+                    item { Text(stringResource(R.string.home_try_several_profiles_in_order_needs), style = MaterialTheme.typography.bodySmall) }
                 }
             }
 
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Profiles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.home_profiles_2), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     if (selection != null) {
                         val all = picked.size == selectable.size
                         TextButton(onClick = { selection = if (all) emptyList() else selectable.map { it.id } }, colors = quietButton()) {
-                            Text(if (all) "Select none" else "Select all")
+                            Text(if (all) stringResource(R.string.home_select_none) else stringResource(R.string.home_select_all))
                         }
                     } else if (selectable.isNotEmpty()) {
-                        TextButton(onClick = { selection = emptyList() }, colors = quietButton()) { Text("Select") }
+                        TextButton(onClick = { selection = emptyList() }, colors = quietButton()) { Text(stringResource(R.string.home_select)) }
                     }
                 }
             }
             if (state.profiles.isEmpty()) {
                 item {
                     Text(
-                        if (state.policy.allowUserProfiles) "No profiles yet. Tap \"Add profile\" to create one."
-                        else "No profiles yet. Your organization provides them.",
+                        if (state.policy.allowUserProfiles) stringResource(R.string.home_no_profiles_yet_tap_add_profile)
+                        else stringResource(R.string.home_no_profiles_yet_your_organization_provides),
                     )
                 }
             }
@@ -283,16 +287,16 @@ fun HomeScreen(
                     checkable = state.canSelect(profile),
                     onCheck = { selection = ids?.let { if (profile.id in it) it - profile.id else it + profile.id } },
                     actions = listOfNotNull(
-                        ("Edit" to { onEditProfile(profile.id) }).takeIf { state.canEdit(profile) },
-                        ("Clone" to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
-                        "Split tunneling" to { onOpenSplitTunnel(profile.id) },
-                        ("Sign-in details" to { signIn = profile }).takeIf { profile.asksSignIn },
-                        ("Sign in with browser" to { browserSignIn = profile }).takeIf { state.canBrowserSignIn(profile) },
-                        ("Export" to { exporting = profile }).takeIf { ProfileFormats.available(profile).isNotEmpty() },
-                        ("Certificate" to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
-                        ((if (profile.enabled) "Disable" else "Enable") to { viewModel.setEnabled(listOf(profile.id), !profile.enabled) })
+                        (stringResource(R.string.home_edit) to { onEditProfile(profile.id) }).takeIf { state.canEdit(profile) },
+                        (stringResource(R.string.home_clone) to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
+                        stringResource(R.string.home_split_tunneling) to { onOpenSplitTunnel(profile.id) },
+                        (stringResource(R.string.home_sign_in_details) to { signIn = profile }).takeIf { profile.asksSignIn },
+                        (stringResource(R.string.home_sign_in_with_browser_2) to { browserSignIn = profile }).takeIf { state.canBrowserSignIn(profile) },
+                        (stringResource(R.string.home_export_2) to { exporting = profile }).takeIf { ProfileFormats.available(profile).isNotEmpty() },
+                        (stringResource(R.string.home_certificate) to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
+                        ((if (profile.enabled) stringResource(R.string.home_disable) else stringResource(R.string.home_enable)) to { viewModel.setEnabled(listOf(profile.id), !profile.enabled) })
                             .takeIf { state.canSelect(profile) },
-                        ("Delete" to { pendingDelete = profile }).takeUnless { profile.locked || state.active },
+                        (stringResource(R.string.home_delete) to { pendingDelete = profile }).takeUnless { profile.locked || state.active },
                     ),
                 )
             }
@@ -302,14 +306,14 @@ fun HomeScreen(
     if (confirmBulkDelete) {
         val ids = picked.map { it.id }
         ConfirmDelete(
-            name = if (ids.size == 1) picked.first().name else "${ids.size} profiles",
-            text = "The profiles and their keys are removed from this device.",
+            name = if (ids.size == 1) picked.first().name else stringResource(R.string.home_profiles, ids.size),
+            text = stringResource(R.string.home_the_profiles_and_their_keys_are),
             onConfirm = { viewModel.delete(ids); selection = null },
         ) { confirmBulkDelete = false }
     }
     when (val item = pendingDelete) {
-        is Profile -> ConfirmDelete(item.name, "The profile and its keys are removed from this device.", { viewModel.delete(item) }) { pendingDelete = null }
-        is FailoverGroup -> ConfirmDelete(item.name, "Its profiles stay.", { viewModel.delete(item) }) { pendingDelete = null }
+        is Profile -> ConfirmDelete(item.name, stringResource(R.string.home_the_profile_and_its_keys_are), { viewModel.delete(item) }) { pendingDelete = null }
+        is FailoverGroup -> ConfirmDelete(item.name, stringResource(R.string.home_its_profiles_stay), { viewModel.delete(item) }) { pendingDelete = null }
     }
     browserSignIn?.let { profile ->
         BrowserSignInDialog(profile, onConfirm = { viewModel.browserSignIn(profile) }) { browserSignIn = null }
@@ -332,7 +336,7 @@ fun HomeScreen(
     exportMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { viewModel.exportMessage.value = null },
-            title = { Text("Export") },
+            title = { Text(stringResource(R.string.home_export_2)) },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = { viewModel.exportMessage.value = null }) { Text("OK") } },
         )
@@ -350,21 +354,21 @@ private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismi
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = SecureDialogProperties, // no screenshots of the password
-        title = { Text("Sign in to $name") },
+        title = { Text(stringResource(R.string.home_sign_in_to, name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Saved on this device and used at each connection.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.home_saved_on_this_device_and_used), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = { Text(stringResource(R.string.home_username)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 )
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text(stringResource(R.string.home_password)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
@@ -372,9 +376,9 @@ private fun SignInDialog(name: String, onSave: (String, String) -> Unit, onDismi
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(username, password); onDismiss() }, enabled = username.isNotBlank()) { Text("Save") }
+            TextButton(onClick = { onSave(username, password); onDismiss() }, enabled = username.isNotBlank()) { Text(stringResource(R.string.home_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } },
     )
 }
 
@@ -432,12 +436,12 @@ private fun Status(
         ConnectButton(
             state = hero,
             label = when {
-                hero == HeroState.CONNECTED -> "Protected"
-                hero == HeroState.CONNECTING -> "Tap to cancel"
-                state.active -> "Tap to disconnect"
-                else -> "Tap to connect"
+                hero == HeroState.CONNECTED -> stringResource(R.string.home_protected)
+                hero == HeroState.CONNECTING -> stringResource(R.string.home_tap_to_cancel)
+                state.active -> stringResource(R.string.home_tap_to_disconnect)
+                else -> stringResource(R.string.home_tap_to_connect)
             },
-            actionLabel = if (state.active) "Disconnect" else "Connect",
+            actionLabel = if (state.active) stringResource(R.string.home_disconnect) else stringResource(R.string.home_connect),
             enabled = if (state.active) state.policy.allowUserDisconnect else state.selected != null,
             onClick = if (state.active) onDisconnect else onConnect,
         )
@@ -452,7 +456,7 @@ private fun Status(
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (state.active && !state.policy.allowUserDisconnect) {
-            Text("Your organization does not allow disconnecting.", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.home_your_organization_does_not_allow_disconnecting), style = MaterialTheme.typography.bodySmall)
         }
         throughput?.let { ThroughputChart(it, Modifier.fillMaxWidth().padding(top = 8.dp)) }
         if (state.tunnel is TunnelState.Connected) health?.let { HealthBox(it, state.whenLost(), Modifier.fillMaxWidth()) }
@@ -510,10 +514,10 @@ private fun TargetRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         if (onSwitch != null && checked == null) {
-            Button(onClick = onSwitch, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Connect") }
+            Button(onClick = onSwitch, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(stringResource(R.string.home_connect)) }
         }
         if (checked == null) Box {
-            IconButton(onClick = { menu = true }) { Icon(PathfinderIcons.MoreVert, contentDescription = "More options for $title") }
+            IconButton(onClick = { menu = true }) { Icon(PathfinderIcons.MoreVert, contentDescription = stringResource(R.string.home_more_options_for, title)) }
             val lock = LocalAppLock.current
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 actions.forEach { (label, action) ->
@@ -526,20 +530,21 @@ private fun TargetRow(
 
 @Composable
 private fun BrowserSignInDialog(profile: Profile, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val usesKey = (profile.settings as? ProtocolSettings.Netbird)?.setupKeyRef != null
+    val usesKey = profile.settings.joinKeyRef != null
+    val tailscale = profile.protocol == Protocol.TAILSCALE
+    val name = profile.protocol.label()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sign in with browser?") },
+        title = { Text(stringResource(R.string.home_sign_in_with_browser)) },
         text = {
             Text(
-                "This phone leaves NetBird and joins again with your NetBird account: " +
-                    "the sign-in page opens in your browser while it connects. " +
-                    (if (usesKey) "The setup key is removed from this profile. " else "") +
-                    "The dashboard then lists the phone as a new peer; remove the old one there.",
+                stringResource(R.string.home_this_phone_leaves_and_joins_again, name, name) +
+                    (if (!usesKey) "" else if (tailscale) stringResource(R.string.home_auth_key_removed) else stringResource(R.string.home_setup_key_removed)) +
+                    (if (tailscale) stringResource(R.string.home_the_admin_console_then_lists_the) else stringResource(R.string.home_the_dashboard_then_lists_the_phone)),
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Sign in") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.home_sign_in)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } },
     )
 }
 
@@ -547,32 +552,32 @@ private fun BrowserSignInDialog(profile: Profile, onConfirm: () -> Unit, onDismi
 private fun ConfirmDelete(name: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete $name?") },
+        title = { Text(stringResource(R.string.home_delete_2, name)) },
         text = { Text(text) },
-        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.home_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } },
     )
 }
 
 private fun HomeUiState.headline(): String = when (val t = tunnel) {
-    TunnelState.Disconnected -> "Disconnected"
-    is TunnelState.Connecting -> "Connecting to ${name(t.profileId)}…"
-    is TunnelState.Connected -> "Connected to ${name(t.profileId)}"
-    is TunnelState.FailingOver -> "Switching to ${name(t.toProfileId)}…"
-    is TunnelState.Blocking -> "Traffic blocked by the kill switch"
-    is TunnelState.Error -> "Not connected"
+    TunnelState.Disconnected -> appString(R.string.home_disconnected)
+    is TunnelState.Connecting -> appString(R.string.home_connecting_to, name(t.profileId))
+    is TunnelState.Connected -> appString(R.string.home_connected_to, name(t.profileId))
+    is TunnelState.FailingOver -> appString(R.string.home_switching_to, name(t.toProfileId))
+    is TunnelState.Blocking -> appString(R.string.home_traffic_blocked_by_the_kill_switch)
+    is TunnelState.Error -> appString(R.string.home_not_connected)
 }
 
 private fun HomeUiState.detail(): String? = when (val t = tunnel) {
     TunnelState.Disconnected -> null
     is TunnelState.Connecting -> listOfNotNull(
-        t.groupId?.let { "Group ${groupName(it)}" },
-        "attempt ${t.attempt}".takeIf { t.attempt > 1 },
+        t.groupId?.let { appString(R.string.home_group, groupName(it)) },
+        appString(R.string.home_attempt, t.attempt).takeIf { t.attempt > 1 },
         t.lastError,
     ).joinToString(" · ").ifEmpty { null }
-    is TunnelState.Connected -> t.groupId?.let { "Group ${groupName(it)}" }
-    is TunnelState.FailingOver -> "${name(t.fromProfileId)} stopped working: ${t.reason}"
-    is TunnelState.Blocking -> "${t.reason}. Disconnect to use the network without the VPN."
+    is TunnelState.Connected -> t.groupId?.let { appString(R.string.home_group, groupName(it)) }
+    is TunnelState.FailingOver -> appString(R.string.home_stopped_working, name(t.fromProfileId), t.reason)
+    is TunnelState.Blocking -> appString(R.string.home_disconnect_to_use_the_network_without, t.reason)
     is TunnelState.Error -> t.reason
 }
 
@@ -594,6 +599,6 @@ private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(
         ProfileSource.USER -> null
     },
     "disabled".takeUnless { enabled },
-    "split tunnel".takeIf { network.splitTunnel != SplitTunnel() },
-    "not allowed by your organization".takeUnless { policy.allows(protocol) },
+    appString(R.string.home_split_tunnel).takeIf { network.splitTunnel != SplitTunnel() },
+    appString(R.string.home_not_allowed_by_your_organization).takeUnless { policy.allows(protocol) },
 ).joinToString(" · ")

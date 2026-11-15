@@ -104,7 +104,7 @@ class AppVpnService : VpnService(), HostTun {
         super.onCreate()
         host.service = this
         notificationManager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_ID, getString(R.string.service_channel_status), NotificationManager.IMPORTANCE_LOW),
         )
         // Read before the first notification; DataStore has it in memory once the app has started.
         settings = runBlocking { settingsRepository.settings.first() }
@@ -382,12 +382,12 @@ class AppVpnService : VpnService(), HostTun {
         val discreet = effectiveAppIcon(settings, policy.policy.value) != AppIcon.DEFAULT
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(if (discreet) R.drawable.ic_notification_neutral else R.drawable.ic_stat_vpn)
-            .setContentTitle(if (discreet) settings.discreetNotificationText else state.label())
+            .setContentTitle(if (discreet) settings.discreetNotificationText else state.label(this))
             .setContentIntent(openApp)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .apply {
-                if (policy.policy.value.allowUserDisconnect) addAction(0, if (discreet) "Stop" else "Disconnect", disconnect)
+                if (policy.policy.value.allowUserDisconnect) addAction(0, getString(if (discreet) R.string.service_stop else R.string.service_disconnect), disconnect)
             }
             .build()
     }
@@ -404,13 +404,13 @@ class AppVpnService : VpnService(), HostTun {
 internal fun Context.openAppIntent(): Intent = packageManager.getLaunchIntentForPackage(packageName)
     ?: Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-internal fun TunnelState.label(): String = when (this) {
-    TunnelState.Disconnected -> "Disconnected"
-    is TunnelState.Connecting -> "Connecting…"
-    is TunnelState.Connected -> "Connected"
-    is TunnelState.FailingOver -> "Failing over…"
-    is TunnelState.Blocking -> "Traffic blocked by kill switch"
-    is TunnelState.Error -> "Error: $reason"
+internal fun TunnelState.label(context: Context): String = when (this) {
+    TunnelState.Disconnected -> context.getString(R.string.service_disconnected)
+    is TunnelState.Connecting -> context.getString(R.string.service_connecting)
+    is TunnelState.Connected -> context.getString(R.string.service_connected)
+    is TunnelState.FailingOver -> context.getString(R.string.service_failing_over)
+    is TunnelState.Blocking -> context.getString(R.string.service_blocked)
+    is TunnelState.Error -> context.getString(R.string.service_error, reason)
 }
 
 /** "10.0.0.2/32" -> ("10.0.0.2", 32); a bare address is a host route. */

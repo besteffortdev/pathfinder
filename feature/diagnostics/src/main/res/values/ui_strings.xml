@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diag_pathfinder_vpn_diagnostics">Pathfinder VPN diagnostics</string>
+    <string name="diag_connection_history">Connection history</string>
+    <string name="diag_back">Back</string>
+    <string name="diag_diagnostics">Diagnostics</string>
+    <string name="diag_a_file_for_your_support_team">A file for your support team: versions, settings, your organization\'s configuration, profiles without keys, this history and the app\'s logs. Keys, passwords and user names are removed.</string>
+    <string name="diag_preparing">Preparing…</string>
+    <string name="diag_share_diagnostics">Share diagnostics</string>
+    <string name="diag_nothing_yet_connections_failovers_and_drops">Nothing yet. Connections, failovers and drops appear here.</string>
+    <string name="diag_clear_the_history">Clear the history?</string>
+    <string name="diag_diagnostics_shared_later_won_t_include">Diagnostics shared later won\'t include these events.</string>
+    <string name="diag_clear">Clear</string>
+    <string name="diag_cancel">Cancel</string>
+</resources>

@@ -31,6 +31,7 @@
         <item>IPsec / IKEv2</item>
         <item>SSL VPN</item>
         <item>NetBird</item>
+        <item>Tailscale</item>
     </string-array>
     <string-array name="mc_protocol_values" translatable="false">
         <item>wireguard</item>
@@ -38,6 +39,7 @@
         <item>ikev2</item>
         <item>sslvpn</item>
         <item>netbird</item>
+        <item>tailscale</item>
     </string-array>
     <string-array name="mc_theme_entries">
         <item>Let the user choose</item>

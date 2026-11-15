@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.firewall
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,22 +57,20 @@ fun FirewallScreen(onBack: () -> Unit, viewModel: FirewallViewModel = hiltViewMo
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Firewall") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = { TextButton(onClick = { viewModel.edit(null) }) { Text("Add rule") } },
+                title = { Text(stringResource(R.string.firewall_firewall)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.firewall_back)) } },
+                actions = { TextButton(onClick = { viewModel.edit(null) }) { Text(stringResource(R.string.firewall_add_rule)) } },
             )
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             item {
                 Note(
-                    "Rules apply to traffic inside the VPN while it is connected, and take effect at once. " +
-                        "The first matching rule decides. " +
-                        "Host names match the addresses DNS answered for them, including subdomains.",
+                    stringResource(R.string.firewall_rules_apply_to_traffic_inside_the),
                 )
                 BlockByDefaultRow(state.blockByDefault, state.blockByDefaultLocked, viewModel::setBlockByDefault)
                 HorizontalDivider()
-                if (state.rules.isEmpty()) Note("No rules yet.")
+                if (state.rules.isEmpty()) Note(stringResource(R.string.firewall_no_rules_yet))
             }
             items(state.rules, key = { it.source.name + it.id }) { rule ->
                 RuleRow(rule, state.apps, onEdit = { viewModel.edit(rule) }, onEnabled = { viewModel.setEnabled(rule, it) })
@@ -89,17 +89,16 @@ private fun BlockByDefaultRow(block: Boolean, locked: Boolean, onChange: (Boolea
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Block everything else", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.firewall_block_everything_else), style = MaterialTheme.typography.bodyLarge)
             Text(
                 if (block) {
-                    "Only traffic an Allow rule matches gets through. DNS lookups and this app's own " +
-                        "connections still work. Ping health checks need an Allow rule."
+                    stringResource(R.string.firewall_only_traffic_an_allow_rule_matches)
                 } else {
-                    "Off: traffic no rule matches is allowed."
+                    stringResource(R.string.firewall_off_traffic_no_rule_matches_is)
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (locked) Text("Set by your organization", style = MaterialTheme.typography.bodySmall)
+            if (locked) Text(stringResource(R.string.firewall_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
         }
         PathfinderSwitch(checked = block, onCheckedChange = if (locked) null else onChange, enabled = !locked)
     }
@@ -115,24 +114,24 @@ private fun RuleRow(rule: FirewallRule, apps: Map<String, String>, onEdit: () ->
         Column(Modifier.weight(1f)) {
             Text(rule.summary(apps), style = MaterialTheme.typography.bodyLarge)
             val origin = when (rule.source) {
-                ProfileSource.MANAGED_CONFIG -> "Set by your organization"
-                ProfileSource.FILE_IMPORT -> "From a provisioning file"
+                ProfileSource.MANAGED_CONFIG -> stringResource(R.string.firewall_set_by_your_organization)
+                ProfileSource.FILE_IMPORT -> stringResource(R.string.firewall_from_a_provisioning_file)
                 ProfileSource.USER -> null
             }
-            Text(listOfNotNull(origin, "priority ${rule.priority}").joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+            Text(listOfNotNull(origin, stringResource(R.string.firewall_priority, rule.priority)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
         }
         PathfinderSwitch(checked = rule.enabled, onCheckedChange = if (rule.locked) null else onEnabled, enabled = !rule.locked)
     }
 }
 
 private fun FirewallRule.summary(apps: Map<String, String>): String = buildString {
-    append(if (action == Action.BLOCK) "Block" else "Allow")
-    append(if (direction == Direction.INBOUND) " incoming" else "")
+    append(if (action == Action.BLOCK) appString(R.string.firewall_block) else appString(R.string.firewall_allow))
+    append(if (direction == Direction.INBOUND) appString(R.string.firewall_incoming_2) else "")
     append(" ")
-    append(appPackage?.let { apps[it] ?: it } ?: "all apps")
+    append(appPackage?.let { apps[it] ?: it } ?: appString(R.string.firewall_all_apps_2))
     if (protocol != L4.ANY) append(", ${protocol.name}")
-    append(destination?.let { if (direction == Direction.INBOUND) ", from $it" else ", to $it" } ?: "")
-    ports?.let { append(", port $it") }
+    append(destination?.let { if (direction == Direction.INBOUND) appString(R.string.firewall_from, it) else appString(R.string.firewall_to, it) } ?: "")
+    ports?.let { append(appString(R.string.firewall_port, it)) }
 }
 
 @Composable
@@ -147,30 +146,30 @@ private fun RuleEditor(
     var pickingApp by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(if (draft.id == null) "New rule" else "Edit rule") },
+        title = { Text(if (draft.id == null) stringResource(R.string.firewall_new_rule) else stringResource(R.string.firewall_edit_rule)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ChoiceRow(listOf(Action.BLOCK to "Block", Action.ALLOW to "Allow"), draft.action) { a -> onChange { it.copy(action = a) } }
-                ChoiceRow(listOf(Direction.OUTBOUND to "Outgoing", Direction.INBOUND to "Incoming"), draft.direction) { d -> onChange { it.copy(direction = d) } }
+                ChoiceRow(listOf(Action.BLOCK to stringResource(R.string.firewall_block), Action.ALLOW to stringResource(R.string.firewall_allow)), draft.action) { a -> onChange { it.copy(action = a) } }
+                ChoiceRow(listOf(Direction.OUTBOUND to stringResource(R.string.firewall_outgoing), Direction.INBOUND to stringResource(R.string.firewall_incoming)), draft.direction) { d -> onChange { it.copy(direction = d) } }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        apps.firstOrNull { it.packageName == draft.appPackage }?.label ?: draft.appPackage.ifEmpty { "All apps" },
+                        apps.firstOrNull { it.packageName == draft.appPackage }?.label ?: draft.appPackage.ifEmpty { stringResource(R.string.firewall_all_apps) },
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { pickingApp = true }) { Text("Choose app") }
+                    TextButton(onClick = { pickingApp = true }) { Text(stringResource(R.string.firewall_choose_app)) }
                 }
-                ChoiceRow(listOf(L4.ANY to "Any", L4.TCP to "TCP", L4.UDP to "UDP", L4.ICMP to "ICMP"), draft.protocol) { p -> onChange { it.copy(protocol = p) } }
-                Field("Address, network or host name (empty: anywhere)", draft.destination) { v -> onChange { it.copy(destination = v) } }
-                if (draft.protocol != L4.ICMP) Field("Ports, e.g. 443 or 8000-8100 (empty: any)", draft.ports) { v -> onChange { it.copy(ports = v) } }
-                Field("Priority (lower first)", draft.priority, KeyboardType.Number) { v -> onChange { it.copy(priority = v) } }
+                ChoiceRow(listOf(L4.ANY to stringResource(R.string.firewall_any), L4.TCP to "TCP", L4.UDP to "UDP", L4.ICMP to "ICMP"), draft.protocol) { p -> onChange { it.copy(protocol = p) } }
+                Field(stringResource(R.string.firewall_address_network_or_host_name_empty), draft.destination) { v -> onChange { it.copy(destination = v) } }
+                if (draft.protocol != L4.ICMP) Field(stringResource(R.string.firewall_ports_e_g_443_or_8000), draft.ports) { v -> onChange { it.copy(ports = v) } }
+                Field(stringResource(R.string.firewall_priority_lower_first), draft.priority, KeyboardType.Number) { v -> onChange { it.copy(priority = v) } }
                 draft.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = onSave) { Text("Save") } },
+        confirmButton = { TextButton(onClick = onSave) { Text(stringResource(R.string.firewall_save)) } },
         dismissButton = {
             Row {
-                draft.id?.let { id -> TextButton(onClick = { onDelete(id) }) { Text("Delete") } }
-                TextButton(onClick = onCancel) { Text("Cancel") }
+                draft.id?.let { id -> TextButton(onClick = { onDelete(id) }) { Text(stringResource(R.string.firewall_delete)) } }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.firewall_cancel)) }
             }
         },
     )
@@ -184,12 +183,12 @@ private fun AppPicker(apps: List<AppChoice>, onPick: (String) -> Unit, onDismiss
     var query by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose app") },
+        title = { Text(stringResource(R.string.firewall_choose_app)) },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.firewall_search)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                    item { Text("All apps", Modifier.fillMaxWidth().clickable { onPick("") }.padding(vertical = 10.dp)) }
+                    item { Text(stringResource(R.string.firewall_all_apps), Modifier.fillMaxWidth().clickable { onPick("") }.padding(vertical = 10.dp)) }
                     items(apps.filter { query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true) }, key = { it.packageName }) { app ->
                         Column(Modifier.fillMaxWidth().clickable { onPick(app.packageName) }.padding(vertical = 8.dp)) {
                             Text(app.label)
@@ -200,7 +199,7 @@ private fun AppPicker(apps: List<AppChoice>, onPick: (String) -> Unit, onDismiss
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.firewall_cancel)) } },
     )
 }
 

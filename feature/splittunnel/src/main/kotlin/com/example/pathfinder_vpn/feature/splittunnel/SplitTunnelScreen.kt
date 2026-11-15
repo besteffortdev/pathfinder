@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.splittunnel
 
+import androidx.compose.ui.res.stringResource
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -76,22 +77,22 @@ fun SplitTunnelScreen(onDone: () -> Unit, viewModel: SplitTunnelViewModel = hilt
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text(state.profile?.name ?: "Split tunneling") },
-                navigationIcon = { TextButton(onClick = onDone) { Text("Back") } },
-                actions = { if (editable) TextButton(onClick = viewModel::save) { Text("Save") } },
+                title = { Text(state.profile?.name ?: stringResource(R.string.split_split_tunneling)) },
+                navigationIcon = { TextButton(onClick = onDone) { Text(stringResource(R.string.split_back)) } },
+                actions = { if (editable) TextButton(onClick = viewModel::save) { Text(stringResource(R.string.split_save)) } },
             )
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal = 16.dp)) {
             item {
-                if (state.readOnly) Note("Set by your organization with the profile.")
+                if (state.readOnly) Note(stringResource(R.string.split_set_by_your_organization_with_the))
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Section("Which apps use the VPN")
-                if (appsManaged) Note("Your organization decides this for every profile.")
+                Section(stringResource(R.string.split_which_apps_use_the_vpn))
+                if (appsManaged) Note(stringResource(R.string.split_your_organization_decides_this_for_every))
                 listOf(
-                    AppMode.ALL to "All apps",
-                    AppMode.INCLUDE_ONLY to "Only the selected apps",
-                    AppMode.EXCLUDE to "All apps except the selected ones",
+                    AppMode.ALL to stringResource(R.string.split_all_apps),
+                    AppMode.INCLUDE_ONLY to stringResource(R.string.split_only_the_selected_apps),
+                    AppMode.EXCLUDE to stringResource(R.string.split_all_apps_except_the_selected_ones),
                 ).forEach { (mode, label) ->
                     Choice(label, state.appMode == mode, editable && !appsManaged) { viewModel.edit { it.copy(appMode = mode) } }
                 }
@@ -101,12 +102,12 @@ fun SplitTunnelScreen(onDone: () -> Unit, viewModel: SplitTunnelViewModel = hilt
                     OutlinedTextField(
                         value = state.query,
                         onValueChange = viewModel::setQuery,
-                        label = { Text("Search apps") },
+                        label = { Text(stringResource(R.string.split_search_apps)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Toggle("Show system apps", state.showSystem, enabled = true, onChange = viewModel::setShowSystem)
-                    if (state.apps.isEmpty()) Note("Loading apps…")
+                    Toggle(stringResource(R.string.split_show_system_apps), state.showSystem, enabled = true, onChange = viewModel::setShowSystem)
+                    if (state.apps.isEmpty()) Note(stringResource(R.string.split_loading_apps))
                 }
                 items(state.visibleApps, key = { it.packageName }) { app ->
                     Row(
@@ -126,21 +127,21 @@ fun SplitTunnelScreen(onDone: () -> Unit, viewModel: SplitTunnelViewModel = hilt
                 }
             }
             item {
-                Section("Which addresses use the VPN")
+                Section(stringResource(R.string.split_which_addresses_use_the_vpn))
                 Toggle(
-                    "Allow LAN access (printers, casting, local servers)",
+                    stringResource(R.string.split_allow_lan_access_printers_casting_local),
                     state.allowLan || policy.allowLan,
                     enabled = editable && !policy.allowLan,
                 ) { checked -> viewModel.edit { it.copy(allowLan = checked) } }
-                if (policy.allowLan) Note("Your organization allows LAN access for every profile.")
+                if (policy.allowLan) Note(stringResource(R.string.split_your_organization_allows_lan_access_for))
                 RouteField(
-                    "Only these addresses (empty: what the server sends)",
+                    stringResource(R.string.split_only_these_addresses_empty_what_the),
                     state.includedRoutes,
                     editable,
                 ) { value -> viewModel.edit { it.copy(includedRoutes = value) } }
-                RouteField("Never these addresses", state.excludedRoutes, editable) { value -> viewModel.edit { it.copy(excludedRoutes = value) } }
-                if (policy.excludedRoutes.isNotEmpty()) Note("Your organization also excludes: ${policy.excludedRoutes.joinToString()}")
-                Note("One address/prefix per line, for example 192.168.1.0/24 or fd00::/8. Changes apply at the next connection; an active one restarts.")
+                RouteField(stringResource(R.string.split_never_these_addresses), state.excludedRoutes, editable) { value -> viewModel.edit { it.copy(excludedRoutes = value) } }
+                if (policy.excludedRoutes.isNotEmpty()) Note(stringResource(R.string.split_your_organization_also_excludes, policy.excludedRoutes.joinToString()))
+                Note(stringResource(R.string.split_one_address_prefix_per_line_for))
             }
         }
     }

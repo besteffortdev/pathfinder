@@ -4,7 +4,7 @@ import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN, NETBIRD }
+enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN, NETBIRD, TAILSCALE }
 
 /** Display name. */
 fun Protocol.label() = when (this) {
@@ -13,6 +13,7 @@ fun Protocol.label() = when (this) {
     Protocol.IKEV2 -> "IKEv2"
     Protocol.SSL_VPN -> "SSL VPN"
     Protocol.NETBIRD -> "NetBird"
+    Protocol.TAILSCALE -> "Tailscale"
 }
 
 enum class ProfileSource { USER, FILE_IMPORT, MANAGED_CONFIG }
@@ -176,6 +177,24 @@ sealed interface ProtocolSettings {
             const val DEFAULT_MANAGEMENT_URL = "https://api.netbird.io:443"
         }
     }
+
+    /**
+     * A Tailscale network (tailnet) through Tailscale's own client (design 6.6), or a Headscale
+     * server: peers, routes and DNS come from the control server.
+     */
+    @Serializable
+    @SerialName("tailscale")
+    data class Tailscale(
+        val controlUrl: String = DEFAULT_CONTROL_URL,
+        /** Logs this device in without a browser (a pre-authorized key). Used on the first connection. */
+        val authKeyRef: SecretRef? = null,
+        /** The machine name in the admin console; null: the phone's name. */
+        val deviceName: String? = null,
+    ) : ProtocolSettings {
+        companion object {
+            const val DEFAULT_CONTROL_URL = "https://controlplane.tailscale.com"
+        }
+    }
 }
 
 /** The same settings with every secret reference replaced by [map] (e.g. to copies of the secrets). */
@@ -197,6 +216,7 @@ fun ProtocolSettings.mapSecretRefs(map: (SecretRef) -> SecretRef): ProtocolSetti
         clientPkcs12PasswordRef = clientPkcs12PasswordRef?.let(map),
     )
     is ProtocolSettings.Netbird -> copy(setupKeyRef = setupKeyRef?.let(map))
+    is ProtocolSettings.Tailscale -> copy(authKeyRef = authKeyRef?.let(map))
     is ProtocolSettings.Ikev2 -> copy(
         auth = when (val auth = auth) {
             is ProtocolSettings.Ikev2.Auth.Psk -> auth.copy(pskRef = map(auth.pskRef))
@@ -206,6 +226,24 @@ fun ProtocolSettings.mapSecretRefs(map: (SecretRef) -> SecretRef): ProtocolSetti
             is ProtocolSettings.Ikev2.Auth.EapTls, is ProtocolSettings.Ikev2.Auth.Certificate -> auth
         },
     )
+}
+
+/** A mesh VPN (NetBird, Tailscale): the device joins a network and keeps an identity in the app. */
+val ProtocolSettings.isMesh: Boolean get() = this is ProtocolSettings.Netbird || this is ProtocolSettings.Tailscale
+
+/** A mesh VPN's join key (NetBird setup key, Tailscale auth key), or null. */
+val ProtocolSettings.joinKeyRef: SecretRef?
+    get() = when (this) {
+        is ProtocolSettings.Netbird -> setupKeyRef
+        is ProtocolSettings.Tailscale -> authKeyRef
+        else -> null
+    }
+
+/** The same settings without a join key: the next registration signs in with the browser. */
+fun ProtocolSettings.withoutJoinKey(): ProtocolSettings = when (this) {
+    is ProtocolSettings.Netbird -> copy(setupKeyRef = null)
+    is ProtocolSettings.Tailscale -> copy(authKeyRef = null)
+    else -> this
 }
 
 /** "Office (copy)", or "Office (copy 2)" and so on when that name is taken. */
@@ -220,6 +258,7 @@ fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
     is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef, keyMaterialRef, keyPasswordRef)
     is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef, clientPkcs12Ref, clientPkcs12PasswordRef)
     is ProtocolSettings.Netbird -> listOfNotNull(setupKeyRef)
+    is ProtocolSettings.Tailscale -> listOfNotNull(authKeyRef)
     is ProtocolSettings.Ikev2 -> when (val auth = auth) {
         is ProtocolSettings.Ikev2.Auth.Psk -> listOf(auth.pskRef)
         is ProtocolSettings.Ikev2.Auth.EapMschapv2 -> listOf(auth.passwordRef)

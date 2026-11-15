@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.adblock
 
+import androidx.compose.ui.res.stringResource
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Arrangement
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
@@ -92,52 +93,52 @@ fun AdBlockScreen(onBack: () -> Unit, viewModel: AdBlockViewModel = hiltViewMode
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Ad blocking") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                actions = { TextButton(onClick = viewModel::save) { Text("Save") } },
+                title = { Text(stringResource(R.string.adblock_ad_blocking)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.adblock_back)) } },
+                actions = { TextButton(onClick = viewModel::save) { Text(stringResource(R.string.adblock_save)) } },
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             form.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
-            if (form.saved) Note("Saved. A connected VPN applies it now (a new DNS server reconnects it).")
+            if (form.saved) Note(stringResource(R.string.adblock_saved_a_connected_vpn_applies_it))
             if (modeLocked) {
                 Note(
                     when (policy.dnsFilterMode) {
-                        DnsFilterMode.OFF -> "Your organization turned ad blocking off."
-                        DnsFilterMode.UPSTREAM -> "Your organization turned on a filtering DNS."
-                        else -> "Your organization turned on local blocklists."
+                        DnsFilterMode.OFF -> stringResource(R.string.adblock_your_organization_turned_ad_blocking_off)
+                        DnsFilterMode.UPSTREAM -> stringResource(R.string.adblock_your_organization_turned_on_a_filtering)
+                        else -> stringResource(R.string.adblock_your_organization_turned_on_local_blocklists)
                     },
                 )
             }
-            Toggle("Block ads and trackers", if (modeLocked) effective.enabled else form.enabled, enabled = !modeLocked) { on ->
+            Toggle(stringResource(R.string.adblock_block_ads_and_trackers), if (modeLocked) effective.enabled else form.enabled, enabled = !modeLocked) { on ->
                 viewModel.change { it.copy(enabled = on) }
             }
             val mode = if (modeLocked) effective.mode else form.mode
-            Choice("Filtering DNS: a resolver that refuses ad domains", mode == Mode.UPSTREAM_FILTERING_DNS, !modeLocked) {
+            Choice(stringResource(R.string.adblock_filtering_dns_a_resolver_that_refuses), mode == Mode.UPSTREAM_FILTERING_DNS, !modeLocked) {
                 viewModel.change { it.copy(mode = Mode.UPSTREAM_FILTERING_DNS) }
             }
-            Choice("Local blocklists: this device blocks the listed domains", mode == Mode.LOCAL_BLOCKLIST, !modeLocked) {
+            Choice(stringResource(R.string.adblock_local_blocklists_this_device_blocks_the), mode == Mode.LOCAL_BLOCKLIST, !modeLocked) {
                 viewModel.change { it.copy(mode = Mode.LOCAL_BLOCKLIST) }
             }
 
             if (mode == Mode.UPSTREAM_FILTERING_DNS) {
-                Section("Filtering DNS")
+                Section(stringResource(R.string.adblock_filtering_dns))
                 if (upstreamLocked) {
-                    Note("Set by your organization: ${policy.dnsFilterUpstream.joinToString()}")
+                    Note(stringResource(R.string.adblock_set_by_your_organization_2, policy.dnsFilterUpstream.joinToString()))
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AdBlockViewModel.RESOLVERS.forEach { preset ->
                             AssistChip(onClick = { viewModel.change { it.copy(upstream = preset.values.joinToString("\n")) } }, label = { Text(preset.label) })
                         }
                     }
-                    Lines("IP addresses, or one https:// DNS-over-HTTPS URL", form.upstream) { v -> viewModel.change { it.copy(upstream = v) } }
-                    Note("Addresses replace the profile's DNS servers. A DNS-over-HTTPS URL is reached through the VPN by this app.")
+                    Lines(stringResource(R.string.adblock_ip_addresses_or_one_https_dns), form.upstream) { v -> viewModel.change { it.copy(upstream = v) } }
+                    Note(stringResource(R.string.adblock_addresses_replace_the_profile_s_dns))
                 }
             } else {
-                Section("Blocklists")
+                Section(stringResource(R.string.adblock_blocklists))
                 if (listsLocked) {
-                    Note("Set by your organization: ${policy.dnsBlocklistUrls.joinToString()}")
+                    Note(stringResource(R.string.adblock_set_by_your_organization_2, policy.dnsBlocklistUrls.joinToString()))
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AdBlockViewModel.LISTS.forEach { preset ->
@@ -152,47 +153,43 @@ fun AdBlockScreen(onBack: () -> Unit, viewModel: AdBlockViewModel = hiltViewMode
                             )
                         }
                     }
-                    Lines("https:// URLs of hosts files or domain lists", form.blocklistUrls) { v -> viewModel.change { it.copy(blocklistUrls = v) } }
+                    Lines(stringResource(R.string.adblock_https_urls_of_hosts_files_or), form.blocklistUrls) { v -> viewModel.change { it.copy(blocklistUrls = v) } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (updating) "Updating…" else "$blocked domains blocked", modifier = Modifier.weight(1f))
-                    TextButton(onClick = viewModel::updateLists, enabled = !updating) { Text("Update now") }
+                    Text(if (updating) stringResource(R.string.adblock_updating) else stringResource(R.string.adblock_domains_blocked, blocked), modifier = Modifier.weight(1f))
+                    TextButton(onClick = viewModel::updateLists, enabled = !updating) { Text(stringResource(R.string.adblock_update_now)) }
                 }
                 lists.forEach { list ->
                     Text(list.url, style = MaterialTheme.typography.bodySmall)
                     Text(
                         listOfNotNull(
-                            "${list.domains} domains",
-                            list.updatedAt?.let { "updated " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) },
-                            list.error?.let { "last update failed: $it" },
+                            stringResource(R.string.adblock_domains, list.domains),
+                            list.updatedAt?.let { stringResource(R.string.adblock_updated) + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) },
+                            list.error?.let { stringResource(R.string.adblock_last_update_failed, it) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (list.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
-                Note("Lists download over the network now and then once a day. Save first to download new ones.")
+                Note(stringResource(R.string.adblock_lists_download_over_the_network_now))
             }
 
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
             val dohLocked = policy.dnsBlockDoh != null
-            Toggle("Block DNS-over-HTTPS servers", if (dohLocked) effective.blockDoh else form.blockDoh, enabled = !dohLocked) { on ->
+            Toggle(stringResource(R.string.adblock_block_dns_over_https_servers), if (dohLocked) effective.blockDoh else form.blockDoh, enabled = !dohLocked) { on ->
                 viewModel.change { it.copy(blockDoh = on) }
             }
             Note(
-                (if (dohLocked) "Set by your organization. " else "") +
-                    "Browsers and apps with their own secure DNS (Google, Cloudflare, Quad9, NextDNS and other " +
-                    "well-known servers) then fall back to the DNS this app filters. The filtering DNS chosen above " +
-                    "stays reachable. Their well-known addresses are blocked too, for apps that skip the name lookup; " +
-                    "servers not on the list still get past it.",
+                (if (dohLocked) stringResource(R.string.adblock_set_by_your_organization) else "") +
+                    stringResource(R.string.adblock_browsers_and_apps_with_their_own),
             )
-            Section("Always block")
-            Lines("Domains, one per line (subdomains too)", form.denylist) { v -> viewModel.change { it.copy(denylist = v) } }
-            Section("Never block")
-            Lines("Domains, one per line (subdomains too)", form.allowlist) { v -> viewModel.change { it.copy(allowlist = v) } }
+            Section(stringResource(R.string.adblock_always_block))
+            Lines(stringResource(R.string.adblock_domains_one_per_line_subdomains_too), form.denylist) { v -> viewModel.change { it.copy(denylist = v) } }
+            Section(stringResource(R.string.adblock_never_block))
+            Lines(stringResource(R.string.adblock_domains_one_per_line_subdomains_too), form.allowlist) { v -> viewModel.change { it.copy(allowlist = v) } }
             Note(
-                "Blocked names get the address 0.0.0.0, so apps fail at once. Private DNS (DNS over TLS) is blocked " +
-                    "while filtering so that Android uses the VPN's DNS. Filtering applies while the VPN is connected.",
+                stringResource(R.string.adblock_blocked_names_get_the_address_0),
             )
         }
     }

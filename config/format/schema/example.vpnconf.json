@@ -63,6 +63,12 @@
         "name": "Office mesh",
         "protocol": "netbird",
         "netbird": { "managementUrl": "https://netbird.example.com", "setupKey": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890" }
+      },
+      {
+        "id": "tailnet",
+        "name": "Lab tailnet",
+        "protocol": "tailscale",
+        "tailscale": { "controlUrl": "https://headscale.example.com", "authKey": "0123456789abcdef0123456789abcdef0123456789abcdef", "deviceName": "field-phone" }
       }
     ],
     "failoverGroups": [

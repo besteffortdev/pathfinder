@@ -203,6 +203,17 @@ object ProvisioningWriter {
                     ),
                 )
             }
+            is ProtocolSettings.Tailscale -> {
+                // This device's node key stays here: the other device joins as a new machine.
+                if (s.authKeyRef == null) notes += "Profile '${profile.name}' has no auth key: the other device signs in to Tailscale in the browser"
+                base.copy(
+                    tailscale = TailscaleDto(
+                        controlUrl = s.controlUrl.takeIf { it != ProtocolSettings.Tailscale.DEFAULT_CONTROL_URL },
+                        authKey = s.authKeyRef?.let(::value),
+                        deviceName = s.deviceName,
+                    ),
+                )
+            }
         }.also { if (!profile.enabled) notes += "Profile '${profile.name}' is disabled here but will be enabled on the other device" }
     }
 

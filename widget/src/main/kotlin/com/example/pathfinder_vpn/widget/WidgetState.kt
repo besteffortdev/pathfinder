@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.widget
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import com.example.pathfinder_vpn.core.model.AppSettings
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.FailoverGroup
@@ -19,7 +20,7 @@ data class WidgetItem(val key: String, val name: String, val kind: String)
 /** Everything the three widgets show, already decided by policy (design section 10.3). */
 data class WidgetState(
     val status: WidgetStatus = WidgetStatus.OFF,
-    val label: String = "Off",
+    val label: String = appString(R.string.wgt_off),
     /** The running profile or group; the selected one while off. */
     val name: String? = null,
     val error: String? = null,
@@ -54,19 +55,19 @@ internal fun widgetState(
         else -> null
     }
     val (status, label) = when (tunnel) {
-        TunnelState.Disconnected -> WidgetStatus.OFF to "Off"
-        is TunnelState.Connecting -> WidgetStatus.CONNECTING to "Connecting…"
-        is TunnelState.Connected -> WidgetStatus.CONNECTED to "Connected"
-        is TunnelState.FailingOver -> WidgetStatus.FAILING_OVER to "Failing over"
-        is TunnelState.Blocking -> WidgetStatus.BLOCKED to "Blocked"
-        is TunnelState.Error -> WidgetStatus.ERROR to "Error"
+        TunnelState.Disconnected -> WidgetStatus.OFF to appString(R.string.wgt_off)
+        is TunnelState.Connecting -> WidgetStatus.CONNECTING to appString(R.string.wgt_connecting)
+        is TunnelState.Connected -> WidgetStatus.CONNECTED to appString(R.string.wgt_connected)
+        is TunnelState.FailingOver -> WidgetStatus.FAILING_OVER to appString(R.string.wgt_failing_over)
+        is TunnelState.Blocking -> WidgetStatus.BLOCKED to appString(R.string.wgt_blocked)
+        is TunnelState.Error -> WidgetStatus.ERROR to appString(R.string.wgt_error)
     }
 
     val usable = profiles.filter { it.enabled && policy.allows(it.protocol) }
     val usableIds = usable.mapTo(HashSet()) { it.id }
     val items = if (!policy.allowProfileSwitch) emptyList() else {
         groups.filter { group -> group.profileIds.any(usableIds::contains) }
-            .map { WidgetItem(ConnectTarget.Group(it.id).key, it.name, "Failover group") } +
+            .map { WidgetItem(ConnectTarget.Group(it.id).key, it.name, appString(R.string.wgt_failover_group)) } +
             usable.map { WidgetItem(ConnectTarget.Single(it.id).key, it.name, it.protocol.label()) }
     }
     val current = running ?: selected

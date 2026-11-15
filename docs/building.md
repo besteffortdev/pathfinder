@@ -36,7 +36,7 @@ git-ignored `third_party/` folders:
 
 | Gradle task | Fetches / builds |
 |---|---|
-| `:tunnel:golib:prepareGo`, `generateGoBindings`, `buildGoLibrary` | Go toolchain, NetBird's Java bindings (gobind), then `libgojni.so` (wireguard-go + NetBird) from `tunnel/golib/src/main/go` |
+| `:tunnel:golib:prepareGo`, `generateGoBindings`, `buildGoLibrary` | Go toolchain, the NetBird and Tailscale Java bindings (gobind), then `libgojni.so` (wireguard-go + NetBird + Tailscale) from `tunnel/golib/src/main/go` |
 | `:tunnel:ikev2:prepareStrongswan`, `buildStrongswanOpenSsl` | strongSwan 6.1.0 sources, OpenSSL for charon |
 | `:tunnel:openconnect:prepareOpenconnect`, `prepareLibxml2` | OpenConnect 9.21 and libxml2 2.15.4 |
 | `:tunnel:openvpn` (CMake) | OpenVPN 2 + OpenSSL + LZO + LZ4 from the submodule |

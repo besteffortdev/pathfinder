@@ -9,5 +9,6 @@ package main
 
 import (
 	_ "github.com/netbirdio/netbird/client/android"
+	_ "github.com/tailscale/tailscale-android/libtailscale"
 	_ "golang.org/x/mobile/cmd/gobind"
 )

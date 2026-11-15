@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.10.0 (2026-11-14)
+
+### Added
+- **Tailscale** mesh networks (**Add profile → Tailscale**): give the phone a name and tap
+  **Sign in** to join your tailnet with your Tailscale account in the browser. **Manual setup**
+  takes a Headscale or other control server URL and an auth key, which joins the phone without
+  signing in. Connected, the phone gets its 100.x address and MagicDNS names. Home → ⋮ **Sign in
+  with browser** works for Tailscale as for NetBird. Provisioning files take a `tailscale` block
+  (`controlUrl`, `authKey`, `deviceName`) and the managed `allowed_protocols` key accepts
+  `tailscale`. Firewall and ad blocking don't apply to Tailscale profiles.
+
+### Changed
+- All screen, notification, tile and widget text now comes from Android string resources, the
+  first step towards French and other languages. The text itself is unchanged; messages from
+  the VPN engines and file checks are still English only.
+
 ## 1.9.1 (2026-11-13)
 
 ### Fixed

@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.settings
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -108,31 +110,31 @@ class CertificatesViewModel @Inject constructor(
     }
 
     private fun keyChainInfo(alias: String, users: List<String>): CertificateInfo {
-        val base = CertificateInfo(source = "Credential store: $alias", usedBy = users)
+        val base = CertificateInfo(source = appString(R.string.settings_credential_store, alias), usedBy = users)
         return try {
             val chain = KeyChain.getCertificateChain(context, alias)
             val leaf = chain?.firstOrNull()
-                ?: return base.copy(problem = "Not installed, or this app may not use it: pick it again (Home → ⋮ → Certificate)")
+                ?: return base.copy(problem = appString(R.string.settings_not_installed_or_this_app_may))
             val key = KeyChain.getPrivateKey(context, alias)
-            base.describe(leaf).copy(problem = if (key == null) "The certificate is visible but its key can't be used" else null)
+            base.describe(leaf).copy(problem = if (key == null) appString(R.string.settings_the_certificate_is_visible_but_its) else null)
         } catch (e: KeyChainException) {
-            base.copy(problem = "Can't be read: ${e.message}")
+            base.copy(problem = appString(R.string.settings_can_t_be_read, e.message))
         } catch (_: InterruptedException) {
-            base.copy(problem = "Reading it was interrupted")
+            base.copy(problem = appString(R.string.settings_reading_it_was_interrupted))
         }
     }
 
     private fun pkcs12Info(profile: Profile, base64: String?, password: String?): CertificateInfo {
-        val base = CertificateInfo(source = "PKCS#12 file in the profile", usedBy = listOf(profile.name))
-        if (base64 == null) return base.copy(problem = "The file is missing from the app's storage: add it again (Edit)")
+        val base = CertificateInfo(source = appString(R.string.settings_pkcs_12_file_in_the_profile), usedBy = listOf(profile.name))
+        if (base64 == null) return base.copy(problem = appString(R.string.settings_the_file_is_missing_from_the))
         return runCatching {
             val store = KeyStore.getInstance("PKCS12").apply {
                 load(ByteArrayInputStream(Base64.getDecoder().decode(base64)), password.orEmpty().toCharArray())
             }
             val alias = store.aliases().toList().firstOrNull { store.isKeyEntry(it) }
-                ?: return base.copy(problem = "The file holds no private key")
+                ?: return base.copy(problem = appString(R.string.settings_the_file_holds_no_private_key))
             base.describe(store.getCertificate(alias) as X509Certificate)
-        }.getOrElse { base.copy(problem = "The file doesn't open with its password") }
+        }.getOrElse { base.copy(problem = appString(R.string.settings_the_file_doesn_t_open_with)) }
     }
 
     private fun CertificateInfo.describe(cert: X509Certificate) = copy(
@@ -175,8 +177,7 @@ internal fun CertificatesPage(viewModel: CertificatesViewModel = hiltViewModel()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Text(
-        "Android shows the app only the certificates picked for it or granted by your organization. These are the " +
-            "ones your profiles use. To see every certificate installed on this device, check one in Android's list.",
+        stringResource(R.string.settings_android_shows_the_app_only_the),
         style = MaterialTheme.typography.bodySmall,
     )
     var message by remember { mutableStateOf<String?>(null) }
@@ -186,16 +187,16 @@ internal fun CertificatesPage(viewModel: CertificatesViewModel = hiltViewModel()
             scope.launch {
                 val alias = chooseAlias(activity)
                 // Android returns nothing at once when no client certificate is installed.
-                message = if (alias == null) "No certificate picked. If Android showed no list, none is installed on this device." else null
+                message = if (alias == null) appString(R.string.settings_no_certificate_picked_if_android_showed) else null
                 alias?.let(viewModel::picked)
             }
-        }) { Text("Check a certificate on this device") }
-        OutlinedButton(onClick = viewModel::refresh) { Text("Check again") }
+        }) { Text(stringResource(R.string.settings_check_a_certificate_on_this_device)) }
+        OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.settings_check_again)) }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
     when (val list = certificates) {
-        null -> Text("Checking…")
-        emptyList<CertificateInfo>() -> Text("No profile uses a client certificate.")
+        null -> Text(stringResource(R.string.settings_checking))
+        emptyList<CertificateInfo>() -> Text(stringResource(R.string.settings_no_profile_uses_a_client_certificate))
         else -> list.forEach { CertificateCard(it) }
     }
 }
@@ -207,21 +208,21 @@ private fun CertificateCard(info: CertificateInfo) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(info.subject ?: info.source, style = MaterialTheme.typography.titleSmall)
             if (info.subject != null) Text(info.source, style = MaterialTheme.typography.bodySmall)
-            info.issuer?.let { Text("Issued by $it", style = MaterialTheme.typography.bodySmall) }
+            info.issuer?.let { Text(stringResource(R.string.settings_issued_by, it), style = MaterialTheme.typography.bodySmall) }
             info.validUntil?.let {
                 Text(
-                    (if (info.expired) "Expired on " else "Valid until ") + format.format(it),
+                    (if (info.expired) stringResource(R.string.settings_expired_on) else stringResource(R.string.settings_valid_until)) + format.format(it),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (info.expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            info.key?.let { Text("Key: $it", style = MaterialTheme.typography.bodySmall) }
+            info.key?.let { Text(stringResource(R.string.settings_key, it), style = MaterialTheme.typography.bodySmall) }
             Text(
-                if (info.usedBy.isEmpty()) "Not used by a profile" else "Used by ${info.usedBy.joinToString()}",
+                if (info.usedBy.isEmpty()) stringResource(R.string.settings_not_used_by_a_profile) else stringResource(R.string.settings_used_by, info.usedBy.joinToString()),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                info.problem ?: "This app can use it",
+                info.problem ?: stringResource(R.string.settings_this_app_can_use_it),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (info.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )

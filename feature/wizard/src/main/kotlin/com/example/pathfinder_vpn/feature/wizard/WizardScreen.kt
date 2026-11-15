@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.wizard
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -113,8 +115,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text(if (state.editing != null) "Edit ${state.editing.name}" else state.step.title(state.protocol), maxLines = 1) },
-                navigationIcon = { TextButton(onClick = goBack) { Text("Back") } },
+                title = { Text(if (state.editing != null) stringResource(R.string.wizard_edit, state.editing.name) else state.step.title(state.protocol), maxLines = 1) },
+                navigationIcon = { TextButton(onClick = goBack) { Text(stringResource(R.string.wizard_back)) } },
             )
         },
     ) { padding ->
@@ -133,13 +135,13 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                 // .conf and .ovpn have no registered MIME type, so the picker cannot be filtered.
                 WizardStep.SOURCE -> when (state.protocol) {
                     Protocol.OPENVPN -> {
-                        Text("OpenVPN profiles come from a .ovpn file, from your VPN provider or administrator.")
-                        Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a .ovpn file") }
+                        Text(stringResource(R.string.wizard_openvpn_profiles_come_from_a_ovpn))
+                        Button(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_import_a_ovpn_file)) }
                     }
                     Protocol.IKEV2 -> {
-                        Text("Enter the server and sign-in details, or import a strongSwan profile.")
-                        Button(onClick = viewModel::openManual, modifier = Modifier.fillMaxWidth()) { Text("Enter the settings") }
-                        OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Import a .sswan file") }
+                        Text(stringResource(R.string.wizard_enter_the_server_and_sign_in))
+                        Button(onClick = viewModel::openManual, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_enter_the_settings)) }
+                        OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_import_a_sswan_file)) }
                     }
                     else -> SourceStep(
                         onFile = { filePicker.launch(arrayOf("*/*")) },
@@ -147,15 +149,15 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                         onManual = viewModel::openManual,
                     )
                 }
-                WizardStep.MANUAL -> if (state.protocol == Protocol.NETBIRD) {
-                    NetbirdStep(
-                        form = state.netbird,
-                        signIn = state.netbirdSignIn,
+                WizardStep.MANUAL -> if (state.mesh.mesh.protocol == state.protocol) {
+                    MeshStep(
+                        form = state.mesh,
+                        signIn = state.meshSignIn,
                         editing = state.editing != null,
-                        onChange = viewModel::updateNetbird,
-                        onSignIn = viewModel::signInNetbird,
-                        onCancelSignIn = viewModel::cancelNetbirdSignIn,
-                        onNext = viewModel::submitNetbird,
+                        onChange = viewModel::updateMesh,
+                        onSignIn = viewModel::signInMesh,
+                        onCancelSignIn = viewModel::cancelMeshSignIn,
+                        onNext = viewModel::submitMesh,
                     )
                 } else if (state.protocol == Protocol.SSL_VPN) {
                     SslVpnStep(state.sslVpn, viewModel::updateSslVpn, { sslCertPicker.launch(arrayOf("application/x-pkcs12", "application/octet-stream")) }, viewModel::submitSslVpn)
@@ -195,36 +197,37 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
 
 private fun scanOptions() = ScanOptions()
     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-    .setPrompt("Scan a WireGuard QR code")
+    .setPrompt(appString(R.string.wizard_scan_a_wireguard_qr_code))
     .setBeepEnabled(false)
     .setOrientationLocked(false)
 
 private fun WizardStep.title(protocol: Protocol) = when (this) {
-    WizardStep.PROTOCOL -> "New profile"
+    WizardStep.PROTOCOL -> appString(R.string.wizard_new_profile)
     WizardStep.SOURCE -> protocol.label()
-    WizardStep.MANUAL -> "${protocol.label()} settings"
-    WizardStep.NAME -> "Name the profile"
+    WizardStep.MANUAL -> appString(R.string.wizard_settings, protocol.label())
+    WizardStep.NAME -> appString(R.string.wizard_name_the_profile)
 }
 
 @Composable
 private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
     if (!policy.allowUserProfiles) {
-        Text("Your organization does not allow adding profiles.")
+        Text(stringResource(R.string.wizard_your_organization_does_not_allow_adding))
         return
     }
-    Text("Which kind of VPN?")
-    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD)) {
+    Text(stringResource(R.string.wizard_which_kind_of_vpn))
+    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE)) {
         val allowed = policy.allows(protocol)
         val label = when (protocol) {
-            Protocol.IKEV2 -> "IPsec / IKEv2"
-            Protocol.SSL_VPN -> "SSL VPN (AnyConnect, Fortinet, GlobalProtect…)"
-            Protocol.NETBIRD -> "NetBird (mesh network)"
+            Protocol.IKEV2 -> stringResource(R.string.wizard_ipsec_ikev2)
+            Protocol.SSL_VPN -> stringResource(R.string.wizard_ssl_vpn_anyconnect_fortinet_globalprotect)
+            Protocol.NETBIRD -> stringResource(R.string.wizard_netbird_mesh_network)
+            Protocol.TAILSCALE -> stringResource(R.string.wizard_tailscale_mesh_network_headscale)
             else -> protocol.label()
         }
         Button(onClick = { onPick(protocol) }, enabled = allowed, modifier = Modifier.fillMaxWidth()) {
             ProtocolLogo(protocol, enabled = allowed)
             Spacer(Modifier.width(12.dp))
-            Text(if (allowed) label else "$label (not allowed by your organization)", modifier = Modifier.weight(1f))
+            Text(if (allowed) label else stringResource(R.string.wizard_not_allowed_by_your_organization, label), modifier = Modifier.weight(1f))
         }
     }
 }
@@ -234,21 +237,21 @@ private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
 private fun OvpnSection(form: OvpnForm, onChange: ((OvpnForm) -> OvpnForm) -> Unit, onChooseCert: () -> Unit) {
     val config = form.config
     Text(
-        config.remotes.joinToString("\n") { "Server: ${it.host}:${it.port} (${it.proto.uppercase()})" },
+        config.remotes.joinToString("\n") { appString(R.string.wizard_server_3, it.host, it.port, it.proto.uppercase()) },
         style = MaterialTheme.typography.bodySmall,
     )
     config.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
     if (config.needsCredentials) {
-        Field("Username", form.username, { v -> onChange { it.copy(username = v) } }, KeyboardType.Text)
-        Field("Password", form.password, { v -> onChange { it.copy(password = v) } }, KeyboardType.Password, secret = true)
+        Field(stringResource(R.string.wizard_username), form.username, { v -> onChange { it.copy(username = v) } }, KeyboardType.Text)
+        Field(stringResource(R.string.wizard_password), form.password, { v -> onChange { it.copy(password = v) } }, KeyboardType.Password, secret = true)
     }
     if (config.keyEncrypted) {
-        Field("Private key passphrase", form.keyPassword, { v -> onChange { it.copy(keyPassword = v) } }, KeyboardType.Password, secret = true)
+        Field(stringResource(R.string.wizard_private_key_passphrase), form.keyPassword, { v -> onChange { it.copy(keyPassword = v) } }, KeyboardType.Password, secret = true)
     }
     if (!config.hasClientCert) {
-        val label = if (config.needsCertificate) "Client certificate" else "Client certificate (optional)"
+        val label = if (config.needsCertificate) stringResource(R.string.wizard_client_certificate) else stringResource(R.string.wizard_client_certificate_optional)
         Text("$label: ${form.certAlias ?: "none"}", style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = onChooseCert) { Text(if (form.certAlias == null) "Choose a certificate" else "Choose another") }
+        OutlinedButton(onClick = onChooseCert) { Text(if (form.certAlias == null) stringResource(R.string.wizard_choose_a_certificate) else stringResource(R.string.wizard_choose_another)) }
     }
 }
 
@@ -260,10 +263,10 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @Composable
 private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> Unit) {
-    Text("Where is the configuration?")
-    Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text("Import a .conf file") }
-    Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text("Scan a QR code") }
-    OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text("Enter it manually") }
+    Text(stringResource(R.string.wizard_where_is_the_configuration))
+    Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_import_a_conf_file)) }
+    Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_scan_a_qr_code)) }
+    OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_enter_it_manually)) }
 }
 
 @Composable
@@ -273,26 +276,26 @@ private fun ManualStep(
     onGenerate: () -> Unit,
     onNext: () -> Unit,
 ) {
-    Text("This device", style = MaterialTheme.typography.titleMedium)
-    Field("Private key", form.privateKey, { v -> onChange { it.copy(privateKey = v) } }, KeyboardType.Password)
-    OutlinedButton(onClick = onGenerate) { Text("Generate key pair") }
-    form.publicKey?.let { Text("Public key (give it to the server admin): $it", style = MaterialTheme.typography.bodySmall) }
-    Field("Addresses, e.g. 10.0.0.2/32", form.addresses, { v -> onChange { it.copy(addresses = v) } })
-    Field("DNS servers (optional)", form.dns, { v -> onChange { it.copy(dns = v) } })
+    Text(stringResource(R.string.wizard_this_device), style = MaterialTheme.typography.titleMedium)
+    Field(stringResource(R.string.wizard_private_key), form.privateKey, { v -> onChange { it.copy(privateKey = v) } }, KeyboardType.Password)
+    OutlinedButton(onClick = onGenerate) { Text(stringResource(R.string.wizard_generate_key_pair)) }
+    form.publicKey?.let { Text(stringResource(R.string.wizard_public_key_give_it_to_the, it), style = MaterialTheme.typography.bodySmall) }
+    Field(stringResource(R.string.wizard_addresses_e_g_10_0_0), form.addresses, { v -> onChange { it.copy(addresses = v) } })
+    Field(stringResource(R.string.wizard_dns_servers_optional), form.dns, { v -> onChange { it.copy(dns = v) } })
 
-    Text("Server", style = MaterialTheme.typography.titleMedium)
-    Field("Public key", form.peerPublicKey, { v -> onChange { it.copy(peerPublicKey = v) } })
-    Field("Preshared key (optional)", form.presharedKey, { v -> onChange { it.copy(presharedKey = v) } }, KeyboardType.Password)
-    Field("Endpoint, e.g. vpn.example.com:51820", form.endpoint, { v -> onChange { it.copy(endpoint = v) } })
-    Field("Allowed IPs", form.allowedIps, { v -> onChange { it.copy(allowedIps = v) } })
-    Field("Persistent keepalive, seconds (optional)", form.keepalive, { v -> onChange { it.copy(keepalive = v) } }, KeyboardType.Number)
-    Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Next") }
+    Text(stringResource(R.string.wizard_server), style = MaterialTheme.typography.titleMedium)
+    Field(stringResource(R.string.wizard_public_key), form.peerPublicKey, { v -> onChange { it.copy(peerPublicKey = v) } })
+    Field(stringResource(R.string.wizard_preshared_key_optional), form.presharedKey, { v -> onChange { it.copy(presharedKey = v) } }, KeyboardType.Password)
+    Field(stringResource(R.string.wizard_endpoint_e_g_vpn_example_com), form.endpoint, { v -> onChange { it.copy(endpoint = v) } })
+    Field(stringResource(R.string.wizard_allowed_ips), form.allowedIps, { v -> onChange { it.copy(allowedIps = v) } })
+    Field(stringResource(R.string.wizard_persistent_keepalive_seconds_optional), form.keepalive, { v -> onChange { it.copy(keepalive = v) } }, KeyboardType.Number)
+    Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_next)) }
 }
 
 @Composable
 private fun NameStep(state: WizardUiState, canConnectNow: Boolean, viewModel: WizardViewModel) {
     state.conf?.takeIf { state.protocol == Protocol.WIREGUARD }?.let { Text(it.summary(), style = MaterialTheme.typography.bodySmall) }
-    Field("Profile name", state.name, viewModel::setName, KeyboardType.Text)
+    Field(stringResource(R.string.wizard_profile_name), state.name, viewModel::setName, KeyboardType.Text)
     if (canConnectNow) {
         Row(
             modifier = Modifier
@@ -303,7 +306,7 @@ private fun NameStep(state: WizardUiState, canConnectNow: Boolean, viewModel: Wi
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Checkbox(checked = state.connectAfterSave, onCheckedChange = null)
-            Text("Connect after saving")
+            Text(stringResource(R.string.wizard_connect_after_saving))
         }
     }
     Button(
@@ -311,13 +314,13 @@ private fun NameStep(state: WizardUiState, canConnectNow: Boolean, viewModel: Wi
         enabled = state.name.isNotBlank() && !state.saving,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Text("Save")
+        Text(stringResource(R.string.wizard_save))
     }
 }
 
 private fun WireGuardConf.summary(): String = buildString {
-    append("Address: ").append(addresses.joinToString())
-    peers.forEach { append("\nServer: ").append(it.endpoint) }
+    append(appString(R.string.wizard_address)).append(addresses.joinToString())
+    peers.forEach { append(appString(R.string.wizard_server_2)).append(it.endpoint) }
     if (dnsServers.isNotEmpty()) append("\nDNS: ").append(dnsServers.joinToString())
 }
 

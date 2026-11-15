@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.splittunnel
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import androidx.lifecycle.SavedStateHandle
@@ -106,7 +107,7 @@ class SplitTunnelViewModel @Inject constructor(
         val excluded = state.excludedRoutes.routes()
         val bad = (included + excluded).filterNot(RouteCalculator::isCidr)
         if (bad.isNotEmpty()) {
-            _state.update { it.copy(error = "Not a route (address/prefix): ${bad.joinToString()}") }
+            _state.update { it.copy(error = appString(R.string.split_not_a_route_address_prefix, bad.joinToString())) }
             return
         }
         val split = SplitTunnel(

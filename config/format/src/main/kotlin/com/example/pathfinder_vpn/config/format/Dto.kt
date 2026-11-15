@@ -131,6 +131,7 @@ internal data class ProfileDto(
     val ikev2: Ikev2Dto? = null,
     val sslvpn: SslVpnDto? = null,
     val netbird: NetbirdDto? = null,
+    val tailscale: TailscaleDto? = null,
 )
 
 @Serializable
@@ -140,6 +141,7 @@ internal enum class ProtocolDto(val key: String, val model: Protocol) {
     @SerialName("ikev2") IKEV2("ikev2", Protocol.IKEV2),
     @SerialName("sslvpn") SSL_VPN("sslvpn", Protocol.SSL_VPN),
     @SerialName("netbird") NETBIRD("netbird", Protocol.NETBIRD),
+    @SerialName("tailscale") TAILSCALE("tailscale", Protocol.TAILSCALE),
 }
 
 @Serializable
@@ -240,6 +242,15 @@ internal class NetbirdDto(
     val managementUrl: String? = null,
     /** Registers the device without a browser sign-in. */
     val setupKey: String? = null,
+    val deviceName: String? = null,
+)
+
+@Serializable
+internal class TailscaleDto(
+    /** Headscale or another control server; leave out for Tailscale. */
+    val controlUrl: String? = null,
+    /** A pre-authorized key: logs the device in without a browser. */
+    val authKey: String? = null,
     val deviceName: String? = null,
 )
 

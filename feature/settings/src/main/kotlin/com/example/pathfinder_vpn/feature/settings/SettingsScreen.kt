@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.settings
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -122,13 +124,13 @@ class SettingsViewModel @Inject constructor(
 
 /** The pages under Settings; ad blocking, the firewall and the history are their own routes. */
 private enum class SettingsPage(val title: String) {
-    THEME("Theme"),
-    APP_ICON("App icon"),
-    APP_LOCK("App lock"),
-    KILL_SWITCH("Kill switch"),
-    AUTOMATIC("Automatic connection"),
-    CERTIFICATES("Client certificates"),
-    MANAGED("Managed by your organization"),
+    THEME(appString(R.string.settings_theme_2)),
+    APP_ICON(appString(R.string.settings_app_icon_2)),
+    APP_LOCK(appString(R.string.settings_app_lock)),
+    KILL_SWITCH(appString(R.string.settings_kill_switch)),
+    AUTOMATIC(appString(R.string.settings_automatic_connection)),
+    CERTIFICATES(appString(R.string.settings_client_certificates)),
+    MANAGED(appString(R.string.settings_managed_by_your_organization)),
 }
 
 /** A menu of short rows, each showing its current value; a row opens its page. */
@@ -152,8 +154,8 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text(page?.title ?: "Settings") },
-                navigationIcon = { TextButton(onClick = { if (page != null) pageName = null else onBack() }) { Text("Back") } },
+                title = { Text(page?.title ?: stringResource(R.string.settings_settings)) },
+                navigationIcon = { TextButton(onClick = { if (page != null) pageName = null else onBack() }) { Text(stringResource(R.string.settings_back)) } },
             )
         },
     ) { padding ->
@@ -187,51 +189,51 @@ private fun SettingsMenu(
     onOpenHistory: () -> Unit,
 ) {
     val rules = effectiveNetworkRules(settings, policy)
-    Group("Appearance", first = true)
-    NavigationRow("Theme", (policy.theme ?: settings.theme).label) { open(SettingsPage.THEME) }
+    Group(stringResource(R.string.settings_appearance), first = true)
+    NavigationRow(stringResource(R.string.settings_theme_2), (policy.theme ?: settings.theme).label) { open(SettingsPage.THEME) }
     NavigationRow(
-        "App icon",
+        stringResource(R.string.settings_app_icon_2),
         when {
-            effectiveHideLauncherIcon(settings, policy) -> "Hidden from the home screen"
-            else -> effectiveAppIcon(settings, policy).let { if (it == AppIcon.DEFAULT) it.label else "${it.label} (discreet)" }
+            effectiveHideLauncherIcon(settings, policy) -> stringResource(R.string.settings_hidden_from_the_home_screen)
+            else -> effectiveAppIcon(settings, policy).let { if (it == AppIcon.DEFAULT) it.label else stringResource(R.string.settings_discreet, it.label) }
         },
     ) { open(SettingsPage.APP_ICON) }
 
-    Group("Security")
-    NavigationRow("App lock", effectiveAppLock(settings, policy).label) { open(SettingsPage.APP_LOCK) }
+    Group(stringResource(R.string.settings_security))
+    NavigationRow(stringResource(R.string.settings_app_lock), effectiveAppLock(settings, policy).label) { open(SettingsPage.APP_LOCK) }
 
-    Group("Connection")
+    Group(stringResource(R.string.settings_connection))
     NavigationRow(
-        "Kill switch",
+        stringResource(R.string.settings_kill_switch),
         listOfNotNull(
-            if (effectiveKillSwitch(settings, policy)) "On" else "Off",
-            "Block connections without VPN is on".takeIf { system?.lockdown == true },
+            if (effectiveKillSwitch(settings, policy)) "On" else stringResource(R.string.settings_off),
+            stringResource(R.string.settings_block_connections_without_vpn_is_on).takeIf { system?.lockdown == true },
         ).joinToString(" · "),
     ) { open(SettingsPage.KILL_SWITCH) }
     NavigationRow(
-        "Automatic connection",
+        stringResource(R.string.settings_automatic_connection),
         listOfNotNull(
-            "untrusted Wi-Fi".takeIf { rules.untrustedWifi },
-            "mobile data".takeIf { rules.mobileData },
-        ).takeIf { it.isNotEmpty() }?.joinToString(prefix = "Connects on ")
-            ?: if (rules.disconnectOnTrusted) "Disconnects on trusted Wi-Fi" else "Off",
+            stringResource(R.string.settings_untrusted_wi_fi).takeIf { rules.untrustedWifi },
+            stringResource(R.string.settings_mobile_data).takeIf { rules.mobileData },
+        ).takeIf { it.isNotEmpty() }?.joinToString(prefix = stringResource(R.string.settings_connects_on))
+            ?: if (rules.disconnectOnTrusted) stringResource(R.string.settings_disconnects_on_trusted_wi_fi) else stringResource(R.string.settings_off),
     ) { open(SettingsPage.AUTOMATIC) }
 
-    Group("Filtering")
-    NavigationRow("Ad blocking", "Filtering DNS or local blocklists", onOpenAdBlock)
-    NavigationRow("Firewall", "Block or allow traffic by app, address or port", onOpenFirewall)
+    Group(stringResource(R.string.settings_filtering))
+    NavigationRow(stringResource(R.string.settings_ad_blocking), stringResource(R.string.settings_filtering_dns_or_local_blocklists), onOpenAdBlock)
+    NavigationRow(stringResource(R.string.settings_firewall), stringResource(R.string.settings_block_or_allow_traffic_by_app), onOpenFirewall)
 
-    Group("Troubleshooting")
-    NavigationRow("Connection history", "When the VPN connected, failed over or dropped, and why; share diagnostics", onOpenHistory)
-    NavigationRow("Client certificates", "The certificates your profiles use, and whether the app can read them") {
+    Group(stringResource(R.string.settings_troubleshooting))
+    NavigationRow(stringResource(R.string.settings_connection_history), stringResource(R.string.settings_when_the_vpn_connected_failed_over), onOpenHistory)
+    NavigationRow(stringResource(R.string.settings_client_certificates), stringResource(R.string.settings_the_certificates_your_profiles_use_and)) {
         open(SettingsPage.CERTIFICATES)
     }
 
     if (policy.isManaged || problems.isNotEmpty()) {
-        Group("Your organization")
+        Group(stringResource(R.string.settings_your_organization))
         NavigationRow(
-            "Managed by your organization",
-            "${policy.describe().size} settings in force" + (if (problems.isNotEmpty()) ", ${problems.size} ignored" else ""),
+            stringResource(R.string.settings_managed_by_your_organization),
+            stringResource(R.string.settings_settings_in_force, policy.describe().size) + (if (problems.isNotEmpty()) stringResource(R.string.settings_ignored_2, problems.size) else ""),
         ) { open(SettingsPage.MANAGED) }
     }
 }
@@ -244,21 +246,21 @@ private fun Group(title: String, first: Boolean = false) {
 
 private val ThemeMode.label: String
     get() = when (this) {
-        ThemeMode.SYSTEM -> "Follow system"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
+        ThemeMode.SYSTEM -> appString(R.string.settings_follow_system)
+        ThemeMode.LIGHT -> appString(R.string.settings_light)
+        ThemeMode.DARK -> appString(R.string.settings_dark)
     }
 
 private val AppLockMode.label: String
     get() = when (this) {
-        AppLockMode.OFF -> "Off"
-        AppLockMode.CHANGES -> "To change settings, profiles and sign-in details"
-        AppLockMode.OPEN -> "To open the app"
+        AppLockMode.OFF -> appString(R.string.settings_off)
+        AppLockMode.CHANGES -> appString(R.string.settings_to_change_settings_profiles_and_sign)
+        AppLockMode.OPEN -> appString(R.string.settings_to_open_the_app)
     }
 
 @Composable
 private fun ThemeSection(theme: ThemeMode, locked: Boolean, onTheme: (ThemeMode) -> Unit) {
-    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    if (locked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
     ThemeMode.entries.forEach { mode ->
         Row(
             modifier = Modifier
@@ -279,8 +281,8 @@ private fun ThemeSection(theme: ThemeMode, locked: Boolean, onTheme: (ThemeMode)
 private fun AppLockSection(mode: AppLockMode, locked: Boolean, onMode: (AppLockMode) -> Unit) {
     val lock = LocalAppLock.current
     val available = lock.available
-    Text("Asks for your fingerprint, face or screen lock.", style = MaterialTheme.typography.bodySmall)
-    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_asks_for_your_fingerprint_face_or), style = MaterialTheme.typography.bodySmall)
+    if (locked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
     AppLockMode.entries.forEach { option ->
         val enabled = !locked && (option == AppLockMode.OFF || available)
         Row(
@@ -305,10 +307,9 @@ private fun AppLockSection(mode: AppLockMode, locked: Boolean, onMode: (AppLockM
     }
     Text(
         if (available) {
-            "Locks again after a minute away from the app. With the first choice, connecting and switching don't ask; " +
-                "widgets, the Quick Settings tile and the notification never ask."
+            stringResource(R.string.settings_locks_again_after_a_minute_away)
         } else {
-            "Set a screen lock (PIN, pattern or password) in Android settings first."
+            stringResource(R.string.settings_set_a_screen_lock_pin_pattern)
         },
         style = MaterialTheme.typography.bodySmall,
     )
@@ -327,12 +328,11 @@ private fun AppIconSection(
     val locked = policy.appIcon != null
     val hideLocked = locked || policy.hideLauncherIcon != null
     val hidden = effectiveHideLauncherIcon(settings, policy)
-    if (hideLocked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
-    SwitchRow("Hide from the home screen and app list", hidden, enabled = !hideLocked, onChange = onHide)
+    if (hideLocked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
+    SwitchRow(stringResource(R.string.settings_hide_from_the_home_screen_and), hidden, enabled = !hideLocked, onChange = onHide)
     if (hidden) {
         Text(
-            "Pathfinder keeps running in the background. To open it: Android Settings → Apps → Pathfinder VPN → " +
-                "the app's settings link, a long press on its Quick Settings tile, or its notification.",
+            stringResource(R.string.settings_pathfinder_keeps_running_in_the_background),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -346,11 +346,11 @@ private fun AppIconSection(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             RadioButton(selected = icon == option, onClick = null, enabled = !locked)
-            Text(if (option == AppIcon.DEFAULT) option.label else "${option.label} (discreet)")
+            Text(if (option == AppIcon.DEFAULT) option.label else stringResource(R.string.settings_discreet, option.label))
         }
     }
     Text(
-        "The new icon appears once you leave the app; some launchers take a few more seconds.",
+        stringResource(R.string.settings_the_new_icon_appears_once_you),
         style = MaterialTheme.typography.bodySmall,
     )
     if (icon != AppIcon.DEFAULT) {
@@ -363,14 +363,14 @@ private fun AppIconSection(
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("Notification text") },
+                label = { Text(stringResource(R.string.settings_notification_text)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { onText(text) }, enabled = text != settings.discreetNotificationText) { Text("Save") }
+            TextButton(onClick = { onText(text) }, enabled = text != settings.discreetNotificationText) { Text(stringResource(R.string.settings_save)) }
         }
         Text(
-            "While connected, Android always shows a key icon in the status bar and the app's real name in its VPN settings.",
+            stringResource(R.string.settings_while_connected_android_always_shows_a),
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -388,35 +388,35 @@ private fun KillSwitchSection(
     val context = LocalContext.current
     val killSwitch = effectiveKillSwitch(settings, policy)
     val locked = policy.killSwitch == KillSwitchMode.ON_LOCKED
-    SwitchRow("Block traffic while reconnecting or failing over", killSwitch, enabled = !locked, onChange = onKillSwitch)
-    if (locked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    SwitchRow(stringResource(R.string.settings_block_traffic_while_reconnecting_or_failing), killSwitch, enabled = !locked, onChange = onKillSwitch)
+    if (locked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
     val blockLocked = policy.blockOnStop != null
     SwitchRow(
-        "Stay blocked when no profile works, until you disconnect",
+        stringResource(R.string.settings_stay_blocked_when_no_profile_works),
         effectiveBlockOnStop(settings, policy),
         enabled = killSwitch && !blockLocked,
         onChange = onBlockOnStop,
     )
-    if (blockLocked) Text("Set by your organization.", style = MaterialTheme.typography.bodySmall)
+    if (blockLocked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
 
-    Text("System VPN settings", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+    Text(stringResource(R.string.settings_system_vpn_settings), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
     Text(
         when (system) {
-            null -> "Always-on VPN and \"Block connections without VPN\" are shown once the VPN has run."
+            null -> stringResource(R.string.settings_always_on_vpn_and_block_connections)
             else -> listOf(
-                if (system.alwaysOn) "Always-on VPN: on" else "Always-on VPN: off",
-                if (system.lockdown) "Block connections without VPN: on" else "Block connections without VPN: off",
+                if (system.alwaysOn) stringResource(R.string.settings_always_on_vpn_on) else stringResource(R.string.settings_always_on_vpn_off),
+                if (system.lockdown) stringResource(R.string.settings_block_connections_without_vpn_on) else stringResource(R.string.settings_block_connections_without_vpn_off),
             ).joinToString("\n")
         },
     )
     if (system?.lockdown != true) {
         Text(
-            "The strongest protection: Android blocks all traffic whenever the VPN is down, even if this app stops.",
+            stringResource(R.string.settings_the_strongest_protection_android_blocks_all),
             style = MaterialTheme.typography.bodySmall,
         )
     }
     TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-        Text("Open Android VPN settings")
+        Text(stringResource(R.string.settings_open_android_vpn_settings))
     }
 }
 
@@ -446,66 +446,66 @@ private fun NavigationRow(title: String, subtitle: String, onClick: () -> Unit) 
 /** The effective managed policy, so support can see what the MDM set (design section 10.1). */
 @Composable
 private fun ManagedSection(policy: ManagedPolicy, problems: List<String>) {
-    Text("Rules your organization set through its device management. They can't be changed here.", style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_rules_your_organization_set_through_its), style = MaterialTheme.typography.bodySmall)
     policy.describe().forEach { Text(it, modifier = Modifier.padding(top = 4.dp)) }
     problems.forEach {
-        Text("Ignored: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_ignored, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
-    "Profiles are provided by the MDM".takeIf { provisioningPayload != null },
-    provisioningDirectory?.let { "Provisioning folder: $it" },
-    provisioningSigningKey?.let { "Folder files must be signed by your organization" },
-    deleteAfterImport?.let { if (it) "Imported files are deleted" else "Imported files are kept in processed/" },
-    defaultTarget?.let { "Default connection: ${it.key}" },
-    "Connects automatically after a restart".takeIf { autoConnectOnBoot },
-    "Adding profiles is not allowed".takeUnless { allowUserProfiles },
-    "Switching profiles is not allowed".takeUnless { allowProfileSwitch },
-    "Disconnecting is not allowed".takeUnless { allowUserDisconnect },
-    allowedProtocols?.let { protocols -> "Allowed protocols: " + protocols.sorted().joinToString { it.label() } },
-    theme?.let { "Theme: ${it.name.lowercase()}" },
+    appString(R.string.settings_profiles_are_provided_by_the_mdm).takeIf { provisioningPayload != null },
+    provisioningDirectory?.let { appString(R.string.settings_provisioning_folder, it) },
+    provisioningSigningKey?.let { appString(R.string.settings_folder_files_must_be_signed_by) },
+    deleteAfterImport?.let { if (it) appString(R.string.settings_imported_files_are_deleted) else appString(R.string.settings_imported_files_are_kept_in_processed) },
+    defaultTarget?.let { appString(R.string.settings_default_connection, it.key) },
+    appString(R.string.settings_connects_automatically_after_a_restart).takeIf { autoConnectOnBoot },
+    appString(R.string.settings_adding_profiles_is_not_allowed).takeUnless { allowUserProfiles },
+    appString(R.string.settings_switching_profiles_is_not_allowed).takeUnless { allowProfileSwitch },
+    appString(R.string.settings_disconnecting_is_not_allowed).takeUnless { allowUserDisconnect },
+    allowedProtocols?.let { protocols -> appString(R.string.settings_allowed_protocols) + protocols.sorted().joinToString { it.label() } },
+    theme?.let { appString(R.string.settings_theme, it.name.lowercase()) },
     killSwitch?.let {
         when (it) {
-            KillSwitchMode.OFF -> "Kill switch initially off"
-            KillSwitchMode.ON -> "Kill switch initially on"
-            KillSwitchMode.ON_LOCKED -> "Kill switch always on"
+            KillSwitchMode.OFF -> appString(R.string.settings_kill_switch_initially_off)
+            KillSwitchMode.ON -> appString(R.string.settings_kill_switch_initially_on)
+            KillSwitchMode.ON_LOCKED -> appString(R.string.settings_kill_switch_always_on)
         }
     },
-    blockOnStop?.let { if (it) "Stays blocked when no profile works" else "Never stays blocked after a failure" },
-    hideLauncherIcon?.let { if (it) "Hidden from the home screen and app list" else "Always shown on the home screen" },
+    blockOnStop?.let { if (it) appString(R.string.settings_stays_blocked_when_no_profile_works) else appString(R.string.settings_never_stays_blocked_after_a_failure) },
+    hideLauncherIcon?.let { if (it) appString(R.string.settings_hidden_from_the_home_screen_and) else appString(R.string.settings_always_shown_on_the_home_screen) },
     appLock?.let {
         when (it) {
-            AppLockMode.OFF -> "App lock off"
-            AppLockMode.CHANGES -> "App lock before changes"
-            AppLockMode.OPEN -> "App lock before opening the app"
+            AppLockMode.OFF -> appString(R.string.settings_app_lock_off)
+            AppLockMode.CHANGES -> appString(R.string.settings_app_lock_before_changes)
+            AppLockMode.OPEN -> appString(R.string.settings_app_lock_before_opening_the_app)
         }
     },
-    autoConnectUntrustedWifi?.let { if (it) "Connects on untrusted Wi-Fi" else "Never connects by itself on Wi-Fi" },
-    autoConnectMobileData?.let { if (it) "Connects on mobile data" else "Never connects by itself on mobile data" },
-    disconnectOnTrustedWifi?.let { if (it) "Disconnects on trusted Wi-Fi" else "Stays connected on trusted Wi-Fi" },
-    trustedWifiSsids?.let { "Trusted Wi-Fi: ${it.joinToString()}" },
+    autoConnectUntrustedWifi?.let { if (it) appString(R.string.settings_connects_on_untrusted_wi_fi) else appString(R.string.settings_never_connects_by_itself_on_wi) },
+    autoConnectMobileData?.let { if (it) appString(R.string.settings_connects_on_mobile_data) else appString(R.string.settings_never_connects_by_itself_on_mobile) },
+    disconnectOnTrustedWifi?.let { if (it) appString(R.string.settings_disconnects_on_trusted_wi_fi) else appString(R.string.settings_stays_connected_on_trusted_wi_fi) },
+    trustedWifiSsids?.let { appString(R.string.settings_trusted_wi_fi, it.joinToString()) },
     splitTunnelAppMode?.let {
         when (it) {
-            SplitTunnel.AppMode.ALL -> "Every app uses the VPN"
-            SplitTunnel.AppMode.INCLUDE_ONLY -> "Only these apps use the VPN: ${splitTunnelPackages.joinToString()}"
-            SplitTunnel.AppMode.EXCLUDE -> "These apps bypass the VPN: ${splitTunnelPackages.joinToString()}"
+            SplitTunnel.AppMode.ALL -> appString(R.string.settings_every_app_uses_the_vpn)
+            SplitTunnel.AppMode.INCLUDE_ONLY -> appString(R.string.settings_only_these_apps_use_the_vpn, splitTunnelPackages.joinToString())
+            SplitTunnel.AppMode.EXCLUDE -> appString(R.string.settings_these_apps_bypass_the_vpn, splitTunnelPackages.joinToString())
         }
     },
-    excludedRoutes.takeIf { it.isNotEmpty() }?.let { "Addresses outside the VPN: ${it.joinToString()}" },
-    "LAN access allowed".takeIf { allowLan },
-    healthCheckUrl?.let { "Health check: $it" },
-    failoverConnectTimeoutSec?.let { "$it s per connection attempt" },
-    appIcon?.let { "App icon: ${it.label}" },
+    excludedRoutes.takeIf { it.isNotEmpty() }?.let { appString(R.string.settings_addresses_outside_the_vpn, it.joinToString()) },
+    appString(R.string.settings_lan_access_allowed).takeIf { allowLan },
+    healthCheckUrl?.let { appString(R.string.settings_health_check, it) },
+    failoverConnectTimeoutSec?.let { appString(R.string.settings_s_per_connection_attempt, it) },
+    appIcon?.let { appString(R.string.settings_app_icon, it.label) },
     dnsFilterMode?.let {
         when (it) {
-            DnsFilterMode.OFF -> "Ad blocking off"
-            DnsFilterMode.UPSTREAM -> "Ad blocking with a filtering DNS"
-            DnsFilterMode.LOCAL -> "Ad blocking with local blocklists"
+            DnsFilterMode.OFF -> appString(R.string.settings_ad_blocking_off)
+            DnsFilterMode.UPSTREAM -> appString(R.string.settings_ad_blocking_with_a_filtering_dns)
+            DnsFilterMode.LOCAL -> appString(R.string.settings_ad_blocking_with_local_blocklists)
         }
     },
-    dnsFilterUpstream.takeIf { it.isNotEmpty() }?.let { "Filtering DNS: ${it.joinToString()}" },
-    dnsBlocklistUrls.takeIf { it.isNotEmpty() }?.let { "Blocklists: ${it.joinToString()}" },
-    dnsBlockDoh?.let { if (it) "DNS-over-HTTPS servers blocked" else "DNS-over-HTTPS servers not blocked" },
-    firewallRules.takeIf { it.isNotEmpty() }?.let { "${it.size} firewall rules" },
+    dnsFilterUpstream.takeIf { it.isNotEmpty() }?.let { appString(R.string.settings_filtering_dns, it.joinToString()) },
+    dnsBlocklistUrls.takeIf { it.isNotEmpty() }?.let { appString(R.string.settings_blocklists, it.joinToString()) },
+    dnsBlockDoh?.let { if (it) appString(R.string.settings_dns_over_https_servers_blocked) else appString(R.string.settings_dns_over_https_servers_not_blocked) },
+    firewallRules.takeIf { it.isNotEmpty() }?.let { appString(R.string.settings_firewall_rules, it.size) },
 )

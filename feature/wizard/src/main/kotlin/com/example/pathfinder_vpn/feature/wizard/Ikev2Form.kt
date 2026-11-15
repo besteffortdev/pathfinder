@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.wizard
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import com.example.pathfinder_vpn.config.parsers.SswanProfile
 import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.core.model.NetworkOptions
@@ -9,12 +10,12 @@ import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 
 enum class Ikev2AuthType(val label: String, val certificate: Boolean = false, val eap: Boolean = false) {
-    EAP_MSCHAPV2("Username and password (EAP-MSCHAPv2)", eap = true),
-    EAP_MD5("Username and password (EAP-MD5)", eap = true),
-    PSK("Pre-shared key"),
-    CERTIFICATE("Certificate", certificate = true),
-    CERTIFICATE_EAP("Certificate, then username and password", certificate = true, eap = true),
-    EAP_TLS("Certificate (EAP-TLS)", certificate = true),
+    EAP_MSCHAPV2(appString(R.string.wizard_username_and_password_eap_mschapv2), eap = true),
+    EAP_MD5(appString(R.string.wizard_username_and_password_eap_md5), eap = true),
+    PSK(appString(R.string.wizard_pre_shared_key)),
+    CERTIFICATE(appString(R.string.wizard_certificate), certificate = true),
+    CERTIFICATE_EAP(appString(R.string.wizard_certificate_then_username_and_password), certificate = true, eap = true),
+    EAP_TLS(appString(R.string.wizard_certificate_eap_tls), certificate = true),
 }
 
 /** The manual IKEv2 form; a `.sswan` import fills it in. */
@@ -46,13 +47,13 @@ data class Ikev2Form(
     /** Why Next is not possible yet, or null. */
     val missing: String?
         get() = when {
-            server.isBlank() -> "Enter the server"
-            server.trim().any { it.isWhitespace() || it == '/' } -> "The server must be a host name or an IP address"
-            port.toIntOrNull() !in 1..65535 -> "The port must be from 1 to 65535"
-            authType == Ikev2AuthType.PSK && psk.isEmpty() -> "Enter the pre-shared key"
-            authType.eap && username.isBlank() -> "Enter the username"
-            authType.eap && password.isEmpty() -> "Enter the password"
-            authType.certificate && certAlias == null -> "Choose the client certificate"
+            server.isBlank() -> appString(R.string.wizard_enter_the_server)
+            server.trim().any { it.isWhitespace() || it == '/' } -> appString(R.string.wizard_the_server_must_be_a_host)
+            port.toIntOrNull() !in 1..65535 -> appString(R.string.wizard_the_port_must_be_from_1)
+            authType == Ikev2AuthType.PSK && psk.isEmpty() -> appString(R.string.wizard_enter_the_pre_shared_key)
+            authType.eap && username.isBlank() -> appString(R.string.wizard_enter_the_username)
+            authType.eap && password.isEmpty() -> appString(R.string.wizard_enter_the_password)
+            authType.certificate && certAlias == null -> appString(R.string.wizard_choose_the_client_certificate)
             else -> null
         }
 
@@ -130,7 +131,7 @@ data class Ikev2Form(
                 SswanProfile.Type.CERTIFICATE_EAP -> Ikev2AuthType.CERTIFICATE_EAP
                 SswanProfile.Type.EAP_TLS -> Ikev2AuthType.EAP_TLS
             }
-            val eapNote = if (type.eap) listOf("The profile does not name the EAP method: EAP-MSCHAPv2 is chosen, change it if needed") else emptyList()
+            val eapNote = if (type.eap) listOf(appString(R.string.wizard_the_profile_does_not_name_the)) else emptyList()
             return Ikev2Form(
                 server = profile.server,
                 port = profile.port.toString(),

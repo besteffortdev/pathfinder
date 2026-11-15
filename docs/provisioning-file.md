@@ -98,11 +98,11 @@ Common fields:
 |---|---|---|
 | `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters. Importing again with the same id updates the profile. |
 | `name` | yes | Shown in the app, up to 100 characters. |
-| `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn` or `netbird`. |
+| `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird` or `tailscale`. |
 | `locked` | no, default `true` | The user can't delete the profile. |
 | `network` | no | DNS, MTU and split tunnel, below. |
 
-Then exactly one protocol section matching `protocol` (optional for `netbird`).
+Then exactly one protocol section matching `protocol` (optional for `netbird` and `tailscale`).
 
 ### `network`
 
@@ -198,6 +198,23 @@ or structured fields in `wireguard`:
 
 The device's NetBird identity is created on its first connection and stays on the device. Firewall
 rules and DNS filtering don't apply to NetBird connections.
+
+### Tailscale
+
+```json
+{ "id": "tailnet", "name": "Lab tailnet", "protocol": "tailscale",
+  "tailscale": { "controlUrl": "https://headscale.example.com", "authKey": "…", "deviceName": "field-phone" } }
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `tailscale.controlUrl` | no, Tailscale | A Headscale (or other) control server (`https://…`). |
+| `tailscale.authKey` | no | A pre-authorized auth key (`tskey-auth-…`, or a Headscale pre-auth key): logs the device in on its first connection without a browser. Use a reusable key with tags for its access rules. Without one, the user signs in on first connect. |
+| `tailscale.deviceName` | no | Machine name in the admin console (up to 63 characters); default: the phone's name. |
+
+The device's Tailscale login is created on its first connection and stays on the device; the key
+is only used for that first login. Firewall rules and DNS filtering don't apply to Tailscale
+connections.
 
 ## Failover groups
 

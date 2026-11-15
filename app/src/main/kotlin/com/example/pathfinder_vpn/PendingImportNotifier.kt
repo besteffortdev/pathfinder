@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -26,7 +27,7 @@ class PendingImportNotifier @Inject constructor(
 
     fun start() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Configuration files", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, appString(R.string.main_configuration_files), NotificationManager.IMPORTANCE_DEFAULT))
         scope.launch {
             folder.pending.collect { files ->
                 if (files.isEmpty()) {
@@ -42,8 +43,8 @@ class PendingImportNotifier @Inject constructor(
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 val notification = Notification.Builder(context, CHANNEL_ID)
                     .setSmallIcon(com.example.pathfinder_vpn.tunnel.service.R.drawable.ic_stat_vpn)
-                    .setContentTitle("A configuration file is waiting")
-                    .setContentText(files.joinToString(", ") { it.name } + ": open to review it")
+                    .setContentTitle(appString(R.string.main_a_configuration_file_is_waiting))
+                    .setContentText(files.joinToString(", ") { it.name } + appString(R.string.main_open_to_review_it))
                     .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     .setAutoCancel(true)
                     .build()

@@ -97,6 +97,28 @@ access rules come from the dashboard. NetBird has no profile file of its own: sh
 Firewall and ad blocking don't apply to NetBird connections yet: NetBird needs a real tun, so the
 packet filter is left out while it runs.
 
+### Tailscale (mesh network)
+
+Joins this phone to a [Tailscale](https://tailscale.com) network (tailnet), or to a
+[Headscale](https://headscale.net) server: it reaches the other machines directly or through
+Tailscale's relays, and the subnets and exit nodes the admin allows.
+
+The page works as for NetBird: a **Device name** (the machine name in the admin console) and
+**Sign in**, which opens Tailscale's login page in your browser. **Manual setup** has:
+
+| Field | Notes |
+|---|---|
+| Control server URL | Leave empty for Tailscale. For Headscale: its URL, e.g. `https://headscale.example.com`. |
+| Auth key | Optional. A pre-authorized key (admin console → Settings → Keys, or `headscale preauthkeys create`) logs the phone in on its first connection, without the browser. |
+| Device name | As above. |
+
+The phone's login (its node key) is kept in the app, encrypted with a key from Android's keystore;
+leaving the wizard without saving discards it at the next connection, and deleting the profile
+removes it. Several Tailscale profiles can exist (for example two tailnets), but only one connects
+at a time. When the login expires, the next connection asks you to sign in again. Diagnostic
+logs are never sent to Tailscale, and files sent with Taildrop are refused. Firewall and ad
+blocking don't apply to Tailscale connections, as for NetBird.
+
 ## The profile menu (⋮)
 
 Each row on Home has a **⋮** menu. Options depend on the profile:
@@ -107,7 +129,7 @@ Each row on Home has a **⋮** menu. Options depend on the profile:
 | **Clone** | Makes "Name (copy)" with its own copy of the keys and passwords. |
 | **Split tunneling** | Which apps and addresses use the VPN for this profile. See [Settings](settings.md#split-tunneling). |
 | **Sign-in details** | User name and password for OpenVPN and SSL VPN. |
-| **Sign in with browser** | NetBird: the phone leaves NetBird and joins again with your account, through the browser. Removes the setup key from the profile and connects. The dashboard then lists the phone as a new peer; remove the old one there. Not offered for a provisioned profile with a setup key. |
+| **Sign in with browser** | NetBird and Tailscale: the phone leaves the network and joins again with your account, through the browser. Removes the setup or auth key from the profile and connects. The dashboard or admin console then lists the phone as a new device; remove the old one there. Not offered for a provisioned profile with a key. |
 | **Certificate** | Pick the client certificate from Android's credential store. |
 | **Export** | Share the profile as a file: a WireGuard `.conf` or QR code, an OpenVPN `.ovpn`, a strongSwan `.sswan` (not for pre-shared keys), or a provisioning file (`.vpnconf.json`, optionally password-protected) for any protocol. Passwords are left out unless you tick **Include the user name and password**; private keys are always in the file, so treat it as secret. Not available for managed profiles. |
 | **Disable / Enable** | A disabled profile is dimmed and never connects, including from groups, widgets and the tile. |

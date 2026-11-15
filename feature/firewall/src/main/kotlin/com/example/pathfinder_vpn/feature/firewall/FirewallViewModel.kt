@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.firewall
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -98,7 +99,7 @@ class FirewallViewModel @Inject constructor(
     fun save() {
         val d = _draft.value ?: return
         val priority = d.priority.trim().toIntOrNull()?.takeIf { it in 0..10_000 }
-            ?: return _draft.update { it?.copy(error = "Priority must be a number from 0 to 10000") }
+            ?: return _draft.update { it?.copy(error = appString(R.string.firewall_priority_must_be_a_number_from)) }
         val rule = FirewallRule(
             id = d.id ?: "user-${UUID.randomUUID()}",
             action = d.action,

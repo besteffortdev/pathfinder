@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -74,11 +75,11 @@ class AppIconSwitcher @Inject constructor(
 
         /** The activity-alias names in AndroidManifest.xml. */
         fun alias(icon: AppIcon) = "com.example.pathfinder_vpn.Launcher" + when (icon) {
-            AppIcon.DEFAULT -> "Default"
-            AppIcon.CALCULATOR -> "Calculator"
-            AppIcon.NOTES -> "Notes"
-            AppIcon.WEATHER -> "Weather"
-            AppIcon.PLAIN -> "Plain"
+            AppIcon.DEFAULT -> appString(R.string.main_default)
+            AppIcon.CALCULATOR -> appString(R.string.main_calculator)
+            AppIcon.NOTES -> appString(R.string.main_notes)
+            AppIcon.WEATHER -> appString(R.string.main_weather)
+            AppIcon.PLAIN -> appString(R.string.main_plain)
         }
     }
 }

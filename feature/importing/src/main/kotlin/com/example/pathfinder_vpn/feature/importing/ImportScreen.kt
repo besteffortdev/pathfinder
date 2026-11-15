@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.importing
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -95,8 +97,8 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Import") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+                title = { Text(stringResource(R.string.import_import)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.import_back)) } },
             )
         },
     ) { padding ->
@@ -104,18 +106,18 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Provisioning folder", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.import_provisioning_folder), style = MaterialTheme.typography.titleMedium)
             Text(state.folderPath, style = MaterialTheme.typography.bodySmall)
             when (state.access) {
-                is FolderAccess.AllFiles -> Text("Watched with all files access.")
-                is FolderAccess.PickedFolder -> Text("Using the folder you picked. It is checked every 15 minutes and when you open this screen.")
-                FolderAccess.None -> Text("The app cannot read the folder yet.", color = MaterialTheme.colorScheme.error)
+                is FolderAccess.AllFiles -> Text(stringResource(R.string.import_watched_with_all_files_access))
+                is FolderAccess.PickedFolder -> Text(stringResource(R.string.import_using_the_folder_you_picked_it))
+                FolderAccess.None -> Text(stringResource(R.string.import_the_app_cannot_read_the_folder), color = MaterialTheme.colorScheme.error)
             }
             Text(
                 if (signedOnly) {
-                    "Files signed by your organization apply on their own; others are refused."
+                    stringResource(R.string.import_files_signed_by_your_organization_apply)
                 } else {
-                    "Other apps can put files in this folder, so each new file waits here until you apply it."
+                    stringResource(R.string.import_other_apps_can_put_files_in)
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -129,15 +131,15 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
                 )
             }
             if (state.access !is FolderAccess.AllFiles) {
-                Button(onClick = { openAllFilesAccess(context) }, modifier = Modifier.fillMaxWidth()) { Text("Allow all files access") }
+                Button(onClick = { openAllFilesAccess(context) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_allow_all_files_access)) }
                 OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.access is FolderAccess.PickedFolder) "Pick another folder" else "Pick the folder instead")
+                    Text(if (state.access is FolderAccess.PickedFolder) stringResource(R.string.import_pick_another_folder) else stringResource(R.string.import_pick_the_folder_instead))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = viewModel::scanNow, enabled = state.access != FolderAccess.None && !state.busy) { Text("Scan now") }
+                Button(onClick = viewModel::scanNow, enabled = state.access != FolderAccess.None && !state.busy) { Text(stringResource(R.string.import_scan_now)) }
                 // Provisioning files have no registered MIME type, so the picker cannot be filtered.
-                OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Import a file") }
+                OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text(stringResource(R.string.import_import_a_file)) }
             }
             Row(
                 modifier = Modifier
@@ -148,9 +150,9 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Delete files after import")
+                    Text(stringResource(R.string.import_delete_files_after_import))
                     Text(
-                        if (state.deleteLocked) "Set by your organization." else "Recommended: the files contain keys. When off, they move to processed/.",
+                        if (state.deleteLocked) stringResource(R.string.import_set_by_your_organization) else stringResource(R.string.import_recommended_the_files_contain_keys_when),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -158,19 +160,17 @@ fun ImportScreen(onBack: () -> Unit, viewModel: ImportViewModel = hiltViewModel(
             }
 
             HorizontalDivider()
-            Text("Export", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.import_export), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Saves your profiles, failover groups, firewall rules, ad blocking and default connection as a provisioning file, " +
-                    "to import with \"Import a file\" or the provisioning folder on another device. Profiles from your organization are left out. " +
-                    "Don't save it in the provisioning folder, or this device imports it again.",
+                stringResource(R.string.import_saves_your_profiles_failover_groups_firewall),
                 style = MaterialTheme.typography.bodySmall,
             )
-            OutlinedButton(onClick = { askExport = true }, enabled = !state.busy) { Text("Export to a file") }
+            OutlinedButton(onClick = { askExport = true }, enabled = !state.busy) { Text(stringResource(R.string.import_export_to_a_file)) }
             state.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 
             HorizontalDivider()
-            Text("History", style = MaterialTheme.typography.titleMedium)
-            if (state.history.isEmpty()) Text("No imports yet.")
+            Text(stringResource(R.string.import_history), style = MaterialTheme.typography.titleMedium)
+            if (state.history.isEmpty()) Text(stringResource(R.string.import_no_imports_yet))
             state.history.forEach { HistoryItem(it) }
         }
     }
@@ -181,15 +181,15 @@ private fun PendingItem(file: PendingFile, enabled: Boolean, onApply: () -> Unit
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(file.name, style = MaterialTheme.typography.titleSmall)
-            Text("Waiting for you. Apply it only if you expected it from your organization or yourself:", style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.import_waiting_for_you_apply_it_only), style = MaterialTheme.typography.bodySmall)
             file.changes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (file.locked) {
-                    Button(onClick = onUnlock, enabled = enabled) { Text("Enter password") }
+                    Button(onClick = onUnlock, enabled = enabled) { Text(stringResource(R.string.import_enter_password)) }
                 } else {
-                    Button(onClick = onApply, enabled = enabled) { Text("Apply") }
+                    Button(onClick = onApply, enabled = enabled) { Text(stringResource(R.string.import_apply)) }
                 }
-                OutlinedButton(onClick = onRefuse, enabled = enabled) { Text("Don't apply") }
+                OutlinedButton(onClick = onRefuse, enabled = enabled) { Text(stringResource(R.string.import_don_t_apply)) }
             }
         }
     }
@@ -201,18 +201,18 @@ private fun PasswordDialog(prompt: PasswordPrompt, busy: Boolean, onSubmit: (Cha
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = SecureDialogProperties,
-        title = { Text("Password") },
+        title = { Text(stringResource(R.string.import_password)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${prompt.fileName} is protected with a password.")
-                PasswordField(password, { password = it }, "Password", prompt.error)
-                if (busy) Text("Checking…", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.import_is_protected_with_a_password, prompt.fileName))
+                PasswordField(password, { password = it }, stringResource(R.string.import_password), prompt.error)
+                if (busy) Text(stringResource(R.string.import_checking), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSubmit(password.toCharArray()) }, enabled = password.isNotEmpty() && !busy) { Text("Open") }
+            TextButton(onClick = { onSubmit(password.toCharArray()) }, enabled = password.isNotEmpty() && !busy) { Text(stringResource(R.string.import_open)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.import_cancel)) } },
     )
 }
 
@@ -223,31 +223,30 @@ private fun ExportDialog(onExport: (CharArray?) -> Unit, onDismiss: () -> Unit) 
     var again by remember { mutableStateOf("") }
     val problem = when {
         password.isEmpty() -> null
-        password.length < MIN_PASSWORD -> "At least $MIN_PASSWORD characters"
-        again.isNotEmpty() && again != password -> "The passwords don't match"
+        password.length < MIN_PASSWORD -> stringResource(R.string.import_at_least_characters, MIN_PASSWORD)
+        again.isNotEmpty() && again != password -> stringResource(R.string.import_the_passwords_don_t_match)
         else -> null
     }
     val usable = password.length >= MIN_PASSWORD && again == password
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = SecureDialogProperties,
-        title = { Text("Export to a file") },
+        title = { Text(stringResource(R.string.import_export_to_a_file)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "The file holds your keys and passwords. Protect it with a password so only someone who knows it can import it. " +
-                        "There is no way to recover a forgotten password.",
+                    stringResource(R.string.import_the_file_holds_your_keys_and),
                     style = MaterialTheme.typography.bodySmall,
                 )
-                PasswordField(password, { password = it }, "Password", null)
-                PasswordField(again, { again = it }, "Password again", problem)
+                PasswordField(password, { password = it }, stringResource(R.string.import_password), null)
+                PasswordField(again, { again = it }, stringResource(R.string.import_password_again), problem)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(password.toCharArray()) }, enabled = usable) { Text("Export with password") }
+            TextButton(onClick = { onExport(password.toCharArray()) }, enabled = usable) { Text(stringResource(R.string.import_export_with_password)) }
         },
         dismissButton = {
-            TextButton(onClick = { onExport(null) }, enabled = password.isEmpty()) { Text("Without password") }
+            TextButton(onClick = { onExport(null) }, enabled = password.isEmpty()) { Text(stringResource(R.string.import_without_password)) }
         },
     )
 }
@@ -284,18 +283,18 @@ private fun HistoryItem(record: ImportRecord) {
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withZone(ZoneId.systemDefault())
 
 private fun ImportRecord.counts(): String? = listOfNotNull(
-    "$profilesImported imported".takeIf { profilesImported > 0 },
-    "$profilesUnchanged unchanged".takeIf { profilesUnchanged > 0 },
-    "$profilesRemoved removed".takeIf { profilesRemoved > 0 },
-    "$groupsChanged failover group(s) updated".takeIf { groupsChanged > 0 },
-    "$groupsRemoved failover group(s) removed".takeIf { groupsRemoved > 0 },
-).takeIf { it.isNotEmpty() }?.joinToString(", ", postfix = " profile(s)")
+    appString(R.string.import_imported_2, profilesImported).takeIf { profilesImported > 0 },
+    appString(R.string.import_unchanged, profilesUnchanged).takeIf { profilesUnchanged > 0 },
+    appString(R.string.import_removed, profilesRemoved).takeIf { profilesRemoved > 0 },
+    appString(R.string.import_failover_group_s_updated, groupsChanged).takeIf { groupsChanged > 0 },
+    appString(R.string.import_failover_group_s_removed, groupsRemoved).takeIf { groupsRemoved > 0 },
+).takeIf { it.isNotEmpty() }?.joinToString(", ", postfix = appString(R.string.import_profile_s))
 
 internal fun ImportStatus.label() = when (this) {
-    ImportStatus.SUCCESS -> "Imported"
-    ImportStatus.PARTIAL -> "Imported with errors"
-    ImportStatus.FAILED -> "Failed"
-    ImportStatus.DUPLICATE -> "Already imported"
+    ImportStatus.SUCCESS -> appString(R.string.import_imported)
+    ImportStatus.PARTIAL -> appString(R.string.import_imported_with_errors)
+    ImportStatus.FAILED -> appString(R.string.import_failed)
+    ImportStatus.DUPLICATE -> appString(R.string.import_already_imported)
 }
 
 /** The per-app screen first; some devices only offer the global list. */

@@ -1,5 +1,8 @@
 package com.example.pathfinder_vpn.feature.home
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,13 +49,13 @@ internal fun HealthBox(health: HealthStatus, whenLost: String, modifier: Modifie
     ) {
         Text(health.check.title(), style = MaterialTheme.typography.titleSmall)
         Text(
-            "Last passed ${ago(Duration.between(health.lastPassed, now))}",
+            stringResource(R.string.home_last_passed, ago(Duration.between(health.lastPassed, now))),
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
         if (health.failures == 0) {
             Text(
-                if (toNext == 0L) "Checking…" else "Next check in $toNext s",
+                if (toNext == 0L) stringResource(R.string.home_checking) else stringResource(R.string.home_next_check_in_s, toNext),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
@@ -61,8 +64,8 @@ internal fun HealthBox(health: HealthStatus, whenLost: String, modifier: Modifie
             // The next check, plus a full interval for each further failure it takes.
             val eta = toNext + (left - 1) * health.interval.seconds
             Text(
-                "Failed ${health.failures} of ${health.failuresAllowed} in a row. " +
-                    "$left more failed ${if (left == 1) "check" else "checks"} and it $whenLost, in about $eta s.",
+                stringResource(R.string.home_failed_in_a_row, health.failures, health.failuresAllowed) + " " +
+                    pluralStringResource(R.plurals.home_more_failed_checks, left, left, whenLost, eta),
                 style = MaterialTheme.typography.bodySmall,
                 color = LocalVpnStatusColors.current.error,
             )
@@ -71,18 +74,18 @@ internal fun HealthBox(health: HealthStatus, whenLost: String, modifier: Modifie
 }
 
 private fun HealthCheck.title() = when (this) {
-    HealthCheck.Handshake -> "Check: the server answers"
-    is HealthCheck.HttpProbe -> "Check: $url answers $expectStatus"
-    is HealthCheck.DnsProbe -> "Check: $hostname resolves through the VPN"
-    is HealthCheck.Ping -> "Check: $host answers a ping through the VPN"
+    HealthCheck.Handshake -> appString(R.string.home_check_the_server_answers)
+    is HealthCheck.HttpProbe -> appString(R.string.home_check_answers, url, expectStatus)
+    is HealthCheck.DnsProbe -> appString(R.string.home_check_resolves_through_the_vpn, hostname)
+    is HealthCheck.Ping -> appString(R.string.home_check_answers_a_ping_through_the, host)
 }
 
 private fun ago(elapsed: Duration): String {
     val s = elapsed.seconds.coerceAtLeast(0)
     return when {
-        s < 5 -> "just now"
-        s < 120 -> "$s s ago"
-        else -> "${s / 60} min ago"
+        s < 5 -> appString(R.string.home_just_now)
+        s < 120 -> appString(R.string.home_s_ago, s)
+        else -> appString(R.string.home_min_ago, s / 60)
     }
 }
 
@@ -96,7 +99,7 @@ internal fun HomeUiState.whenLost(): String {
         RuntimeFailureAction.NEXT -> {
             val usable = group.profileIds.filter { id -> profiles.any { it.id == id && it.enabled } }
             val next = usable.getOrNull((usable.indexOf(connected.profileId) + 1) % usable.size.coerceAtLeast(1))
-            if (next == null || next == connected.profileId) "reconnects" else "switches to ${name(next)}"
+            if (next == null || next == connected.profileId) "reconnects" else appString(R.string.home_switches_to, name(next))
         }
     }
 }

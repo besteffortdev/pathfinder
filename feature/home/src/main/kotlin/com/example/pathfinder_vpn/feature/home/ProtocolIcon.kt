@@ -24,6 +24,7 @@ internal fun ProtocolIcon(protocol: Protocol, modifier: Modifier = Modifier) {
         Protocol.IKEV2 -> "IKE"
         Protocol.SSL_VPN -> "SSL"
         Protocol.NETBIRD -> "NB"
+        Protocol.TAILSCALE -> "TS"
     }
     val colors = MaterialTheme.colorScheme
     Box(

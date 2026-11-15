@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.diagnostics
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -79,10 +81,10 @@ private fun Context.shareBundle(file: File) {
     val send = Intent(Intent.ACTION_SEND)
         .setType("application/zip")
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_SUBJECT, "Pathfinder VPN diagnostics")
+        .putExtra(Intent.EXTRA_SUBJECT, appString(R.string.diag_pathfinder_vpn_diagnostics))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(file.name, uri)
-    startActivity(Intent.createChooser(send, "Share diagnostics").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    startActivity(Intent.createChooser(send, appString(R.string.diag_share_diagnostics)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 @Composable
@@ -95,10 +97,10 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Connection history") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
+                title = { Text(stringResource(R.string.diag_connection_history)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.diag_back)) } },
                 actions = {
-                    TextButton(onClick = { confirmClear = true }, enabled = !events.isNullOrEmpty()) { Text("Clear") }
+                    TextButton(onClick = { confirmClear = true }, enabled = !events.isNullOrEmpty()) { Text(stringResource(R.string.diag_clear)) }
                 },
             )
         },
@@ -106,21 +108,20 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
         LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             item {
                 Column(Modifier.padding(vertical = 8.dp)) {
-                    Text("Diagnostics", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.diag_diagnostics), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "A file for your support team: versions, settings, your organization's configuration, profiles " +
-                            "without keys, this history and the app's logs. Keys, passwords and user names are removed.",
+                        stringResource(R.string.diag_a_file_for_your_support_team),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     TextButton(onClick = { viewModel.share(context) }, enabled = !preparing) {
-                        Text(if (preparing) "Preparing…" else "Share diagnostics")
+                        Text(if (preparing) stringResource(R.string.diag_preparing) else stringResource(R.string.diag_share_diagnostics))
                     }
                 }
             }
             val list = events
             when {
                 list == null -> Unit
-                list.isEmpty() -> item { Text("Nothing yet. Connections, failovers and drops appear here.", Modifier.padding(vertical = 16.dp)) }
+                list.isEmpty() -> item { Text(stringResource(R.string.diag_nothing_yet_connections_failovers_and_drops), Modifier.padding(vertical = 16.dp)) }
                 else -> {
                     var day: LocalDate? = null
                     list.forEach { event ->
@@ -145,12 +146,12 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear the history?") },
-            text = { Text("Diagnostics shared later won't include these events.") },
+            title = { Text(stringResource(R.string.diag_clear_the_history)) },
+            text = { Text(stringResource(R.string.diag_diagnostics_shared_later_won_t_include)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.clear(); confirmClear = false }) { Text("Clear") }
+                TextButton(onClick = { viewModel.clear(); confirmClear = false }) { Text(stringResource(R.string.diag_clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.diag_cancel)) } },
         )
     }
 }

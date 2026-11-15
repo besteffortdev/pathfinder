@@ -37,7 +37,7 @@ val generateGoBindings = tasks.register<GoBindings>("generateGoBindings") {
     toolchainStamp = patchGoRuntime.flatMap { it.stamp }
     goRoot = goToolchain
     cacheDir = goCache
-    packages = listOf("github.com/netbirdio/netbird/client/android")
+    packages = listOf("github.com/netbirdio/netbird/client/android", "github.com/tailscale/tailscale-android/libtailscale")
     javaPackage = "com.example.pathfinder_vpn.tunnel.golib"
     javaDir = layout.buildDirectory.dir("generated/gobind/java")
     goDir = layout.buildDirectory.dir("generated/gobind/go")
@@ -46,7 +46,7 @@ val generateGoBindings = tasks.register<GoBindings>("generateGoBindings") {
 // libgojni.so: every Go engine in one library (one Go runtime per process). go.sum pins every module.
 val buildGoLibrary = tasks.register<GoSharedLibrary>("buildGoLibrary") {
     group = "build"
-    description = "Builds libgojni.so (wireguard-go, NetBird) for each ABI"
+    description = "Builds libgojni.so (wireguard-go, NetBird, Tailscale) for each ABI"
     goSources = goModule
     generatedSources = generateGoBindings.flatMap { it.goDir }
     // NetBird's Android 11 pidfd workaround go:links to os.checkPidfdOnce, which Go 1.27 no longer
@@ -54,7 +54,15 @@ val buildGoLibrary = tasks.register<GoSharedLibrary>("buildGoLibrary") {
     // The version NetBird reports to its dashboard ("development" otherwise, as goreleaser sets it).
     val netbirdVersion = Regex("""github\.com/netbirdio/netbird v(\S+)""")
         .find(goModule.file("go.mod").asFile.readText())?.groupValues?.get(1) ?: error("netbird missing from go.mod")
-    extraLdflags = listOf("-checklinkname=0", "-X github.com/netbirdio/netbird/version.version=$netbirdVersion")
+    // Tailscale's version (its release builds stamp it the same way); "1.105.0" from a pseudo-version.
+    val tailscaleVersion = Regex("""tailscale\.com v(\d+\.\d+\.\d+)""")
+        .find(goModule.file("go.mod").asFile.readText())?.groupValues?.get(1) ?: error("tailscale.com missing from go.mod")
+    extraLdflags = listOf(
+        "-checklinkname=0",
+        "-X github.com/netbirdio/netbird/version.version=$netbirdVersion",
+        "-X tailscale.com/version.shortStamp=$tailscaleVersion",
+        "-X tailscale.com/version.longStamp=$tailscaleVersion-pathfinder",
+    )
     toolchainStamp = patchGoRuntime.flatMap { it.stamp }
     goRoot = goToolchain
     cacheDir = goCache

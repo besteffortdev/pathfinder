@@ -11,7 +11,7 @@ import java.io.IOException
  */
 object EngineFiles {
     /** Engines that keep such state; the folder names under noBackupFilesDir. */
-    private val ENGINES = listOf("netbird")
+    private val ENGINES = listOf("netbird", "tailscale")
 
     /** '~' is not allowed in profile ids, so this never clashes with one. */
     private const val PENDING = "~pending"
@@ -38,6 +38,13 @@ object EngineFiles {
     /** Forgets this profile's identity: the next connection registers the device again. */
     fun forget(context: Context, profileId: String) {
         ENGINES.forEach { File(root(context, it), profileId).deleteRecursively() }
+    }
+
+    /** The file [name] of every profile and pending identity of [engine] that has one. */
+    fun saved(context: Context, engine: String, name: String): List<File> {
+        val root = root(context, engine)
+        val dirs = root.listFiles().orEmpty().filter { it.name != PENDING } + File(root, PENDING).listFiles().orEmpty()
+        return dirs.map { File(it, name) }.filter { it.isFile }
     }
 
     /** Removes the state of profiles that no longer exist, and pending identities nobody saved. */

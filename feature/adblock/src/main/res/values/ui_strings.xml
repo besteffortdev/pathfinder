@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="adblock_ad_blocking">Ad blocking</string>
+    <string name="adblock_back">Back</string>
+    <string name="adblock_save">Save</string>
+    <string name="adblock_saved_a_connected_vpn_applies_it">Saved. A connected VPN applies it now (a new DNS server reconnects it).</string>
+    <string name="adblock_your_organization_turned_ad_blocking_off">Your organization turned ad blocking off.</string>
+    <string name="adblock_your_organization_turned_on_a_filtering">Your organization turned on a filtering DNS.</string>
+    <string name="adblock_your_organization_turned_on_local_blocklists">Your organization turned on local blocklists.</string>
+    <string name="adblock_block_ads_and_trackers">Block ads and trackers</string>
+    <string name="adblock_filtering_dns_a_resolver_that_refuses">Filtering DNS: a resolver that refuses ad domains</string>
+    <string name="adblock_local_blocklists_this_device_blocks_the">Local blocklists: this device blocks the listed domains</string>
+    <string name="adblock_filtering_dns">Filtering DNS</string>
+    <string name="adblock_ip_addresses_or_one_https_dns">IP addresses, or one https:// DNS-over-HTTPS URL</string>
+    <string name="adblock_addresses_replace_the_profile_s_dns">Addresses replace the profile\'s DNS servers. A DNS-over-HTTPS URL is reached through the VPN by this app.</string>
+    <string name="adblock_blocklists">Blocklists</string>
+    <string name="adblock_set_by_your_organization_2">Set by your organization: %1$s</string>
+    <string name="adblock_https_urls_of_hosts_files_or">https:// URLs of hosts files or domain lists</string>
+    <string name="adblock_updating">Updating…</string>
+    <string name="adblock_domains_blocked">%1$s domains blocked</string>
+    <string name="adblock_update_now">Update now</string>
+    <string name="adblock_domains">%1$s domains</string>
+    <string name="adblock_updated">"updated "</string>
+    <string name="adblock_last_update_failed">last update failed: %1$s</string>
+    <string name="adblock_lists_download_over_the_network_now">Lists download over the network now and then once a day. Save first to download new ones.</string>
+    <string name="adblock_block_dns_over_https_servers">Block DNS-over-HTTPS servers</string>
+    <string name="adblock_set_by_your_organization">"Set by your organization. "</string>
+    <string name="adblock_browsers_and_apps_with_their_own">Browsers and apps with their own secure DNS (Google, Cloudflare, Quad9, NextDNS and other well-known servers) then fall back to the DNS this app filters. The filtering DNS chosen above stays reachable. Their well-known addresses are blocked too, for apps that skip the name lookup; servers not on the list still get past it.</string>
+    <string name="adblock_always_block">Always block</string>
+    <string name="adblock_never_block">Never block</string>
+    <string name="adblock_domains_one_per_line_subdomains_too">Domains, one per line (subdomains too)</string>
+    <string name="adblock_blocked_names_get_the_address_0">Blocked names get the address 0.0.0.0, so apps fail at once. Private DNS (DNS over TLS) is blocked while filtering so that Android uses the VPN\'s DNS. Filtering applies while the VPN is connected.</string>
+    <string name="adblock_is_neither_an_ip_address_nor">\'%1$s\' is neither an IP address nor an https:// URL</string>
+    <string name="adblock_use_one_dns_over_https_url">Use one DNS-over-HTTPS URL; only the first would be used</string>
+    <string name="adblock_is_not_an_https_url">\'%1$s\' is not an https:// URL</string>
+    <string name="adblock_is_not_a_domain_name">\'%1$s\' is not a domain name</string>
+    <string name="adblock_choose_a_filtering_dns">Choose a filtering DNS</string>
+    <string name="adblock_add_at_least_one_blocklist">Add at least one blocklist</string>
+    <string name="adblock_mullvad_ad_blocking_https">Mullvad ad blocking (HTTPS)</string>
+    <string name="adblock_cloudflare_for_families">Cloudflare for Families</string>
+</resources>

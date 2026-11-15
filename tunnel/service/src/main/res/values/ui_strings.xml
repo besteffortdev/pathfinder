@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_channel_status">VPN status</string>
+    <string name="service_stop">Stop</string>
+    <string name="service_disconnect">Disconnect</string>
+    <string name="service_disconnected">Disconnected</string>
+    <string name="service_connecting">Connecting…</string>
+    <string name="service_connected">Connected</string>
+    <string name="service_failing_over">Failing over…</string>
+    <string name="service_blocked">Traffic blocked by kill switch</string>
+    <string name="service_error">Error: %1$s</string>
+    <string name="service_on">On</string>
+    <string name="service_off">Off</string>
+</resources>

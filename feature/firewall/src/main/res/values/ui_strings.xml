@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="firewall_firewall">Firewall</string>
+    <string name="firewall_back">Back</string>
+    <string name="firewall_add_rule">Add rule</string>
+    <string name="firewall_rules_apply_to_traffic_inside_the">Rules apply to traffic inside the VPN while it is connected, and take effect at once. The first matching rule decides. Host names match the addresses DNS answered for them, including subdomains.</string>
+    <string name="firewall_no_rules_yet">No rules yet.</string>
+    <string name="firewall_block_everything_else">Block everything else</string>
+    <string name="firewall_only_traffic_an_allow_rule_matches">Only traffic an Allow rule matches gets through. DNS lookups and this app\'s own connections still work. Ping health checks need an Allow rule.</string>
+    <string name="firewall_off_traffic_no_rule_matches_is">Off: traffic no rule matches is allowed.</string>
+    <string name="firewall_set_by_your_organization">Set by your organization</string>
+    <string name="firewall_from_a_provisioning_file">From a provisioning file</string>
+    <string name="firewall_priority">priority %1$s</string>
+    <string name="firewall_incoming_2">" incoming"</string>
+    <string name="firewall_all_apps_2">all apps</string>
+    <string name="firewall_from">, from %1$s</string>
+    <string name="firewall_to">, to %1$s</string>
+    <string name="firewall_port">, port %1$s</string>
+    <string name="firewall_new_rule">New rule</string>
+    <string name="firewall_edit_rule">Edit rule</string>
+    <string name="firewall_block">Block</string>
+    <string name="firewall_allow">Allow</string>
+    <string name="firewall_outgoing">Outgoing</string>
+    <string name="firewall_incoming">Incoming</string>
+    <string name="firewall_any">Any</string>
+    <string name="firewall_address_network_or_host_name_empty">Address, network or host name (empty: anywhere)</string>
+    <string name="firewall_ports_e_g_443_or_8000">Ports, e.g. 443 or 8000-8100 (empty: any)</string>
+    <string name="firewall_priority_lower_first">Priority (lower first)</string>
+    <string name="firewall_save">Save</string>
+    <string name="firewall_delete">Delete</string>
+    <string name="firewall_choose_app">Choose app</string>
+    <string name="firewall_search">Search</string>
+    <string name="firewall_all_apps">All apps</string>
+    <string name="firewall_cancel">Cancel</string>
+    <string name="firewall_priority_must_be_a_number_from">Priority must be a number from 0 to 10000</string>
+</resources>

@@ -237,6 +237,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             "ikev2".takeIf { dto.ikev2 != null },
             "sslvpn".takeIf { dto.sslvpn != null },
             "netbird".takeIf { dto.netbird != null },
+            "tailscale".takeIf { dto.tailscale != null },
         )
         blocks.firstOrNull { it != dto.protocol.key }?.let { fail("has '$it' settings but 'protocol' is \"${dto.protocol.key}\"") }
 
@@ -266,6 +267,8 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             ProtocolDto.SSL_VPN -> sslVpn(dto.sslvpn ?: fail("an sslvpn profile needs an 'sslvpn' block"), secret)
             // Nothing set: NetBird's cloud, with a browser sign-in.
             ProtocolDto.NETBIRD -> netbird(dto.netbird ?: NetbirdDto(), secret)
+            // Nothing set: Tailscale, with a browser sign-in.
+            ProtocolDto.TAILSCALE -> tailscale(dto.tailscale ?: TailscaleDto(), secret)
         }
         val profile = Profile(dto.id, dto.name.trim(), dto.protocol.model, source, dto.locked, network, settings, now)
         return ProfileDraft(profile, secrets)
@@ -380,7 +383,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
     }
 
     private fun netbird(dto: NetbirdDto, secret: (String) -> SecretRef): ProtocolSettings.Netbird {
-        val url = dto.managementUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { managementUrl(it) }
+        val url = dto.managementUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { serverUrl(it, "netbird.managementUrl", "https://netbird.example.com:443") }
         val key = dto.setupKey?.trim()?.takeIf { it.isNotEmpty() }
         if (key != null && key.any(Char::isWhitespace)) fail("netbird.setupKey must not contain spaces")
         val name = dto.deviceName?.trim()?.takeIf { it.isNotEmpty() }
@@ -388,6 +391,19 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         return ProtocolSettings.Netbird(
             managementUrl = url ?: ProtocolSettings.Netbird.DEFAULT_MANAGEMENT_URL,
             setupKeyRef = key?.let(secret),
+            deviceName = name,
+        )
+    }
+
+    private fun tailscale(dto: TailscaleDto, secret: (String) -> SecretRef): ProtocolSettings.Tailscale {
+        val url = dto.controlUrl?.trim()?.takeIf { it.isNotEmpty() }?.let { serverUrl(it, "tailscale.controlUrl", "https://headscale.example.com") }
+        val key = dto.authKey?.trim()?.takeIf { it.isNotEmpty() }
+        if (key != null && key.any(Char::isWhitespace)) fail("tailscale.authKey must not contain spaces")
+        val name = dto.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+        if (name != null && name.length > 63) fail("tailscale.deviceName must be at most 63 characters")
+        return ProtocolSettings.Tailscale(
+            controlUrl = url ?: ProtocolSettings.Tailscale.DEFAULT_CONTROL_URL,
+            authKeyRef = key?.let(secret),
             deviceName = name,
         )
     }
@@ -434,10 +450,10 @@ private fun host(value: String, where: String) {
 }
 
 /** An http(s) URL with a host; NetBird adds the port (443 for https) when it is left out. */
-internal fun managementUrl(text: String): String {
+internal fun serverUrl(text: String, where: String, example: String): String {
     val uri = runCatching { java.net.URI(text) }.getOrNull()
     if (uri == null || uri.scheme?.lowercase() !in setOf("https", "http") || uri.host.isNullOrEmpty()) {
-        fail("netbird.managementUrl must be an https:// URL, e.g. https://netbird.example.com:443")
+        fail("$where must be an https:// URL, e.g. $example")
     }
     return text
 }

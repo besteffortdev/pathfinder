@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn.feature.settings
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -70,26 +72,26 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
     val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { access = context.wifiNameAccess() }
     val listLocked = policy.trustedWifiSsids != null
 
-    Text("Connects to the default profile or group when the network changes.", style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_connects_to_the_default_profile_or), style = MaterialTheme.typography.bodySmall)
     if (policy.autoConnectUntrustedWifi != null || policy.autoConnectMobileData != null || policy.disconnectOnTrustedWifi != null || listLocked) {
-        Text("Partly set by your organization.", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.settings_partly_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
     }
-    SwitchRow("Connect on Wi-Fi networks you don't trust", rules.untrustedWifi, enabled = policy.autoConnectUntrustedWifi == null) {
+    SwitchRow(stringResource(R.string.settings_connect_on_wi_fi_networks_you), rules.untrustedWifi, enabled = policy.autoConnectUntrustedWifi == null) {
         onChange(user.copy(untrustedWifi = it))
     }
-    SwitchRow("Connect on mobile data", rules.mobileData, enabled = policy.autoConnectMobileData == null) {
+    SwitchRow(stringResource(R.string.settings_connect_on_mobile_data), rules.mobileData, enabled = policy.autoConnectMobileData == null) {
         onChange(user.copy(mobileData = it))
     }
-    SwitchRow("Disconnect on trusted Wi-Fi", rules.disconnectOnTrusted, enabled = policy.disconnectOnTrustedWifi == null) {
+    SwitchRow(stringResource(R.string.settings_disconnect_on_trusted_wi_fi), rules.disconnectOnTrusted, enabled = policy.disconnectOnTrustedWifi == null) {
         onChange(user.copy(disconnectOnTrusted = it))
     }
 
-    Text("Trusted Wi-Fi networks", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-    if (rules.trustedSsids.isEmpty()) Text("None: every Wi-Fi network counts as untrusted.", style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_trusted_wi_fi_networks), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+    if (rules.trustedSsids.isEmpty()) Text(stringResource(R.string.settings_none_every_wi_fi_network_counts), style = MaterialTheme.typography.bodySmall)
     rules.trustedSsids.forEach { ssid ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(ssid, Modifier.weight(1f))
-            if (!listLocked) TextButton(onClick = { onChange(user.copy(trustedSsids = user.trustedSsids - ssid)) }) { Text("Remove") }
+            if (!listLocked) TextButton(onClick = { onChange(user.copy(trustedSsids = user.trustedSsids - ssid)) }) { Text(stringResource(R.string.settings_remove)) }
         }
     }
     if (!listLocked) {
@@ -103,13 +105,13 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
             OutlinedTextField(
                 value = name,
                 onValueChange = { if (it.toByteArray().size <= MAX_SSID_BYTES) name = it },
-                label = { Text("Network name") },
+                label = { Text(stringResource(R.string.settings_network_name)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = add, enabled = name.isNotBlank()) { Text("Add") }
+            TextButton(onClick = add, enabled = name.isNotBlank()) { Text(stringResource(R.string.settings_add)) }
         }
         OutlinedButton(
             onClick = {
@@ -119,14 +121,14 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
                     scope.launch {
                         val ssid = context.currentWifiSsid()
                         message = when {
-                            ssid == null -> "No Wi-Fi name: connect to Wi-Fi and turn location on."
-                            ssid in user.trustedSsids -> "“$ssid” is already trusted."
+                            ssid == null -> appString(R.string.settings_no_wi_fi_name_connect_to)
+                            ssid in user.trustedSsids -> appString(R.string.settings_is_already_trusted, ssid)
                             else -> null.also { onChange(user.copy(trustedSsids = user.trustedSsids + ssid)) }
                         }
                     }
                 }
             },
-        ) { Text("Trust the current Wi-Fi") }
+        ) { Text(stringResource(R.string.settings_trust_the_current_wi_fi)) }
         var choosing by remember { mutableStateOf(false) }
         OutlinedButton(
             onClick = {
@@ -136,7 +138,7 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
                     choosing = true
                 }
             },
-        ) { Text("Choose from nearby networks") }
+        ) { Text(stringResource(R.string.settings_choose_from_nearby_networks)) }
         message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         if (choosing) {
             NearbyWifiDialog(
@@ -149,8 +151,7 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
 
     if (rules.needsWifiNames && !access.complete) {
         Text(
-            "Android shows Wi-Fi names only with location access set to \"Allow all the time\" and location on. " +
-                "Until then every Wi-Fi network counts as untrusted.",
+            stringResource(R.string.settings_android_shows_wi_fi_names_only),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 8.dp),
@@ -158,18 +159,17 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
         when {
             !access.precise -> TextButton(onClick = {
                 askPrecise.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            }) { Text("Allow precise location") }
+            }) { Text(stringResource(R.string.settings_allow_precise_location)) }
             !access.allTheTime -> TextButton(onClick = { askBackground.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }) {
-                Text("Allow all the time")
+                Text(stringResource(R.string.settings_allow_all_the_time))
             }
             !access.locationOn -> TextButton(onClick = {
                 context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            }) { Text("Turn on location") }
+            }) { Text(stringResource(R.string.settings_turn_on_location)) }
         }
     }
     Text(
-        "Acts when you join a network, so a Disconnect on an untrusted network lasts until the next one. " +
-            "With Block connections without VPN on, nothing disconnects.",
+        stringResource(R.string.settings_acts_when_you_join_a_network),
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(top = 4.dp),
     )
@@ -212,18 +212,18 @@ private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> U
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nearby Wi-Fi networks") },
+        title = { Text(stringResource(R.string.settings_nearby_wi_fi_networks)) },
         text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                 if (!locationOn) {
-                    Text("Turn on location to see the networks around you.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_turn_on_location_to_see_the), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) {
-                        Text("Turn on location")
+                        Text(stringResource(R.string.settings_turn_on_location))
                     }
                 } else {
-                    if (scanning) Text("Scanning…", style = MaterialTheme.typography.bodySmall)
+                    if (scanning) Text(stringResource(R.string.settings_scanning), style = MaterialTheme.typography.bodySmall)
                     if (networks.isEmpty() && !scanning) {
-                        Text("No networks found. Check that Wi-Fi is on.", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.settings_no_networks_found_check_that_wi), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 networks.forEach { ssid ->
@@ -242,20 +242,20 @@ private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> U
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Checkbox(checked = already || ssid in chosen, onCheckedChange = null, enabled = !already)
-                        Text(if (already) "$ssid (trusted)" else ssid)
+                        Text(if (already) stringResource(R.string.settings_trusted, ssid) else ssid)
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = { onTrust(chosen.toList()); onDismiss() }, enabled = chosen.isNotEmpty()) {
-                Text(if (chosen.size > 1) "Trust ${chosen.size}" else "Trust")
+                Text(if (chosen.size > 1) stringResource(R.string.settings_trust_2, chosen.size) else stringResource(R.string.settings_trust))
             }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = { scanning = context.requestWifiScan() }, enabled = !scanning && locationOn) { Text("Scan again") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = { scanning = context.requestWifiScan() }, enabled = !scanning && locationOn) { Text(stringResource(R.string.settings_scan_again)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
             }
         },
     )

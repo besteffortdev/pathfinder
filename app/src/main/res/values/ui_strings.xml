@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="main_default">Default</string>
+    <string name="main_calculator">Calculator</string>
+    <string name="main_notes">Notes</string>
+    <string name="main_weather">Weather</string>
+    <string name="main_plain">Plain</string>
+    <string name="main_unlock_to_continue">Unlock to continue</string>
+    <string name="main_locked">Locked</string>
+    <string name="main_back">Back</string>
+    <string name="main_unlock_with_your_fingerprint_face_or">Unlock with your fingerprint, face or screen lock.</string>
+    <string name="main_unlock">Unlock</string>
+    <string name="main_configuration_files">Configuration files</string>
+    <string name="main_a_configuration_file_is_waiting">A configuration file is waiting</string>
+    <string name="main_open_to_review_it">: open to review it</string>
+    <string name="main_sign_in_2">Sign in</string>
+    <string name="main_cancel">Cancel</string>
+    <string name="main_sign_in_to">Sign in to %1$s</string>
+    <string name="main_continue_in_your_browser_the_vpn">Continue in your browser. The VPN connects once you have signed in there.</string>
+    <string name="main_open_the_browser_again">Open the browser again</string>
+    <string name="main_stop_connecting">Stop connecting</string>
+    <string name="main_sign_in">Sign-in</string>
+    <string name="main_sign_in_needed">Sign-in needed</string>
+    <string name="main_tap_to_continue">%1$s: tap to continue</string>
+</resources>

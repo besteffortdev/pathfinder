@@ -148,7 +148,7 @@
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "protocol": { "enum": ["wireguard", "openvpn", "ikev2", "sslvpn", "netbird"] },
+        "protocol": { "enum": ["wireguard", "openvpn", "ikev2", "sslvpn", "netbird", "tailscale"] },
         "locked": { "type": "boolean", "default": true, "description": "When true the user cannot delete the profile." },
         "network": { "$ref": "#/$defs/network" },
         "wireguardConf": { "type": "string", "description": "A complete wg-quick configuration." },
@@ -156,31 +156,36 @@
         "openvpn": { "$ref": "#/$defs/openvpn" },
         "ikev2": { "$ref": "#/$defs/ikev2" },
         "sslvpn": { "$ref": "#/$defs/sslvpn" },
-        "netbird": { "$ref": "#/$defs/netbird" }
+        "netbird": { "$ref": "#/$defs/netbird" },
+        "tailscale": { "$ref": "#/$defs/tailscale" }
       },
       "allOf": [
         {
           "if": { "properties": { "protocol": { "const": "wireguard" } } },
           "then": {
             "oneOf": [{ "required": ["wireguardConf"] }, { "required": ["wireguard"] }],
-            "properties": { "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false }
+            "properties": { "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false }
           }
         },
         {
           "if": { "properties": { "protocol": { "const": "openvpn" } } },
-          "then": { "required": ["openvpn"], "properties": { "wireguardConf": false, "wireguard": false, "ikev2": false, "sslvpn": false, "netbird": false } }
+          "then": { "required": ["openvpn"], "properties": { "wireguardConf": false, "wireguard": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "ikev2" } } },
-          "then": { "required": ["ikev2"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "sslvpn": false, "netbird": false } }
+          "then": { "required": ["ikev2"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "sslvpn": false, "netbird": false, "tailscale": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "sslvpn" } } },
-          "then": { "required": ["sslvpn"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "netbird": false } }
+          "then": { "required": ["sslvpn"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "netbird": false, "tailscale": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "netbird" } } },
-          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false } }
+          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "tailscale": false } }
+        },
+        {
+          "if": { "properties": { "protocol": { "const": "tailscale" } } },
+          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false } }
         }
       ]
     },
@@ -320,6 +325,16 @@
         "managementUrl": { "type": "string", "pattern": "^https?://[^\\s/]+", "description": "Self-hosted management server, e.g. https://netbird.example.com. Default: https://api.netbird.io:443" },
         "setupKey": { "type": "string", "pattern": "^\\S+$", "description": "Setup key from the NetBird dashboard: registers the device without a browser sign-in" },
         "deviceName": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Name shown in the dashboard (default: the phone's name)" }
+      }
+    },
+    "tailscale": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional: an empty or missing block means Tailscale and a browser sign-in on first connect.",
+      "properties": {
+        "controlUrl": { "type": "string", "pattern": "^https?://[^\\s/]+", "description": "Headscale or another control server, e.g. https://headscale.example.com. Default: https://controlplane.tailscale.com" },
+        "authKey": { "type": "string", "pattern": "^\\S+$", "description": "Pre-authorized auth key (tskey-auth-..., or a Headscale pre-auth key): logs the device in without a browser sign-in" },
+        "deviceName": { "type": "string", "minLength": 1, "maxLength": 63, "description": "Machine name in the admin console (default: the phone's name)" }
       }
     }
   }

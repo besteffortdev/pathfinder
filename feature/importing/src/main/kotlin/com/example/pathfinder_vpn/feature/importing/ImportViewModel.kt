@@ -1,5 +1,6 @@
 package com.example.pathfinder_vpn.feature.importing
 
+import com.example.pathfinder_vpn.core.designsystem.appString
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -95,17 +96,17 @@ class ImportViewModel @Inject constructor(
 
     fun scanNow() = run {
         val records = folder.scan()
-        message.value = if (records.isEmpty()) "No new files in the folder" else "Processed ${records.size} file(s)"
+        message.value = if (records.isEmpty()) appString(R.string.import_no_new_files_in_the_folder) else appString(R.string.import_processed_file_s, records.size)
     }
 
     fun approve(file: PendingFile) = run {
         val record = folder.approve(file).firstOrNull { it.fileName == file.name }
-        message.value = record?.let { "${it.fileName}: ${it.status.label()}" } ?: "${file.name} changed or is gone, so it was not applied"
+        message.value = record?.let { "${it.fileName}: ${it.status.label()}" } ?: appString(R.string.import_changed_or_is_gone_so_it, file.name)
     }
 
     fun refuse(file: PendingFile) = run {
         folder.refuse(file)
-        message.value = "${file.name} was not applied and moved to failed/"
+        message.value = appString(R.string.import_was_not_applied_and_moved_to, file.name)
     }
 
     fun usePickedFolder(uri: Uri) = run {
@@ -121,8 +122,8 @@ class ImportViewModel @Inject constructor(
             prompt.value = PasswordPrompt(name, bytes = bytes)
             return@run
         }
-        val record = if (bytes == null) pipeline.reject(name, "The file is larger than 1 MB") else pipeline.import(name, bytes)
-        message.value = "${record.fileName}: ${record.status.label()}. It contains keys, so delete it once you are done."
+        val record = if (bytes == null) pipeline.reject(name, appString(R.string.import_the_file_is_larger_than_1)) else pipeline.import(name, bytes)
+        message.value = appString(R.string.import_it_contains_keys_so_delete_it, record.fileName, record.status.label())
     }
 
     /** Asks for the password of a locked folder file. */
@@ -141,7 +142,7 @@ class ImportViewModel @Inject constructor(
             if (asked.pending != null) {
                 val error = folder.unlock(asked.pending, password)
                 prompt.value = error?.let { asked.copy(error = it) }
-                if (error == null) message.value = "${asked.fileName} is unlocked: check what it changes, then apply it"
+                if (error == null) message.value = appString(R.string.import_is_unlocked_check_what_it_changes, asked.fileName)
                 return@run
             }
             val clear = try {
@@ -177,19 +178,19 @@ class ImportViewModel @Inject constructor(
             val file = exporter.export()
             val text = password?.let { withContext(Dispatchers.Default) { ProvisioningCrypto.encrypt(file.text, it) } } ?: file.text
             withContext(Dispatchers.IO) {
-                (resolver.openOutputStream(uri, "wt") ?: error("The file could not be written")).use { it.write(text.toByteArray()) }
+                (resolver.openOutputStream(uri, "wt") ?: error(appString(R.string.import_the_file_could_not_be_written))).use { it.write(text.toByteArray()) }
             }
             val counts = listOfNotNull(
-                "${file.profiles} profile(s)",
-                "${file.groups} failover group(s)".takeIf { file.groups > 0 },
-                "${file.rules} firewall rule(s)".takeIf { file.rules > 0 },
+                appString(R.string.import_profile_s_2, file.profiles),
+                appString(R.string.import_failover_group_s, file.groups).takeIf { file.groups > 0 },
+                appString(R.string.import_firewall_rule_s, file.rules).takeIf { file.rules > 0 },
             ).joinToString(", ")
             val protection = if (password != null) {
-                "The file is protected with your password: without it, nobody can open the file, you included."
+                appString(R.string.import_the_file_is_protected_with_your)
             } else {
-                "The file contains your keys and passwords in clear text: keep it private and delete it once imported."
+                appString(R.string.import_the_file_contains_your_keys_and)
             }
-            message.value = (listOf("Exported $counts. $protection") + file.notes).joinToString("\n")
+            message.value = (listOf(appString(R.string.import_exported, counts, protection)) + file.notes).joinToString("\n")
         } finally {
             password?.fill(' ')
         }
@@ -211,7 +212,7 @@ class ImportViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message.value = e.message ?: "Something went wrong"
+                message.value = e.message ?: appString(R.string.import_something_went_wrong)
             } finally {
                 busy.value = false
             }
@@ -229,10 +230,10 @@ private const val MAX_BYTES = 1 shl 20
 private fun ContentResolver.read(uri: Uri): Pair<String, ByteArray?> {
     val name = query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
         if (cursor.moveToFirst()) cursor.getString(0) else null
-    } ?: "picked file"
+    } ?: appString(R.string.import_picked_file)
     val buffer = ByteArray(MAX_BYTES + 1)
     var size = 0
-    (openInputStream(uri) ?: error("The file could not be opened")).use { input ->
+    (openInputStream(uri) ?: error(appString(R.string.import_the_file_could_not_be_opened))).use { input ->
         while (size < buffer.size) {
             val read = input.read(buffer, size, buffer.size - size)
             if (read < 0) break

@@ -1,5 +1,7 @@
 package com.example.pathfinder_vpn
 
+import com.example.pathfinder_vpn.core.designsystem.appString
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -127,7 +129,7 @@ class SignInActivity : ComponentActivity() {
 private fun FormScreen(form: SignInRequest.Form, onAnswer: (Map<String, String>?) -> Unit) {
     val values = remember(form) { mutableStateMapOf<String, String>() }
     BackHandler { onAnswer(null) }
-    Scaffold(topBar = { PathfinderTopBar(title = { Text("Sign in to ${form.profileName}") }) }) { padding ->
+    Scaffold(topBar = { PathfinderTopBar(title = { Text(stringResource(R.string.main_sign_in_to, form.profileName)) }) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -152,8 +154,8 @@ private fun FormScreen(form: SignInRequest.Form, onAnswer: (Map<String, String>?
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onAnswer(form.fields.associate { it.name to values[it.name].orEmpty() }) }) { Text("Sign in") }
-                TextButton(onClick = { onAnswer(null) }) { Text("Cancel") }
+                Button(onClick = { onAnswer(form.fields.associate { it.name to values[it.name].orEmpty() }) }) { Text(stringResource(R.string.main_sign_in_2)) }
+                TextButton(onClick = { onAnswer(null) }) { Text(stringResource(R.string.main_cancel)) }
             }
         }
     }
@@ -167,8 +169,8 @@ private fun WebScreen(web: SignInRequest.Web, onCancel: () -> Unit) {
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text("Sign in to ${web.profileName}") },
-                navigationIcon = { TextButton(onClick = onCancel) { Text("Cancel") } },
+                title = { Text(stringResource(R.string.main_sign_in_to, web.profileName)) },
+                navigationIcon = { TextButton(onClick = onCancel) { Text(stringResource(R.string.main_cancel)) } },
             )
         },
     ) { padding ->
@@ -202,11 +204,11 @@ private fun ExternalScreen(web: SignInRequest.Web, onStop: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     // A Custom Tab in this activity's task, closed again when the sign-in ends (see onCreate).
     LaunchedEffect(web) { context.openBrowserPage(web.url) }
-    Scaffold(topBar = { PathfinderTopBar(title = { Text("Sign in to ${web.profileName}") }) }) { padding ->
+    Scaffold(topBar = { PathfinderTopBar(title = { Text(stringResource(R.string.main_sign_in_to, web.profileName)) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Continue in your browser. The VPN connects once you have signed in there.")
-            TextButton(onClick = { context.openBrowserPage(web.url) }) { Text("Open the browser again") }
-            TextButton(onClick = onStop) { Text("Stop connecting") }
+            Text(stringResource(R.string.main_continue_in_your_browser_the_vpn))
+            TextButton(onClick = { context.openBrowserPage(web.url) }) { Text(stringResource(R.string.main_open_the_browser_again)) }
+            TextButton(onClick = onStop) { Text(stringResource(R.string.main_stop_connecting)) }
         }
     }
 }
@@ -234,7 +236,7 @@ class SignInNotifier @Inject constructor(
 
     fun start() {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Sign-in", NotificationManager.IMPORTANCE_HIGH))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, appString(R.string.main_sign_in), NotificationManager.IMPORTANCE_HIGH))
         scope.launch {
             prompts.pending.collect { pending ->
                 if (pending == null) {
@@ -244,8 +246,8 @@ class SignInNotifier @Inject constructor(
                 val open = Intent(context, SignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 val notification = Notification.Builder(context, CHANNEL_ID)
                     .setSmallIcon(com.example.pathfinder_vpn.tunnel.service.R.drawable.ic_stat_vpn)
-                    .setContentTitle("Sign-in needed")
-                    .setContentText("${pending.request.profileName}: tap to continue")
+                    .setContentTitle(appString(R.string.main_sign_in_needed))
+                    .setContentText(appString(R.string.main_tap_to_continue, pending.request.profileName))
                     .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     .setCategory(Notification.CATEGORY_STATUS)
                     .setOngoing(true)

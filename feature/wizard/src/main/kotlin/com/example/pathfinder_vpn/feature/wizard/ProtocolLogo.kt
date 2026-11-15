@@ -21,6 +21,7 @@ private fun Protocol.logo(): Int? = when (this) {
     Protocol.WIREGUARD -> R.drawable.logo_wireguard
     Protocol.OPENVPN -> R.drawable.logo_openvpn
     Protocol.NETBIRD -> R.drawable.logo_netbird
+    Protocol.TAILSCALE -> R.drawable.logo_tailscale
     else -> null
 }
 
