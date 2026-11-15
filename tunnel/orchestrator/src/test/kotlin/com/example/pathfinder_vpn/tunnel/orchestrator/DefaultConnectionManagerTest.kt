@@ -24,12 +24,16 @@ import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
 import com.example.pathfinder_vpn.tunnel.api.TunnelEngine
 import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -113,12 +117,59 @@ class DefaultConnectionManagerTest {
 
     private val host = RecordingHost()
     private val tun = RecordingTun()
+    private val targetChanges = MutableStateFlow(0)
     private var defaultTarget: ConnectTarget? = null
+        set(value) { field = value; targetChanges.value++ }
+    private val defaults = object : DefaultTargetSource {
+        override suspend fun defaultTarget() = this@DefaultConnectionManagerTest.defaultTarget
+        override val changes = targetChanges.map {}
+    }
+    private val systemVpn = SystemVpnStatus()
     private var policy = TunnelPolicy(allowedProtocols = setOf(Protocol.WIREGUARD))
 
     private fun manager(engine: TunnelEngine) = DefaultConnectionManager(
-        EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, groups, host, { defaultTarget }, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts(),
+        EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, groups, host, defaults, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts(), systemVpn,
     )
+
+    @Test
+    fun `always-on with nothing to connect to yet waits for the managed profiles`() = runTest {
+        systemVpn.state.value = SystemVpn(alwaysOn = true, lockdown = true)
+        val manager = manager(StubEngine())
+
+        startInBackground(manager)
+        advanceTimeBy(10.minutes)
+        assertEquals(TunnelState.Disconnected, manager.state.value)
+        assertEquals(0, host.stops)
+
+        defaultTarget = ConnectTarget.Single("p1")
+        runCurrent()
+        assertEquals("p1", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
+    }
+
+    @Test
+    fun `without always-on a start with no target gives up after a short wait`() = runTest {
+        val manager = manager(StubEngine())
+
+        startInBackground(manager)
+        advanceTimeBy(16.seconds)
+
+        assertEquals(TunnelState.Error(null, "No connect target"), manager.state.value)
+        assertEquals(1, host.stops)
+    }
+
+    @Test
+    fun `always-on keeps retrying a profile that never connected`() = runTest {
+        systemVpn.state.value = SystemVpn(alwaysOn = true, lockdown = false)
+        val engine = StubEngine(failing = setOf("p1"))
+        val manager = manager(engine)
+
+        manager.connect(ConnectTarget.Single("p1"))
+        startInBackground(manager)
+        advanceTimeBy(30.minutes)
+
+        assertEquals(true, engine.started.size > 3)
+        assertEquals(0, host.stops)
+    }
 
     /** A session that connects never returns from start(). */
     private fun TestScope.startInBackground(manager: DefaultConnectionManager) {
@@ -200,7 +251,7 @@ class DefaultConnectionManagerTest {
         val openVpn = StubEngine(setOf("o1"), Protocol.OPENVPN, order)
         val wireGuard = StubEngine(protocol = Protocol.WIREGUARD, started = order)
         val engines = mapOf(Protocol.IKEV2 to ikev2, Protocol.OPENVPN to openVpn, Protocol.WIREGUARD to wireGuard)
-        val manager = DefaultConnectionManager(EngineRegistry(engines), profiles, groups, host, { defaultTarget }, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts())
+        val manager = DefaultConnectionManager(EngineRegistry(engines), profiles, groups, host, defaults, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts(), systemVpn)
 
         manager.connect(ConnectTarget.Group("mix"))
         startInBackground(manager)

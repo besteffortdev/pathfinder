@@ -6,13 +6,17 @@ import com.example.pathfinder_vpn.core.model.SplitTunnel.AppMode
 import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
 import com.example.pathfinder_vpn.tunnel.api.TunFdProvider
+import kotlinx.coroutines.flow.Flow
 
 /**
  * What to connect to when nobody said: always-on started the service, or the QS tile was tapped.
  * Bound by config/managed, which knows the managed policy.
  */
-fun interface DefaultTargetSource {
+interface DefaultTargetSource {
     suspend fun defaultTarget(): ConnectTarget?
+
+    /** Emits when [defaultTarget] may have changed: profiles, groups, settings or the policy. */
+    val changes: Flow<Unit>
 }
 
 /**

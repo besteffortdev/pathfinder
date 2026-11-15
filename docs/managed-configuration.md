@@ -61,7 +61,10 @@ couldn't use (a bad CIDR, invalid JSON…) are listed there as *Ignored*.
 - **Keep the VPN settings locked**: the `DISALLOW_CONFIG_VPN` restriction stops the user turning
   always-on off, and `setUninstallBlocked` stops removing the app.
 - **Pre-grant VPN consent** by making it the always-on VPN, so the user never sees Android's
-  VPN request.
+  VPN request. Android then starts the VPN by itself, with no tap in the app: right after
+  installing, the app waits for the profiles from `provisioning_payload` and connects to the
+  default connection (`default_connect_target`) as soon as it exists, and as always-on VPN it
+  keeps retrying instead of giving up (Android would not restart it).
 - **Install client certificates** into the credential store and reference them by alias
   (`keyChainAlias`). On managed devices, grant the alias to the app
   (`DevicePolicyManager.grantKeyPairToApp`) to skip the certificate prompt.

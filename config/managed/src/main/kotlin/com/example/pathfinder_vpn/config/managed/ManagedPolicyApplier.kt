@@ -142,6 +142,9 @@ internal class PolicyDefaultTarget @Inject constructor(
         settings.settings.first().defaultTarget,
         repository.policy.value,
     )
+
+    override val changes: Flow<Unit> =
+        combine(profiles.observeAll(), groups.observeAll(), settings.settings, repository.policy) { _, _, _, _ -> }
 }
 
 /** Settings and managed policy, as each connection attempt needs them. */

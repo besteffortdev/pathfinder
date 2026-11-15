@@ -19,6 +19,7 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,10 +27,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Runs one session at a time: a target becomes a plan (a group, or a group of one) that the
@@ -48,6 +53,7 @@ internal class DefaultConnectionManager @Inject constructor(
     private val network: NetworkMonitor,
     private val log: ConnectionRecorder,
     private val prompts: SignInPrompts,
+    private val systemVpn: SystemVpnStatus,
 ) : ConnectionManager, TunnelSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
@@ -88,8 +94,10 @@ internal class DefaultConnectionManager @Inject constructor(
         // A switch, or a restart for new filter settings: traffic was protected and stays so.
         val wasProtected = tun.hasTun
         val policy = policies.current()
-        // Nothing pending: always-on or the QS tile started the service.
-        val target = pending.also { pending = null } ?: defaults.defaultTarget()
+        // Android never restarts an always-on VPN that stopped by itself: keep trying instead.
+        val alwaysOn = systemVpn.state.value?.alwaysOn == true
+        // Nothing pending: always-on, boot or the QS tile started the service.
+        val target = pending.also { pending = null } ?: defaults.defaultTarget() ?: awaitDefault(alwaysOn)
         val plan = target?.let { plan(it, policy) } ?: Result.failure(IllegalStateException("No connect target"))
         var lastProfileId = (target as? ConnectTarget.Single)?.profileId
         log.record(ConnectionEvent.Kind.STARTED, null, plan.getOrNull()?.label, null)
@@ -102,8 +110,9 @@ internal class DefaultConnectionManager @Inject constructor(
                 val events = { kind: ConnectionEvent.Kind, profile: String?, detail: String? ->
                     log.record(kind, profile, it.groupName.takeIf { kind == ConnectionEvent.Kind.CONNECTED }, detail)
                 }
-                FailoverController(SessionLink(tun, policy, it.policy, wasProtected), report, events = events)
-                    .run(it.profiles, it.groupId, it.policy, it.check, keepTryingOnceConnected = it.groupId == null)
+                val failover = if (alwaysOn) it.policy.copy(loop = true) else it.policy
+                FailoverController(SessionLink(tun, policy, failover, wasProtected), report, events = events)
+                    .run(it.profiles, it.groupId, failover, it.check, keepTryingOnceConnected = it.groupId == null)
             },
             onFailure = { it.message ?: "Cannot connect" },
         )
@@ -117,6 +126,18 @@ internal class DefaultConnectionManager @Inject constructor(
             _state.value = TunnelState.Error(lastProfileId, reason)
             log.record(ConnectionEvent.Kind.GAVE_UP, null, null, reason)
             host.stop()
+        }
+    }
+
+    /**
+     * No default yet: right after an MDM installs the app and makes it the always-on VPN, Android
+     * starts the service before the managed payload has been imported. Always-on waits as long as
+     * it takes; the tile or a boot start waits [TARGET_WAIT] (the import at app start).
+     */
+    private suspend fun awaitDefault(alwaysOn: Boolean): ConnectTarget? {
+        log.record(ConnectionEvent.Kind.STARTED, null, null, "Nothing to connect to yet: waiting for a profile")
+        return withTimeoutOrNull(if (alwaysOn) Duration.INFINITE else TARGET_WAIT) {
+            defaults.changes.onStart { emit(Unit) }.map { defaults.defaultTarget() }.filterNotNull().first()
         }
     }
 
@@ -221,6 +242,9 @@ internal class DefaultConnectionManager @Inject constructor(
             )
     }
 }
+
+/** How long a start without a target waits for one when the VPN is not always-on. */
+private val TARGET_WAIT = 15.seconds
 
 /** A check can take up to 10 s; more often than this would overlap. */
 private const val MIN_CHECK_INTERVAL_SEC = 5

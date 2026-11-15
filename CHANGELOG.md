@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.1 (2026-11-15)
+
+### Fixed
+- When an MDM installs the app, makes it the always-on VPN and sends the profiles through the
+  managed configuration, the VPN now connects by itself. Android started the VPN before the
+  profiles were imported, so it stopped with "No connect target" until someone opened the app
+  and tapped Connect; it now waits for the default connection and connects as soon as it exists.
+- As always-on VPN, a profile or failover group that can't connect keeps retrying instead of
+  giving up after its first round, since Android never restarts an always-on VPN that stopped.
+
 ## 1.11.0 (2026-11-15)
 
 ### Added
