@@ -23,6 +23,8 @@ import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.groupId
 import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.model.label
+import com.example.pathfinder_vpn.core.model.nameOwner
+import com.example.pathfinder_vpn.core.model.resolveTarget
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.api.EngineRegistry
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
@@ -36,6 +38,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,6 +55,9 @@ interface ImportSettingsStore {
     suspend fun setDnsFilter(settings: DnsFilterSettings)
     suspend fun setFirewallBlockByDefault(block: Boolean)
 }
+
+/** [names] from [fileName] were not imported: an earlier item in the file or a stored one has each name. */
+data class IgnoredNames(val fileName: String, val source: ProfileSource, val names: List<String>)
 
 /** The managed allowed_protocols policy, bound by config/managed. */
 fun interface ProtocolPolicy {
@@ -76,6 +84,11 @@ class ImportPipeline @Inject internal constructor(
     private val engines: EngineRegistry,
 ) {
     private val mutex = Mutex()
+
+    private val _ignoredNames = MutableSharedFlow<IgnoredNames>(extraBufferCapacity = 8)
+
+    /** Imports that left out profiles or groups because their name was taken, for a notification. */
+    val ignoredNames: SharedFlow<IgnoredNames> = _ignoredNames.asSharedFlow()
 
     /** [recordDuplicate] false: an unchanged re-delivery (managed config at every app start) leaves no history entry. */
     suspend fun import(
@@ -142,9 +155,17 @@ class ImportPipeline @Inject internal constructor(
         val errors = parsed.errors.toMutableList()
         val warnings = parsed.warnings.toMutableList()
         val existing = profiles.observeAll().first().associateBy { it.id }
+        val existingGroups = groups.observeAll().first().associateBy { it.id }
         val managed = source == ProfileSource.MANAGED_CONFIG
+        val replace = managed || parsed.mode == ImportMode.REPLACE
+        val removed = if (replace) existing.values.filter { it.source == source && it.id !in parsed.mentionedIds } else emptyList()
+        val removedGroups = if (replace) {
+            existingGroups.values.filter { it.source == source && it.id !in parsed.mentionedGroupIds }
+        } else {
+            emptyList()
+        }
 
-        val accepted = parsed.profiles
+        val candidates = parsed.profiles
             .map { if (managed) it.copy(profile = it.profile.copy(locked = true)) else it }
             .map { keepUserCredentials(existing[it.profile.id], it) }
             // Disabling is the user's choice, which a new import keeps.
@@ -156,12 +177,32 @@ class ImportPipeline @Inject internal constructor(
                 if (problem != null) errors += "Profile '$id': $problem"
                 problem == null
             }
-        val (unchanged, changed) = accepted.partition { draft -> existing[draft.profile.id]?.let { sameAs(it, draft) } == true }
-        val removed = if (managed || parsed.mode == ImportMode.REPLACE) {
-            existing.values.filter { it.source == source && it.id !in parsed.mentionedIds }
-        } else {
-            emptyList()
+        val candidateGroups = parsed.groups
+            .map { if (managed) it.copy(locked = true) else it }
+            .filter { group ->
+                val problem = conflict(existingGroups[group.id]?.source, source, "group")
+                if (problem != null) errors += "Failover group '${group.id}': $problem"
+                problem == null
+            }
+
+        // Names are unique across profiles and groups. The file's own repeats are already out (the
+        // parser keeps the first); here a name kept by a stored profile or group wins over the file.
+        val nameConflicts = parsed.duplicateNames.toMutableList()
+        val gone = removed.map { it.id }.toSet() + candidates.map { it.profile.id }
+        val goneGroups = removedGroups.map { it.id }.toSet() + candidateGroups.map { it.id }
+        val staying = existing.values.filter { it.id !in gone }
+        val stayingGroups = existingGroups.values.filter { it.id !in goneGroups }
+        fun nameTaken(what: String, id: String, name: String): Boolean {
+            val owner = nameOwner(name, staying, stayingGroups) ?: return false
+            val kind = if (owner is ConnectTarget.Single) "profile" else "failover group"
+            errors += "$what '$id': a $kind called '${name.trim()}' already exists, so this one was ignored"
+            nameConflicts += name.trim()
+            return true
         }
+        val accepted = candidates.filterNot { nameTaken("Profile", it.profile.id, it.profile.name) }
+        val acceptedGroups = candidateGroups.filterNot { nameTaken("Failover group", it.id, it.name) }
+
+        val (unchanged, changed) = accepted.partition { draft -> existing[draft.profile.id]?.let { sameAs(it, draft) } == true }
         changed.map { it.profile.protocol }.distinct().filter { it !in engines.protocols }.forEach {
             warnings += "${it.label()} profiles were saved but cannot connect yet: this version has no ${it.label()} engine"
         }
@@ -184,33 +225,21 @@ class ImportPipeline @Inject internal constructor(
             .forEach { secrets.delete(it) }
 
         // Groups: same precedence rules. A member may come from another source, now or later.
-        val profileIds = (existing.keys - removed.map { it.id }.toSet()) + accepted.map { it.profile.id }
-        val existingGroups = groups.observeAll().first().associateBy { it.id }
-        val acceptedGroups = parsed.groups
-            .map { if (managed) it.copy(locked = true) else it }
-            .filter { group ->
-                val problem = conflict(existingGroups[group.id]?.source, source, "group")
-                if (problem != null) errors += "Failover group '${group.id}': $problem"
-                problem == null
-            }
+        val acceptedIds = accepted.map { it.profile.id }.toSet()
+        val finalProfiles = existing.values.filter { it.id !in acceptedIds && it !in removed } + accepted.map { it.profile }
+        val profileIds = finalProfiles.mapTo(HashSet()) { it.id }
         acceptedGroups.forEach { group ->
             group.profileIds.filter { it !in profileIds }.forEach { warnings += "Failover group '${group.id}': there is no profile '$it' yet" }
         }
         val changedGroups = acceptedGroups.filter { existingGroups[it.id] != it }
-        val removedGroups = if (managed || parsed.mode == ImportMode.REPLACE) {
-            existingGroups.values.filter { it.source == source && it.id !in parsed.mentionedGroupIds }
-        } else {
-            emptyList()
-        }
         groups.applyImport(changedGroups, removedGroups.map { it.id })
 
-        parsed.defaultTarget?.let { target ->
-            val known = when (target) {
-                is ConnectTarget.Single -> target.profileId in profileIds
-                is ConnectTarget.Group -> acceptedGroups.any { it.id == target.groupId } ||
-                    existingGroups[target.groupId]?.takeIf { it !in removedGroups } != null
-            }
-            if (known) settings.setDefaultTarget(target) else warnings += "settings.defaultConnectTarget: there is no ${target.key.replace(':', ' ')}"
+        // An id or a name, among everything stored after this import.
+        parsed.defaultTargetRef?.let { ref ->
+            val acceptedGroupIds = acceptedGroups.map { it.id }.toSet()
+            val finalGroups = existingGroups.values.filter { it.id !in acceptedGroupIds && it !in removedGroups } + acceptedGroups
+            val target = resolveTarget(ref, finalProfiles, finalGroups)
+            if (target != null) settings.setDefaultTarget(target) else warnings += "settings.defaultConnectTarget: there is no profile or group '$ref'"
         }
         parsed.killSwitch?.let { settings.setKillSwitch(it) }
         parsed.dnsFilter?.let { settings.setDnsFilter(it) }
@@ -229,6 +258,7 @@ class ImportPipeline @Inject internal constructor(
                 newRules.isNullOrEmpty() && rulesChanged == 0 && parsed.dnsFilter == null && parsed.firewallBlockByDefault == null -> ImportStatus.FAILED
             else -> ImportStatus.PARTIAL
         }
+        if (nameConflicts.isNotEmpty()) _ignoredNames.tryEmit(IgnoredNames(base.fileName, source, nameConflicts.distinct()))
         return base.copy(
             status = status,
             profilesImported = changed.size,

@@ -343,4 +343,28 @@ class ProvisioningParserTest {
             parsed.errors,
         )
     }
+
+    @Test
+    fun `a name used earlier in the file is left out, across profiles and groups`() {
+        val file = """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"profiles":[""" +
+            wireGuard("a", ""","name":"Office"""").replace(""""name":"a",""", "") + "," +
+            wireGuard("b", ""","name":" office """").replace(""""name":"b",""", "") + "," + wireGuard("c") +
+            """],"failoverGroups":[{"id":"g","name":"C","profiles":["a"]},{"id":"h","name":"Office HQ","profiles":["a"]}],""" +
+            """"settings":{"defaultConnectTarget":"office hq"}}}"""
+        val parsed = parse(file).getOrThrow()
+        assertEquals(listOf("a", "c"), parsed.profiles.map { it.profile.id })
+        assertEquals(listOf("h"), parsed.groups.map { it.id })
+        assertEquals(listOf("office", "C"), parsed.duplicateNames)
+        assertEquals(
+            listOf(
+                "Profile 'b': an earlier profile or group in this file is also called 'office', so this one was ignored",
+                "Failover group 'g': an earlier profile or group in this file is also called 'C', so this one was ignored",
+            ),
+            parsed.errors,
+        )
+        // Left out, but still mentioned: replace mode does not delete what they replace.
+        assertEquals(setOf("a", "b", "c"), parsed.mentionedIds)
+        assertEquals(ConnectTarget.Group("h"), parsed.defaultTarget)
+        assertEquals("Leaves out later profiles or groups with a name used earlier in the file: office, C", ProvisioningSummary.describe(parsed)[2])
+    }
 }

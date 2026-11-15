@@ -2,7 +2,6 @@ package com.example.pathfinder_vpn.config.managed
 
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppLockMode
-import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
 import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
@@ -63,7 +62,7 @@ class PolicyParserTest {
             provisioningPayload = "{\"format\":\"vpn-provisioning\"}",
             provisioningDirectory = "/storage/emulated/0/Corp/Vpn",
             deleteAfterImport = false,
-            defaultTarget = ConnectTarget.Group("auto"),
+            defaultTargetRef = "group:auto",
             autoConnectOnBoot = true,
             allowUserProfiles = false,
             allowProfileSwitch = false,
@@ -141,7 +140,7 @@ class PolicyParserTest {
                 "provisioning_payload" to "   ",
                 "provisioning_directory" to "Documents/Vpn",
                 "allow_user_profiles" to "false",
-                "default_connect_target" to "auto",
+                "default_connect_target" to " Head office ", // a bare name is fine
                 "allowed_protocols" to arrayOf("pptp"),
                 "theme" to "blue",
                 "kill_switch" to "always",
@@ -157,13 +156,17 @@ class PolicyParserTest {
             ),
         )
         assertEquals(
-            ManagedPolicy(splitTunnelPackages = listOf("com.ok.app"), excludedRoutes = listOf("10.0.0.0/8"), trustedWifiSsids = listOf("ok")),
+            ManagedPolicy(
+                defaultTargetRef = "Head office",
+                splitTunnelPackages = listOf("com.ok.app"),
+                excludedRoutes = listOf("10.0.0.0/8"),
+                trustedWifiSsids = listOf("ok"),
+            ),
             parsed.policy,
         )
         assertEquals(
             listOf(
                 "allow_user_profiles must be true or false",
-                "default_connect_target must be profile:<id> or group:<id>",
                 "provisioning_directory must be an absolute path",
                 "allowed_protocols: unknown protocol 'pptp'",
                 "theme: unknown value 'blue'",

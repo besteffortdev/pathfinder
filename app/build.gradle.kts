@@ -11,8 +11,8 @@ android {
     defaultConfig {
         applicationId = "com.example.pathfinder_vpn"
         // major * 10000 + minor * 100 + patch
-        versionCode = 11000
-        versionName = "1.10.0"
+        versionCode = 11100
+        versionName = "1.11.0"
         // The VPN engines are built for these only; libraries' other ABIs would install but not connect.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -74,6 +74,7 @@ dependencies {
     implementation(project(":feature:adblock"))
     implementation(project(":feature:diagnostics"))
     implementation(project(":tunnel:packet"))
+    implementation(project(":config:importer"))
     implementation(project(":config:watcher"))
     implementation(project(":config:managed"))
     implementation(project(":widget"))

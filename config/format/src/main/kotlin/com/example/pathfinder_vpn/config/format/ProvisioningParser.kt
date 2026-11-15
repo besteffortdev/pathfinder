@@ -21,6 +21,8 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.example.pathfinder_vpn.core.model.nameKey
+import com.example.pathfinder_vpn.core.model.resolveTarget
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.time.Instant
@@ -45,7 +47,10 @@ data class ParsedProvisioning(
     val groups: List<FailoverGroup> = emptyList(),
     /** Every group id in the file, valid or not. */
     val mentionedGroupIds: Set<String> = emptySet(),
-    val defaultTarget: ConnectTarget? = null,
+    /** settings.defaultConnectTarget as written: an id or a name, optionally after "profile:" or "group:" ([resolveTarget]). */
+    val defaultTargetRef: String? = null,
+    /** Names of later profiles and groups left out because an earlier one in the file has the same name. */
+    val duplicateNames: List<String> = emptyList(),
     /** settings.killSwitch: sets the user's switch, which the managed policy may still override. */
     val killSwitch: Boolean? = null,
     /** Null: the file has no firewallRules, leave the stored ones. Otherwise this source's rules (bad ones left out). */
@@ -57,7 +62,11 @@ data class ParsedProvisioning(
     /** Per item: one bad profile does not block the others. */
     val errors: List<String>,
     val warnings: List<String>,
-)
+) {
+    /** [defaultTargetRef] among this file's own profiles and groups; the import also looks at the stored ones. */
+    val defaultTarget: ConnectTarget?
+        get() = defaultTargetRef?.let { ref -> resolveTarget(ref, profiles.map { it.profile }, groups) }
+}
 
 /** The whole file is unusable. The message is shown to the admin as is. */
 class ProvisioningException(message: String) : Exception(message)
@@ -127,13 +136,24 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         val drafts = mutableListOf<ProfileDraft>()
         val seen = mutableSetOf<String>()
         val mentioned = mutableSetOf<String>()
+        // Profiles and groups share names (a default connection may name either): the first one wins.
+        val names = mutableSetOf<String>()
+        val duplicateNames = mutableListOf<String>()
+        fun claimName(name: String) {
+            if (!names.add(nameKey(name))) {
+                duplicateNames += name.trim()
+                fail("an earlier profile or group in this file is also called '${name.trim()}', so this one was ignored")
+            }
+        }
         payload.profiles.forEachIndexed { index, element ->
             val id = ((element as? JsonObject)?.get("id") as? JsonPrimitive)?.takeIf { it.isString }?.content
             id?.let(mentioned::add)
             try {
                 val dto = decode(ProfileDto.serializer(), element, null)
                 if (!seen.add(dto.id)) fail("an earlier profile in this file has the same id")
-                drafts += profile(dto)
+                val draft = profile(dto)
+                claimName(draft.profile.name)
+                drafts += draft
             } catch (e: ProvisioningException) {
                 errors += "${if (id != null) "Profile '$id'" else "profiles[$index]"}: ${e.message}"
             }
@@ -148,7 +168,9 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             try {
                 val dto = decode(FailoverGroupDto.serializer(), element, null)
                 if (!seenGroups.add(dto.id)) fail("an earlier group in this file has the same id")
-                groups += group(dto)
+                val group = group(dto)
+                claimName(group.name)
+                groups += group
             } catch (e: ProvisioningException) {
                 errors += "${if (id != null) "Failover group '$id'" else "failoverGroups[$index]"}: ${e.message}"
             }
@@ -171,9 +193,10 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             mentionedIds = mentioned,
             groups = groups,
             mentionedGroupIds = mentionedGroups,
-            defaultTarget = payload.settings?.defaultConnectTarget?.let {
-                ConnectTarget.parse(it) ?: null.also { errors += "settings.defaultConnectTarget must be \"profile:<id>\" or \"group:<id>\"" }
+            defaultTargetRef = payload.settings?.defaultConnectTarget?.let {
+                it.trim().ifEmpty { null.also { errors += "settings.defaultConnectTarget must name a profile or a group" } }
             },
+            duplicateNames = duplicateNames,
             killSwitch = payload.settings?.killSwitch,
             firewallRules = rules?.rules,
             firewallBlockByDefault = payload.firewallDefault?.let { it == RuleActionDto.BLOCK },

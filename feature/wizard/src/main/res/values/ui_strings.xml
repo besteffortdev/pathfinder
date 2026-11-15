@@ -147,6 +147,7 @@
     <string name="wizard_could_not_read_the_file">Could not read the file: %1$s</string>
     <string name="wizard_disconnect_first_to_save_changes_to">Disconnect first to save changes to this profile</string>
     <string name="wizard_could_not_save_the_profile">Could not save the profile: %1$s</string>
+    <string name="wizard_name_taken">A profile or failover group is already called \"%1$s\". Choose another name.</string>
     <string name="wizard_the_profile_s_server_certificate_remote">The profile\'s server certificate (remote.cert) is not valid</string>
     <string name="wizard_the_file_could_not_be_opened">the file could not be opened</string>
     <string name="wizard_it_is_too_large_to_be">it is too large to be a VPN configuration</string>

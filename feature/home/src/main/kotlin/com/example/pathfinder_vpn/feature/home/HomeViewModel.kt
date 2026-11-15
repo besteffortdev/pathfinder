@@ -170,7 +170,7 @@ class HomeViewModel @Inject constructor(
             val copies = profile.settings.secretRefs().associateWith { secrets.put(secrets.get(it).orEmpty()) }
             val copy = profile.copy(
                 id = UUID.randomUUID().toString(),
-                name = copyName(profile.name, state.profiles.map { it.name }),
+                name = copyName(profile.name, state.profiles.map { it.name } + state.groups.map { it.name }),
                 source = ProfileSource.USER,
                 locked = false,
                 settings = profile.settings.mapSecretRefs { copies.getValue(it) },

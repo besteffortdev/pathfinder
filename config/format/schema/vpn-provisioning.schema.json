@@ -96,7 +96,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "defaultConnectTarget": { "type": "string", "pattern": "^(profile|group):.+$", "description": "What Home, the Quick Settings tile and always-on connect to." },
+        "defaultConnectTarget": { "type": "string", "minLength": 1, "description": "What Home, the Quick Settings tile and always-on connect to: a profile or failover group id or name (names ignore case), optionally after \"profile:\" or \"group:\". Ids win over names; without a prefix, profiles are tried before groups." },
         "killSwitch": { "type": "boolean", "description": "Sets the kill switch: traffic is blocked while reconnecting or failing over. The user can change it unless the managed configuration locks it." },
         "autoConnectOnBoot": { "type": "boolean", "description": "Reserved: ignored with a warning." }
       }
@@ -107,7 +107,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Unique among profiles and groups, ignoring case: a later item with a used name is left out." },
         "profiles": {
           "type": "array", "minItems": 1, "uniqueItems": true,
           "items": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
@@ -147,7 +147,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
-        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Unique among profiles and groups, ignoring case: a later item with a used name is left out." },
         "protocol": { "enum": ["wireguard", "openvpn", "ikev2", "sslvpn", "netbird", "tailscale"] },
         "locked": { "type": "boolean", "default": true, "description": "When true the user cannot delete the profile." },
         "network": { "$ref": "#/$defs/network" },

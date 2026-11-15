@@ -15,7 +15,8 @@ data class ManagedPolicy(
     /** PEM public key: folder files apply only with a matching detached signature. */
     val provisioningSigningKey: String? = null,
     val deleteAfterImport: Boolean? = null,
-    val defaultTarget: ConnectTarget? = null,
+    /** default_connect_target as written: an id or a name, optionally after "profile:" or "group:" ([resolveTarget]). */
+    val defaultTargetRef: String? = null,
     val autoConnectOnBoot: Boolean = false,
     val allowUserProfiles: Boolean = true,
     val allowProfileSwitch: Boolean = true,
@@ -105,7 +106,7 @@ fun effectiveDefaultTarget(
             is ConnectTarget.Group -> groups.any { group -> group.id == it.groupId && group.profileIds.any(usable::contains) }
         }
     }
-    val managed = valid(policy.defaultTarget)
+    val managed = valid(policy.defaultTargetRef?.let { resolveTarget(it, profiles, groups) })
     return (if (policy.allowProfileSwitch) null else managed)
         ?: valid(chosen)
         ?: managed

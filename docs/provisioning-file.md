@@ -97,7 +97,7 @@ Common fields:
 | Field | Required | Meaning |
 |---|---|---|
 | `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters. Importing again with the same id updates the profile. |
-| `name` | yes | Shown in the app, up to 100 characters. |
+| `name` | yes | Shown in the app, up to 100 characters. Unique among profiles and failover groups, ignoring case: a later profile or group in the file with a name already used is left out, and so is one whose name a profile or group already on the device has (each reported, with a notification). |
 | `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird` or `tailscale`. |
 | `locked` | no, default `true` | The user can't delete the profile. |
 | `network` | no | DNS, MTU and split tunnel, below. |
@@ -298,7 +298,7 @@ This sets the device's ad blocking. The user can change it unless the MDM sets `
 
 | Field | Meaning |
 |---|---|
-| `defaultConnectTarget` | `profile:<id>` or `group:<id>`: what Home, the tile and always-on connect to. |
+| `defaultConnectTarget` | A profile or group id or name (`Office`, `profile:wg-office`, `group:Failover`), from this file or already on the device: what Home, the tile and always-on connect to. Names ignore case; ids win over names; without a prefix, profiles are tried before groups. |
 | `killSwitch` | Turns the kill switch on or off; the user can change it unless the MDM locks it. |
 | `autoConnectOnBoot` | Reserved: ignored with a warning. Use the managed `auto_connect_on_boot` key or Android's always-on VPN instead. |
 

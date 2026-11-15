@@ -18,7 +18,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `provisioning_directory` | string | default `Documents/VpnProvisioning` | Absolute path of the watched folder. |
 | `provisioning_signing_key` | string | PEM public key (EC P-256, RSA or Ed25519) | Folder files apply on their own only with a matching `<file>.sig`; others are refused. Without it, the user approves each folder file. See [Signing](provisioning-file.md#signing). |
 | `delete_after_import` | bool | `true` | Delete provisioning files after import (else move to `processed/`). |
-| `default_connect_target` | string | `profile:<id>` or `group:<id>` | Default connection, used by Home, the tile, always-on VPN and auto-connect. Pushed once; combine with `allow_profile_switch = false` to keep it. |
+| `default_connect_target` | string | a profile or group id or name, optionally after `profile:` or `group:` | Default connection, used by Home, the tile, always-on VPN and auto-connect. Names ignore case; ids win over names; without a prefix, profiles are tried before groups. Pushed once, as soon as it matches a profile or group; combine with `allow_profile_switch = false` to keep it. |
 | `auto_connect_on_boot` | bool | `false` | Connect the default target after the device starts. Always-on VPN is more reliable. |
 | `auto_connect_untrusted_wifi` | choice | `user`, `on`, `off` | Locks "Connect on Wi-Fi networks you don't trust": connects the default target when the device joins such a network. Needs the location permission "Allow all the time" (Android hides Wi-Fi names otherwise); grant it in your device policy. |
 | `auto_connect_mobile_data` | choice | `user`, `on`, `off` | Locks "Connect on mobile data". |

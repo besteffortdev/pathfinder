@@ -29,6 +29,8 @@ import java.time.Instant
 import java.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -282,6 +284,45 @@ class ImportPipelineTest {
         assertEquals(setOf("mine", "r2", "m"), rules.all.keys)
         pipeline.import("Managed configuration", file(wireGuard("m1")), ProfileSource.MANAGED_CONFIG)
         assertEquals(setOf("mine", "r2"), rules.all.keys)
+    }
+
+    @Test
+    fun `a name kept by a stored profile or group wins, and the default may be a name`() = runTest {
+        val ignored = mutableListOf<IgnoredNames>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { pipeline.ignoredNames.collect { ignored += it } }
+        profiles.all["mine"] = userProfile("mine") // called "Mine"
+        groups.all["g"] = FailoverGroup("g", "Office", listOf("mine"), FailoverPolicy(), ProfileSource.USER, locked = false)
+        fun named(id: String, name: String) = wireGuard(id).replace(""""name":"$id"""", """"name":"$name"""")
+
+        val record = pipeline.import(
+            "a.vpnconf.json",
+            file(
+                named("wg1", " MINE"), named("wg2", "office"), named("wg3", "Paris"),
+                groups = """[{"id":"auto","name":"mine","profiles":["wg3"]},{"id":"fast","name":"Fast","profiles":["wg3"]}]""",
+                settings = """{"defaultConnectTarget":"paris"}""",
+            ),
+        )
+
+        assertEquals(ImportStatus.PARTIAL, record.status)
+        assertEquals(setOf("mine", "wg3"), profiles.all.keys)
+        assertEquals(setOf("g", "fast"), groups.all.keys)
+        assertEquals(
+            listOf(
+                // The file's own " MINE" comes first, so the parser already left the group out.
+                "Failover group 'auto': an earlier profile or group in this file is also called 'mine', so this one was ignored",
+                "Profile 'wg1': a profile called 'MINE' already exists, so this one was ignored",
+                "Profile 'wg2': a failover group called 'office' already exists, so this one was ignored",
+            ),
+            record.errors,
+        )
+        assertEquals(ConnectTarget.Single("wg3"), defaultTarget)
+        assertEquals(listOf(IgnoredNames("a.vpnconf.json", ProfileSource.FILE_IMPORT, listOf("mine", "MINE", "office"))), ignored)
+
+        // Importing the same profile again is not a clash with itself, and a group id still resolves.
+        val again = pipeline.import("b.vpnconf.json", file(named("wg3", "paris"), settings = """{"defaultConnectTarget":"group:Fast"}"""))
+        assertEquals(ImportStatus.SUCCESS, again.status)
+        assertEquals(ConnectTarget.Group("fast"), defaultTarget)
+        assertEquals(1, ignored.size)
     }
 
     private class FakeRules : FirewallRuleRepository {

@@ -458,7 +458,7 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     provisioningDirectory?.let { appString(R.string.settings_provisioning_folder, it) },
     provisioningSigningKey?.let { appString(R.string.settings_folder_files_must_be_signed_by) },
     deleteAfterImport?.let { if (it) appString(R.string.settings_imported_files_are_deleted) else appString(R.string.settings_imported_files_are_kept_in_processed) },
-    defaultTarget?.let { appString(R.string.settings_default_connection, it.key) },
+    defaultTargetRef?.let { appString(R.string.settings_default_connection, it) },
     appString(R.string.settings_connects_automatically_after_a_restart).takeIf { autoConnectOnBoot },
     appString(R.string.settings_adding_profiles_is_not_allowed).takeUnless { allowUserProfiles },
     appString(R.string.settings_switching_profiles_is_not_allowed).takeUnless { allowProfileSwitch },

@@ -246,11 +246,13 @@ fun ProtocolSettings.withoutJoinKey(): ProtocolSettings = when (this) {
     else -> this
 }
 
-/** "Office (copy)", or "Office (copy 2)" and so on when that name is taken. */
-fun copyName(name: String, taken: Collection<String>): String =
-    generateSequence(1) { it + 1 }
+/** "Office (copy)", or "Office (copy 2)" and so on when that name is taken (compared as [nameKey]). */
+fun copyName(name: String, taken: Collection<String>): String {
+    val keys = taken.mapTo(HashSet(), ::nameKey)
+    return generateSequence(1) { it + 1 }
         .map { if (it == 1) "$name (copy)" else "$name (copy $it)" }
-        .first { it !in taken }
+        .first { nameKey(it) !in keys }
+}
 
 /** Every secret a profile owns in core/secrets, so they can be deleted with it. */
 fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {

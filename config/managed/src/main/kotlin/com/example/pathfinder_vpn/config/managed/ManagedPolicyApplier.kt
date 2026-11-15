@@ -21,6 +21,7 @@ import com.example.pathfinder_vpn.tunnel.packet.FilterPolicySource
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
+import com.example.pathfinder_vpn.core.model.resolveTarget
 import com.example.pathfinder_vpn.core.model.effectiveKillSwitch
 import com.example.pathfinder_vpn.core.model.effectiveBlockOnStop
 import com.example.pathfinder_vpn.core.model.effectiveFirewallBlockByDefault
@@ -54,25 +55,42 @@ class ManagedPolicyApplier @Inject internal constructor(
     private val repository: ManagedPolicyRepository,
     private val pipeline: ImportPipeline,
     private val settings: SettingsRepository,
+    private val profiles: ProfileRepository,
+    private val groups: FailoverGroupRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun start() {
         scope.launch {
             repository.policy
-                .map { Triple(it.provisioningPayload, it.defaultTarget, it.killSwitch) }
+                .map { it.provisioningPayload to it.killSwitch }
                 .distinctUntilChanged()
-                .collect { (payload, defaultTarget, killSwitch) ->
-                    try {
+                .collect { (payload, killSwitch) ->
+                    guarded {
                         applyPayload(payload)
-                        applyDefault(defaultTarget)
                         applyKillSwitch(killSwitch)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Could not apply the managed configuration", e)
                     }
                 }
+        }
+        // A default given by name may match only once the payload or a file has created it.
+        scope.launch {
+            combine(
+                repository.policy.map { it.defaultTargetRef }.distinctUntilChanged(),
+                profiles.observeAll(),
+                groups.observeAll(),
+            ) { ref, list, groupList -> ref to ref?.let { resolveTarget(it, list, groupList) } }
+                .distinctUntilChanged()
+                .collect { (ref, target) -> guarded { applyDefault(ref, target) } }
+        }
+    }
+
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not apply the managed configuration", e)
         }
     }
 
@@ -88,12 +106,14 @@ class ManagedPolicyApplier @Inject internal constructor(
     /**
      * A new managed default is pushed once into the stored choice, so it takes effect even when
      * switching is allowed; the user may still switch afterwards. When switching is not allowed,
-     * [effectiveDefaultTarget] enforces it anyway.
+     * [effectiveDefaultTarget] enforces it anyway. [ref] is what the MDM wrote (an id or a name);
+     * it is pushed once it matches a profile or group.
      */
-    private suspend fun applyDefault(target: ConnectTarget?) {
-        if (settings.settings.first().appliedManagedDefault == target?.key) return
+    private suspend fun applyDefault(ref: String?, target: ConnectTarget?) {
+        if (settings.settings.first().appliedManagedDefault == ref) return
+        if (ref != null && target == null) return
         if (target != null) settings.setDefaultTarget(target)
-        settings.setAppliedManagedDefault(target?.key)
+        settings.setAppliedManagedDefault(ref)
     }
 
     /** off and on set the user's switch once; on_locked is enforced by [effectiveKillSwitch]. */

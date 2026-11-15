@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.11.0 (2026-11-15)
+
+### Added
+- The default connection can be given by name: the managed `default_connect_target` key and a
+  provisioning file's `settings.defaultConnectTarget` accept a profile or failover group id or
+  name (`Office`, `group:Failover`, `profile:wg-office`; names ignore case). A name that doesn't
+  exist yet is applied as soon as a profile or group with that name arrives.
+- A notification ("Some profiles or groups were not imported") when an import leaves out
+  profiles or groups because their name is taken; tapping it opens the Import screen.
+
+### Changed
+- Profile and failover group names are now unique together, ignoring case. The wizard and the
+  group editor ask for another name when one is taken, and **Clone** picks a free one. In a
+  provisioning file or managed payload, the first profile or group with a name wins: later ones
+  with the same name, and ones whose name a profile or group already on the phone has, are left
+  out and listed in the Import history. The approval screen for folder files lists them too.
+
 ## 1.10.0 (2026-11-14)
 
 ### Added

@@ -11,7 +11,7 @@
     <string name="mc_delete_title">Delete files after import</string>
     <string name="mc_delete_desc">Remove provisioning files once imported, so secrets do not stay in shared storage.</string>
     <string name="mc_default_title">Default connection</string>
-    <string name="mc_default_desc">profile:&lt;id&gt;, used by the tile, always-on VPN and auto-connect.</string>
+    <string name="mc_default_desc">A profile or failover group id or name (profile: or group: in front is optional), used by the tile, always-on VPN and auto-connect.</string>
     <string name="mc_boot_title">Connect at boot</string>
     <string name="mc_boot_desc">Connect the default profile when the device starts. Always-on VPN is more reliable.</string>
     <string name="mc_user_profiles_title">Allow user profiles</string>

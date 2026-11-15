@@ -9,7 +9,8 @@ On Home, tap **Add profile**, then answer **Which kind of VPN?** The button is h
 organization doesn't allow user profiles (`allow_user_profiles`), and protocols it doesn't allow
 are not offered.
 
-The last step always asks for a **name** and offers **Connect after saving**. A new profile
+The last step always asks for a **name** (not already used by another profile or failover group,
+ignoring case) and offers **Connect after saving**. A new profile
 becomes the default connection (outlined on Home, used by always-on and the tile) only while no VPN
 is running and your organization allows switching; otherwise tap it on Home to switch to it.
 

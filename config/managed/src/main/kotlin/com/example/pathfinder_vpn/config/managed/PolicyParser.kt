@@ -4,7 +4,6 @@ import com.example.pathfinder_vpn.config.format.FilterParsing
 import com.example.pathfinder_vpn.config.format.ProvisioningSignature
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppLockMode
-import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterMode
 import com.example.pathfinder_vpn.core.model.IpBytes
 import com.example.pathfinder_vpn.core.model.KillSwitchMode
@@ -106,9 +105,8 @@ object PolicyParser {
                 ?.filter { valid(it).also { ok -> if (!ok) problems += "$key: '$it' is not $what" } }
                 .orEmpty()
 
-        val target = string(DEFAULT_CONNECT_TARGET)?.let {
-            ConnectTarget.parse(it) ?: null.also { problems += "$DEFAULT_CONNECT_TARGET must be profile:<id> or group:<id>" }
-        }
+        // An id or a name, resolved against the profiles and groups when it is used.
+        val target = string(DEFAULT_CONNECT_TARGET)
         val directory = string(PROVISIONING_DIRECTORY)?.takeIf {
             it.startsWith("/").also { absolute -> if (!absolute) problems += "$PROVISIONING_DIRECTORY must be an absolute path" }
         }
@@ -140,7 +138,7 @@ object PolicyParser {
             provisioningDirectory = directory,
             provisioningSigningKey = signingKey,
             deleteAfterImport = bool(DELETE_AFTER_IMPORT),
-            defaultTarget = target,
+            defaultTargetRef = target,
             autoConnectOnBoot = bool(AUTO_CONNECT_ON_BOOT) ?: false,
             allowUserProfiles = bool(ALLOW_USER_PROFILES) ?: true,
             allowProfileSwitch = bool(ALLOW_PROFILE_SWITCH) ?: true,

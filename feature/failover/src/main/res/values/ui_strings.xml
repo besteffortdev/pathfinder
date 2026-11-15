@@ -44,6 +44,7 @@
     <string name="failover_missing">%1$s (missing)</string>
     <string name="failover_your_organization_does_not_allow_adding">Your organization does not allow adding or changing groups</string>
     <string name="failover_give_the_group_a_name">Give the group a name</string>
+    <string name="failover_name_taken">A profile or failover group is already called \"%1$s\". Choose another name.</string>
     <string name="failover_add_at_least_one_profile">Add at least one profile</string>
     <string name="failover_the_time_per_attempt_must_be">The time per attempt must be from 1 to 300 seconds</string>
     <string name="failover_the_web_address_must_start_with">The web address must start with https:// or http://</string>

@@ -18,10 +18,12 @@ import com.example.pathfinder_vpn.config.parsers.WireGuardConf
 import com.example.pathfinder_vpn.core.model.CertRef
 import com.example.pathfinder_vpn.config.parsers.WireGuardConfParser
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
+import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.joinKeyRef
+import com.example.pathfinder_vpn.core.model.nameOwner
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
@@ -49,6 +51,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -115,6 +118,7 @@ class WizardViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val deviceSignIns: Map<Protocol, @JvmSuppressWildcards DeviceSignIn>,
     private val profiles: ProfileRepository,
+    private val groups: FailoverGroupRepository,
     private val settings: SettingsRepository,
     private val secrets: SecretStore,
     private val keys: WireGuardKeys,
@@ -488,7 +492,12 @@ class WizardViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val name = state.name.trim()
-                val created = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: mesh?.toProfile(name) ?: conf!!.toProfile(name)
+                // Names are unique across profiles and groups (a default connection may be given by name).
+                if (nameOwner(name, profiles.observeAll().first(), groups.observeAll().first(), exceptProfileId = original?.id) != null) {
+                    uiState = uiState.copy(saving = false, error = appString(R.string.wizard_name_taken, name))
+                    return@launch
+                }
+                val created =form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: mesh?.toProfile(name) ?: conf!!.toProfile(name)
                 val profile = if (original == null) created else created.copy(
                     id = original.id,
                     source = original.source,

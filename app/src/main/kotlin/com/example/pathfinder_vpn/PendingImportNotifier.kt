@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import com.example.pathfinder_vpn.config.importer.ImportPipeline
 import com.example.pathfinder_vpn.config.watcher.ProvisioningFolder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -16,11 +17,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** Tells the user a provisioning folder file waits for approval, and opens the Import screen. */
+/**
+ * Tells the user a provisioning folder file waits for approval, or that an import left out
+ * profiles or groups whose name was taken; both open the Import screen.
+ */
 @Singleton
 class PendingImportNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val folder: ProvisioningFolder,
+    private val pipeline: ImportPipeline,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val notified = mutableSetOf<String>()
@@ -37,24 +42,43 @@ class PendingImportNotifier @Inject constructor(
                 }
                 // Once per file content, not at every scan.
                 if (!notified.addAll(files.map { it.sha256 })) return@collect
-                val open = (context.packageManager.getLaunchIntentForPackage(context.packageName)
-                    ?: Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(context.packageName))
-                    .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_IMPORT)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                val notification = Notification.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(com.example.pathfinder_vpn.tunnel.service.R.drawable.ic_stat_vpn)
-                    .setContentTitle(appString(R.string.main_a_configuration_file_is_waiting))
-                    .setContentText(files.joinToString(", ") { it.name } + appString(R.string.main_open_to_review_it))
-                    .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                    .setAutoCancel(true)
-                    .build()
-                runCatching { manager.notify(NOTIFICATION_ID, notification) } // no POST_NOTIFICATIONS: the Import screen still lists it
+                post(
+                    manager, NOTIFICATION_ID,
+                    appString(R.string.main_a_configuration_file_is_waiting),
+                    files.joinToString(", ") { it.name } + appString(R.string.main_open_to_review_it),
+                )
             }
         }
+        scope.launch {
+            pipeline.ignoredNames.collect { ignored ->
+                post(
+                    manager, NAMES_NOTIFICATION_ID,
+                    appString(R.string.main_some_items_were_not_imported),
+                    appString(R.string.main_names_already_used, ignored.fileName, ignored.names.joinToString(", ")),
+                )
+            }
+        }
+    }
+
+    private fun post(manager: NotificationManager, id: Int, title: String, text: String) {
+        val open = (context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(context.packageName))
+            .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_IMPORT)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val notification = Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(com.example.pathfinder_vpn.tunnel.service.R.drawable.ic_stat_vpn)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify(id, notification) } // no POST_NOTIFICATIONS: the Import screen still lists it
     }
 
     private companion object {
         const val CHANNEL_ID = "provisioning"
         const val NOTIFICATION_ID = 7
+        const val NAMES_NOTIFICATION_ID = 8
     }
 }

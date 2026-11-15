@@ -15,6 +15,7 @@ import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.groupId
+import com.example.pathfinder_vpn.core.model.nameOwner
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
@@ -162,6 +163,11 @@ class GroupEditorViewModel @Inject constructor(
             locked = false,
         )
         viewModelScope.launch {
+            // Names are unique across profiles and groups (a default connection may be given by name).
+            if (nameOwner(group.name, profiles.observeAll().first(), groups.observeAll().first(), exceptGroupId = group.id) != null) {
+                _state.update { it.copy(error = appString(R.string.failover_name_taken, group.name)) }
+                return@launch
+            }
             groups.upsert(group)
             // A running session on this group restarts with the new order and policy.
             if (connection.state.value.groupId == group.id) connection.connect(ConnectTarget.Group(group.id))

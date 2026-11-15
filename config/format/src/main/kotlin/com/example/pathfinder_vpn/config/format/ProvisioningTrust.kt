@@ -58,10 +58,14 @@ object ProvisioningSummary {
             add("Adds or updates ${count(parsed.groups.size, "failover group")}: ${parsed.groups.joinToString(", ") { it.name }}")
         }
         if (parsed.mode == ImportMode.REPLACE) add("Removes profiles and groups from earlier files that this one doesn't list")
-        parsed.defaultTarget?.let { target ->
-            val name = when (target) {
-                is ConnectTarget.Single -> parsed.profiles.firstOrNull { it.profile.id == target.profileId }?.profile?.name ?: target.profileId
-                is ConnectTarget.Group -> parsed.groups.firstOrNull { it.id == target.groupId }?.name ?: target.groupId
+        if (parsed.duplicateNames.isNotEmpty()) {
+            add("Leaves out later profiles or groups with a name used earlier in the file: ${parsed.duplicateNames.joinToString(", ")}")
+        }
+        parsed.defaultTargetRef?.let { ref ->
+            val name = when (val target = parsed.defaultTarget) {
+                is ConnectTarget.Single -> parsed.profiles.first { it.profile.id == target.profileId }.profile.name
+                is ConnectTarget.Group -> parsed.groups.first { it.id == target.groupId }.name
+                null -> ref.removePrefix("profile:").removePrefix("group:")
             }
             add("Makes $name the default connection")
         }

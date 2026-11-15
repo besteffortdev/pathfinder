@@ -52,12 +52,42 @@ class ManagedPolicyTest {
 
     @Test
     fun `a managed default yields to the user's choice only while switching is allowed`() {
-        val policy = ManagedPolicy(defaultTarget = Group("auto"))
+        val policy = ManagedPolicy(defaultTargetRef = "group:auto")
         assertEquals(Single("a"), default(Single("a"), policy))
         assertEquals(Group("auto"), default(null, policy))
         assertEquals(Group("auto"), default(Single("a"), policy.copy(allowProfileSwitch = false)))
         // A managed default that does not exist falls back as if unset.
-        assertEquals(Single("a"), default(Single("a"), ManagedPolicy(defaultTarget = Single("x"), allowProfileSwitch = false)))
+        assertEquals(Single("a"), default(Single("a"), ManagedPolicy(defaultTargetRef = "profile:x", allowProfileSwitch = false)))
+    }
+
+    @Test
+    fun `a target is an id or a name, with or without its kind`() {
+        val named = listOf(profile("a").copy(name = "Office"), profile("b").copy(name = "Home"))
+        val groups = listOf(group("auto", "a").copy(name = "Failover"), group("Home", "b").copy(name = "Other"))
+        fun resolve(ref: String) = resolveTarget(ref, named, groups)
+        assertEquals(Single("a"), resolve("profile:a"))
+        assertEquals(Single("a"), resolve("a"))
+        assertEquals(Single("a"), resolve(" office "))
+        assertEquals(Single("a"), resolve("profile:OFFICE"))
+        assertEquals(Group("auto"), resolve("Failover"))
+        assertEquals(Group("auto"), resolve("group:failover"))
+        // Ids win over names, and a kind limits the search.
+        assertEquals(Group("Home"), resolve("Home"))
+        assertEquals(Single("b"), resolve("profile:Home"))
+        assertEquals(null, resolve("group:Office"))
+        assertEquals(null, resolve("nothing"))
+        assertEquals(Group("auto"), default(Single("a"), ManagedPolicy(defaultTargetRef = "auto", allowProfileSwitch = false)))
+    }
+
+    @Test
+    fun `names are taken across profiles and groups, ignoring case`() {
+        val named = listOf(profile("a").copy(name = "Office"))
+        val groups = listOf(group("g", "a").copy(name = "Failover"))
+        assertEquals(Single("a"), nameOwner(" OFFICE", named, groups))
+        assertEquals(Group("g"), nameOwner("failover", named, groups))
+        assertEquals(null, nameOwner("Office", named, groups, exceptProfileId = "a"))
+        assertEquals(null, nameOwner("Home", named, groups))
+        assertEquals("Office (copy 2)", copyName("Office", listOf("office (COPY)")))
     }
 
     @Test
