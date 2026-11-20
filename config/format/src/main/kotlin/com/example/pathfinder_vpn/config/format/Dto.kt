@@ -132,6 +132,7 @@ internal data class ProfileDto(
     val sslvpn: SslVpnDto? = null,
     val netbird: NetbirdDto? = null,
     val tailscale: TailscaleDto? = null,
+    val zerotier: ZerotierDto? = null,
 )
 
 @Serializable
@@ -142,6 +143,7 @@ internal enum class ProtocolDto(val key: String, val model: Protocol) {
     @SerialName("sslvpn") SSL_VPN("sslvpn", Protocol.SSL_VPN),
     @SerialName("netbird") NETBIRD("netbird", Protocol.NETBIRD),
     @SerialName("tailscale") TAILSCALE("tailscale", Protocol.TAILSCALE),
+    @SerialName("zerotier") ZEROTIER("zerotier", Protocol.ZEROTIER),
 }
 
 @Serializable
@@ -297,3 +299,19 @@ internal enum class FlavorDto {
     @SerialName("f5") F5,
     @SerialName("array") ARRAY,
 }
+
+@Serializable
+internal class ZerotierDto(
+    /** 16 hex digits. */
+    val networkId: String? = null,
+    /** Accept a default route from the network (all traffic through it). */
+    val allowDefault: Boolean = false,
+    /** Accept addresses and routes in public IP space. */
+    val allowGlobal: Boolean = false,
+    /** Use the network's DNS. */
+    val allowDns: Boolean = true,
+    /** A custom planet file (root servers), Base64. */
+    val planet: String? = null,
+    /** Moons to orbit: "worldId" or "worldId:seed". */
+    val moons: List<String> = emptyList(),
+)

@@ -216,7 +216,21 @@ object ProvisioningWriter {
                     ),
                 )
             }
-        }.also { if (!profile.enabled) notes += "Profile '${profile.name}' is disabled here but will be enabled on the other device" }
+            is ProtocolSettings.Zerotier -> {
+                // This device's identity stays here: the other device is a new member to authorize.
+                notes += "Profile '${profile.name}' joins ZeroTier as a new device: authorize it in the network's controller"
+                base.copy(
+                    zerotier = ZerotierDto(
+                        networkId = s.networkId,
+                        allowDefault = s.allowDefault,
+                        allowGlobal = s.allowGlobal,
+                        allowDns = s.allowDns,
+                        planet = s.planet,
+                        moons = s.moons,
+                    ),
+                )
+            }
+        }.also { if (!profile.enabled) notes +="Profile '${profile.name}' is disabled here but will be enabled on the other device" }
     }
 
     private fun network(n: NetworkOptions, value: (SecretRef) -> String): NetworkDto? {

@@ -98,11 +98,11 @@ Common fields:
 |---|---|---|
 | `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters. Importing again with the same id updates the profile. |
 | `name` | yes | Shown in the app, up to 100 characters. Unique among profiles and failover groups, ignoring case: a later profile or group in the file with a name already used is left out, and so is one whose name a profile or group already on the device has (each reported, with a notification). |
-| `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird` or `tailscale`. |
+| `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird`, `tailscale` or `zerotier`. |
 | `locked` | no, default `true` | The user can't delete the profile. |
 | `network` | no | DNS, MTU and split tunnel, below. |
 
-Then exactly one protocol section matching `protocol` (optional for `netbird` and `tailscale`).
+Then exactly one protocol section matching `protocol` (optional for `netbird` and `tailscale`, required for `zerotier`).
 
 ### `network`
 
@@ -260,6 +260,28 @@ rules and DNS filtering don't apply to NetBird connections.
 The device's Tailscale login is created on its first connection and stays on the device; the key
 is only used for that first login. Firewall rules and DNS filtering don't apply to Tailscale
 connections.
+
+### ZeroTier
+
+```json
+{ "id": "zt-office", "name": "Office ZeroTier", "protocol": "zerotier",
+  "zerotier": { "networkId": "8056c2e21c000001", "allowDefault": false, "allowDns": true } }
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `zerotier.networkId` | yes | The network's 16 hex-digit ID. |
+| `zerotier.allowDefault` | no, `false` | Accept a default route the network pushes (all traffic through it, e.g. to an exit node). |
+| `zerotier.allowGlobal` | no, `false` | Accept addresses and routes in public IP space. Off: only private, CGNAT and ZeroTier's own ranges. |
+| `zerotier.allowDns` | no, `true` | Use the DNS servers and search domain set in the network's controller. |
+| `zerotier.planet` | no | A custom planet file (your own root servers), Base64. Default: ZeroTier's roots. |
+| `zerotier.moons` | no | Moons to orbit: `"worldId"` or `"worldId:seed"` (hex). |
+
+Each profile is its own ZeroTier device: its identity is created on the first connection (or
+when Home's ⋮ → **Device ID** is opened) and stays on the device. Private networks need the admin
+to authorize that device ID in the controller (ZeroTier Central: Members); until then the
+connection fails with the ID to authorize. No key is in the file. Unlike NetBird and Tailscale,
+firewall rules and DNS filtering apply to ZeroTier connections.
 
 ## Failover groups
 

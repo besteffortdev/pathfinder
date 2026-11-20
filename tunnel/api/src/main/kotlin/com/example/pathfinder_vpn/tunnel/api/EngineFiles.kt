@@ -11,7 +11,7 @@ import java.io.IOException
  */
 object EngineFiles {
     /** Engines that keep such state; the folder names under noBackupFilesDir. */
-    private val ENGINES = listOf("netbird", "tailscale")
+    private val ENGINES = listOf("netbird", "tailscale", "zerotier")
 
     /** '~' is not allowed in profile ids, so this never clashes with one. */
     private const val PENDING = "~pending"
@@ -77,4 +77,13 @@ interface DeviceSignIn {
      * identity, for [EngineFiles.adopt] or [EngineFiles.discard]. Cancelling stops the sign-in.
      */
     suspend fun signIn(managementUrl: String, deviceName: String, openUrl: (String) -> Unit): String
+}
+
+/**
+ * A mesh device's address, which the network's admin authorizes (ZeroTier). Bound per protocol
+ * with `@IntoMap @ProtocolKey`.
+ */
+interface DeviceIdentity {
+    /** [profileId]'s device address, its identity created now if it has none yet. */
+    suspend fun deviceId(profileId: String): String
 }

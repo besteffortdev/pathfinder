@@ -45,7 +45,7 @@ class ProvisioningParserTest {
         val parsed = parse(example).getOrThrow()
         assertEquals(emptyList<String>(), parsed.errors)
         assertEquals(
-            listOf(Protocol.WIREGUARD, Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE),
+            listOf(Protocol.WIREGUARD, Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE, Protocol.ZEROTIER),
             parsed.profiles.map { it.profile.protocol },
         )
         assertEquals(ConnectTarget.Group("default"), parsed.defaultTarget)
@@ -267,6 +267,23 @@ class ProvisioningParserTest {
     }
 
     @Test
+    fun `zerotier profiles need a network id and check their moons and planet`() {
+        val parsed = parse(
+            file(
+                """{"id":"zt","name":"zt","protocol":"zerotier","zerotier":{"networkId":"8056C2E21C000001","allowDefault":true,"moons":["DEADBEEF00:0102030405"]}}""",
+                """{"id":"no-block","name":"b","protocol":"zerotier"}""",
+                """{"id":"short","name":"b","protocol":"zerotier","zerotier":{"networkId":"8056c2e21c"}}""",
+                """{"id":"bad-moon","name":"b","protocol":"zerotier","zerotier":{"networkId":"8056c2e21c000001","moons":["moon"]}}""",
+                """{"id":"bad-planet","name":"b","protocol":"zerotier","zerotier":{"networkId":"8056c2e21c000001","planet":"!!"}}""",
+                """{"id":"mixed","name":"b","protocol":"zerotier","zerotier":{"networkId":"8056c2e21c000001"},"tailscale":{}}""",
+            ),
+        ).getOrThrow()
+        val zt = parsed.profiles.single().profile.settings as ProtocolSettings.Zerotier
+        assertEquals(ProtocolSettings.Zerotier("8056c2e21c000001", allowDefault = true, moons = listOf("deadbeef00:0102030405")), zt)
+        assertEquals(5, parsed.errors.size)
+    }
+
+    @Test
     fun `the published schema accepts the example and rejects what the parser rejects`() {
         val schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
             .getSchema(File("schema/vpn-provisioning.schema.json").readText())
@@ -283,6 +300,9 @@ class ProvisioningParserTest {
         assertEquals(emptySet<Any>(), violations(file("""{"id":"x","name":"x","protocol":"tailscale"}""")))
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"tailscale","tailscale":{"authKey":"a b"}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"tailscale","netbird":{}}""")).isNotEmpty())
+        assertEquals(emptySet<Any>(), violations(file("""{"id":"x","name":"x","protocol":"zerotier","zerotier":{"networkId":"8056c2e21c000001"}}""")))
+        assertTrue(violations(file("""{"id":"x","name":"x","protocol":"zerotier"}""")).isNotEmpty())
+        assertTrue(violations(file("""{"id":"x","name":"x","protocol":"zerotier","zerotier":{"networkId":"8056c2e21c"}}""")).isNotEmpty())
     }
 
     @Test

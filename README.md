@@ -1,9 +1,9 @@
 # Pathfinder VPN
 
 An Android VPN client for WireGuard, OpenVPN, IPsec/IKEv2, SSL VPN (AnyConnect, Fortinet,
-GlobalProtect, Pulse, F5, Array) and NetBird and Tailscale (or Headscale) mesh networks, built so it can be provisioned and locked down by an MDM.
+GlobalProtect, Pulse, F5, Array) and NetBird, Tailscale (or Headscale) and ZeroTier mesh networks, built so it can be provisioned and locked down by an MDM.
 
-- **Six protocols, one app.** Every engine runs inside the app's own VPN service, so the kill
+- **Seven protocols, one app.** Every engine runs inside the app's own VPN service, so the kill
   switch and split tunneling work the same for all of them, and ad blocking and the firewall for
   all but the mesh VPNs (NetBird, Tailscale).
 - **Failover groups.** Try several profiles in order, with health checks and optional fail-back.

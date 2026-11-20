@@ -27,6 +27,7 @@ import com.example.pathfinder_vpn.core.model.supportsTransport
 import com.example.pathfinder_vpn.core.model.transportProblem
 import com.example.pathfinder_vpn.core.model.nameKey
 import com.example.pathfinder_vpn.core.model.resolveTarget
+import com.example.pathfinder_vpn.core.model.ZerotierIds
 import java.io.ByteArrayInputStream
 import java.security.KeyStore
 import java.time.Instant
@@ -265,6 +266,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             "sslvpn".takeIf { dto.sslvpn != null },
             "netbird".takeIf { dto.netbird != null },
             "tailscale".takeIf { dto.tailscale != null },
+            "zerotier".takeIf { dto.zerotier != null },
         )
         blocks.firstOrNull { it != dto.protocol.key }?.let { fail("has '$it' settings but 'protocol' is \"${dto.protocol.key}\"") }
 
@@ -296,6 +298,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             ProtocolDto.NETBIRD -> netbird(dto.netbird ?: NetbirdDto(), secret)
             // Nothing set: Tailscale, with a browser sign-in.
             ProtocolDto.TAILSCALE -> tailscale(dto.tailscale ?: TailscaleDto(), secret)
+            ProtocolDto.ZEROTIER -> zerotier(dto.zerotier ?: fail("a zerotier profile needs a 'zerotier' block with its networkId"))
         }
         network.transport?.let { transport ->
             if (!dto.protocol.model.supportsTransport()) fail("network.transport: ${dto.protocol.model.label()} can't go over a WebSocket")
@@ -451,6 +454,21 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             controlUrl = url ?: ProtocolSettings.Tailscale.DEFAULT_CONTROL_URL,
             authKeyRef = key?.let(secret),
             deviceName = name,
+        )
+    }
+
+    private fun zerotier(dto: ZerotierDto): ProtocolSettings.Zerotier {
+        val id = dto.networkId?.let(ZerotierIds::networkId) ?: fail("zerotier.networkId must be 16 hex digits, e.g. \"8056c2e21c000001\"")
+        dto.moons.firstOrNull { ZerotierIds.moon(it) == null }?.let { fail("zerotier.moons: '$it' is not a world id (10 or 16 hex digits), optionally followed by :seed") }
+        val planet = dto.planet?.filterNot(Char::isWhitespace)?.takeIf { it.isNotEmpty() }
+        if (planet != null && ZerotierIds.planet(planet) == null) fail("zerotier.planet must be a Base64 planet file")
+        return ProtocolSettings.Zerotier(
+            networkId = id,
+            allowDefault = dto.allowDefault,
+            allowGlobal = dto.allowGlobal,
+            allowDns = dto.allowDns,
+            planet = planet,
+            moons = dto.moons.map { it.trim().lowercase() },
         )
     }
 

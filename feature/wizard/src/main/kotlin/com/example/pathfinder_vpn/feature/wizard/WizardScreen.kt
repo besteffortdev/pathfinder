@@ -159,6 +159,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                         onCancelSignIn = viewModel::cancelMeshSignIn,
                         onNext = viewModel::submitMesh,
                     )
+                } else if (state.protocol == Protocol.ZEROTIER) {
+                    ZerotierStep(state.zerotier, viewModel::updateZerotier, viewModel::submitZerotier)
                 } else if (state.protocol == Protocol.SSL_VPN) {
                     SslVpnStep(state.sslVpn, viewModel::updateSslVpn, { sslCertPicker.launch(arrayOf("application/x-pkcs12", "application/octet-stream")) }, viewModel::submitSslVpn)
                 } else if (state.protocol == Protocol.IKEV2) {
@@ -215,13 +217,14 @@ private fun ProtocolStep(policy: ManagedPolicy, onPick: (Protocol) -> Unit) {
         return
     }
     Text(stringResource(R.string.wizard_which_kind_of_vpn))
-    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE)) {
+    for (protocol in listOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE, Protocol.ZEROTIER)) {
         val allowed = policy.allows(protocol)
         val label = when (protocol) {
             Protocol.IKEV2 -> stringResource(R.string.wizard_ipsec_ikev2)
             Protocol.SSL_VPN -> stringResource(R.string.wizard_ssl_vpn_anyconnect_fortinet_globalprotect)
             Protocol.NETBIRD -> stringResource(R.string.wizard_netbird_mesh_network)
             Protocol.TAILSCALE -> stringResource(R.string.wizard_tailscale_mesh_network_headscale)
+            Protocol.ZEROTIER -> stringResource(R.string.wizard_zt_label)
             else -> protocol.label()
         }
         Button(onClick = { onPick(protocol) }, enabled = allowed, modifier = Modifier.fillMaxWidth()) {

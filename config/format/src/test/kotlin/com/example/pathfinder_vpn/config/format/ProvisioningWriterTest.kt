@@ -168,6 +168,19 @@ class ProvisioningWriterTest {
     }
 
     @Test
+    fun `a zerotier profile round-trips and notes that the device must be authorized`() {
+        val planet = Base64.getEncoder().encodeToString(ByteArray(100) { it.toByte() })
+        val zt = profile("zt", Protocol.ZEROTIER, ProtocolSettings.Zerotier("8056c2e21c000001", allowDefault = true, allowDns = false, planet = planet, moons = listOf("deadbeef00")))
+        val file = ProvisioningWriter.write(ExportContent(profiles = listOf(zt)), secrets::get)
+        val back = parse(file.text).profiles.single().profile
+        assertEquals(zt.settings, back.settings)
+        assertTrue(file.notes.any { "authorize" in it }, file.notes.toString())
+        val schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+            .getSchema(File("schema/vpn-provisioning.schema.json").readText())
+        assertEquals(emptySet<Any>(), schema.validate(ObjectMapper().readTree(file.text)))
+    }
+
+    @Test
     fun `a group whose profiles were all left out is not written`() {
         val only = ExportContent(profiles = emptyList(), groups = listOf(group), defaultTarget = ConnectTarget.Group("auto"))
         val parsed = parse(ProvisioningWriter.write(only, secrets::get).text)

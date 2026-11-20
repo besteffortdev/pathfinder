@@ -35,6 +35,9 @@ openconnectSha256 = "5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc3009
 # GitLab tag archive (the release is .tar.xz only, which Gradle cannot extract); same files as the release.
 libxml2 = "2.15.4"
 libxml2Sha256 = "a569ee9c59eabb197a0d5047046d757ee14c86fb2d4a734555b633cb5584ad25"
+# ZeroTier One (tunnel/zerotier): the core only (node/, osdep/OSUtils, MPL-2.0), from the GitHub tag archive.
+zerotier = "1.16.2"
+zerotierSha256 = "2c607f573c6e38815433af289d364a689a203b18b51125f06c4472014d0657f0"
 # Go toolchain for libgojni (wireguard-go + NetBird, tunnel/golib/src/main/go; their versions are in its
 # go.mod). Hashes from https://go.dev/dl/, one per build-machine platform.
 go = "1.27.4"

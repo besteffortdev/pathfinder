@@ -148,7 +148,7 @@
       "properties": {
         "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Unique among profiles and groups, ignoring case: a later item with a used name is left out." },
-        "protocol": { "enum": ["wireguard", "openvpn", "ikev2", "sslvpn", "netbird", "tailscale"] },
+        "protocol": { "enum": ["wireguard", "openvpn", "ikev2", "sslvpn", "netbird", "tailscale", "zerotier"] },
         "locked": { "type": "boolean", "default": true, "description": "When true the user cannot delete the profile." },
         "network": { "$ref": "#/$defs/network" },
         "wireguardConf": { "type": "string", "description": "A complete wg-quick configuration." },
@@ -157,35 +157,40 @@
         "ikev2": { "$ref": "#/$defs/ikev2" },
         "sslvpn": { "$ref": "#/$defs/sslvpn" },
         "netbird": { "$ref": "#/$defs/netbird" },
-        "tailscale": { "$ref": "#/$defs/tailscale" }
+        "tailscale": { "$ref": "#/$defs/tailscale" },
+        "zerotier": { "$ref": "#/$defs/zerotier" }
       },
       "allOf": [
         {
           "if": { "properties": { "protocol": { "const": "wireguard" } } },
           "then": {
             "oneOf": [{ "required": ["wireguardConf"] }, { "required": ["wireguard"] }],
-            "properties": { "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false }
+            "properties": { "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false, "zerotier": false }
           }
         },
         {
           "if": { "properties": { "protocol": { "const": "openvpn" } } },
-          "then": { "required": ["openvpn"], "properties": { "wireguardConf": false, "wireguard": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false } }
+          "then": { "required": ["openvpn"], "properties": { "wireguardConf": false, "wireguard": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false, "zerotier": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "ikev2" } } },
-          "then": { "required": ["ikev2"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "sslvpn": false, "netbird": false, "tailscale": false } }
+          "then": { "required": ["ikev2"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "sslvpn": false, "netbird": false, "tailscale": false, "zerotier": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "sslvpn" } } },
-          "then": { "required": ["sslvpn"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "netbird": false, "tailscale": false } }
+          "then": { "required": ["sslvpn"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "netbird": false, "tailscale": false, "zerotier": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "netbird" } } },
-          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "tailscale": false } }
+          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "tailscale": false, "zerotier": false } }
         },
         {
           "if": { "properties": { "protocol": { "const": "tailscale" } } },
-          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false } }
+          "then": { "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false, "zerotier": false } }
+        },
+        {
+          "if": { "properties": { "protocol": { "const": "zerotier" } } },
+          "then": { "required": ["zerotier"], "properties": { "wireguardConf": false, "wireguard": false, "openvpn": false, "ikev2": false, "sslvpn": false, "netbird": false, "tailscale": false } }
         }
       ]
     },
@@ -355,6 +360,20 @@
         "controlUrl": { "type": "string", "pattern": "^https?://[^\\s/]+", "description": "Headscale or another control server, e.g. https://headscale.example.com. Default: https://controlplane.tailscale.com" },
         "authKey": { "type": "string", "pattern": "^\\S+$", "description": "Pre-authorized auth key (tskey-auth-..., or a Headscale pre-auth key): logs the device in without a browser sign-in" },
         "deviceName": { "type": "string", "minLength": 1, "maxLength": 63, "description": "Machine name in the admin console (default: the phone's name)" }
+      }
+    },
+    "zerotier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["networkId"],
+      "description": "A ZeroTier network. The device gets its own identity on first connect; authorize it in the network's controller.",
+      "properties": {
+        "networkId": { "type": "string", "pattern": "^[0-9a-fA-F]{16}$", "description": "16 hex digits, e.g. 8056c2e21c000001" },
+        "allowDefault": { "type": "boolean", "default": false, "description": "Accept a default route from the network (all traffic through it)" },
+        "allowGlobal": { "type": "boolean", "default": false, "description": "Accept addresses and routes in public IP space" },
+        "allowDns": { "type": "boolean", "default": true, "description": "Use the DNS servers and search domain the network pushes" },
+        "planet": { "type": "string", "description": "Custom planet file (your own root servers), Base64" },
+        "moons": { "type": "array", "items": { "type": "string", "pattern": "^[0-9a-fA-F]{10}([0-9a-fA-F]{6})?(:[0-9a-fA-F]{10}([0-9a-fA-F]{6})?)?$" }, "description": "Moons to orbit: world id, optionally :seed (the moon's root server address)" }
       }
     }
   }

@@ -155,4 +155,21 @@
     <string name="wizard_org_no_adding">Your organization does not allow adding this profile</string>
     <string name="wizard_org_no_changing">Your organization does not allow changing this profile</string>
     <string name="wizard_none">none</string>
+    <string name="wizard_zt_label">ZeroTier (mesh network)</string>
+    <string name="wizard_zt_network">Network</string>
+    <string name="wizard_zt_network_id">Network ID (16 hex digits)</string>
+    <string name="wizard_zt_authorize_hint">The network\'s admin authorizes this device after the first connection. Its device ID is shown then, and under ⋮ → Device ID on the home screen.</string>
+    <string name="wizard_zt_allow_default">Send all traffic through the network</string>
+    <string name="wizard_zt_allow_default_hint">Accept a default route if the network pushes one (exit node).</string>
+    <string name="wizard_zt_allow_dns">Use the network\'s DNS</string>
+    <string name="wizard_zt_allow_dns_hint">The DNS servers and search domain set in the network\'s controller.</string>
+    <string name="wizard_zt_allow_global">Allow public addresses and routes</string>
+    <string name="wizard_zt_allow_global_hint">Accept addresses and routes outside private IP ranges.</string>
+    <string name="wizard_zt_moons">Moons (optional, one per line: world ID or world ID:seed)</string>
+    <string name="wizard_zt_planet">Custom planet file (optional, Base64)</string>
+    <string name="wizard_zt_advanced_hint">For self-hosted root servers only. Leave both empty to use ZeroTier\'s.</string>
+    <string name="wizard_zt_enter_network_id">Enter the network ID</string>
+    <string name="wizard_zt_network_id_format">The network ID must be 16 hex digits, e.g. 8056c2e21c000001</string>
+    <string name="wizard_zt_planet_format">The planet must be a Base64 planet file</string>
+    <string name="wizard_zt_moon_format">A moon must be a world ID (10 or 16 hex digits), optionally followed by :seed</string>
 </resources>

@@ -32,6 +32,7 @@
         <item>SSL VPN</item>
         <item>NetBird</item>
         <item>Tailscale</item>
+        <item>ZeroTier</item>
     </string-array>
     <string-array name="mc_protocol_values" translatable="false">
         <item>wireguard</item>
@@ -40,6 +41,7 @@
         <item>sslvpn</item>
         <item>netbird</item>
         <item>tailscale</item>
+        <item>zerotier</item>
     </string-array>
     <string-array name="mc_theme_entries">
         <item>Let the user choose</item>

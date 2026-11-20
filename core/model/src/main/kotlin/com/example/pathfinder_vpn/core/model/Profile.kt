@@ -4,7 +4,7 @@ import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN, NETBIRD, TAILSCALE }
+enum class Protocol { WIREGUARD, OPENVPN, IKEV2, SSL_VPN, NETBIRD, TAILSCALE, ZEROTIER }
 
 /** Display name. */
 fun Protocol.label() = when (this) {
@@ -14,6 +14,7 @@ fun Protocol.label() = when (this) {
     Protocol.SSL_VPN -> "SSL VPN"
     Protocol.NETBIRD -> "NetBird"
     Protocol.TAILSCALE -> "Tailscale"
+    Protocol.ZEROTIER -> "ZeroTier"
 }
 
 enum class ProfileSource { USER, FILE_IMPORT, MANAGED_CONFIG }
@@ -197,6 +198,28 @@ sealed interface ProtocolSettings {
             const val DEFAULT_CONTROL_URL = "https://controlplane.tailscale.com"
         }
     }
+
+    /**
+     * A ZeroTier virtual network (design 6.6): addresses, routes and DNS come from the network's
+     * controller (ZeroTier Central or a self-hosted one), which must authorize this device. The
+     * device identity is kept in the app (EngineFiles), not here: it has no secrets.
+     */
+    @Serializable
+    @SerialName("zerotier")
+    data class Zerotier(
+        /** 16 hex digits. */
+        val networkId: String,
+        /** Accept a default route (0.0.0.0/0, ::/0) from the network: all traffic through it. */
+        val allowDefault: Boolean = false,
+        /** Accept addresses and routes in public IP space, not only private ranges. */
+        val allowGlobal: Boolean = false,
+        /** Use the network's DNS servers and search domain. */
+        val allowDns: Boolean = true,
+        /** A custom planet (root servers) file, Base64; null: ZeroTier's own roots. */
+        val planet: String? = null,
+        /** Moons to orbit: their world id (10 or 16 hex digits), optionally ":seed". */
+        val moons: List<String> = emptyList(),
+    ) : ProtocolSettings
 }
 
 /** The same settings with every secret reference replaced by [map] (e.g. to copies of the secrets). */
@@ -219,6 +242,7 @@ fun ProtocolSettings.mapSecretRefs(map: (SecretRef) -> SecretRef): ProtocolSetti
     )
     is ProtocolSettings.Netbird -> copy(setupKeyRef = setupKeyRef?.let(map))
     is ProtocolSettings.Tailscale -> copy(authKeyRef = authKeyRef?.let(map))
+    is ProtocolSettings.Zerotier -> this
     is ProtocolSettings.Ikev2 -> copy(
         auth = when (val auth = auth) {
             is ProtocolSettings.Ikev2.Auth.Psk -> auth.copy(pskRef = map(auth.pskRef))
@@ -272,6 +296,7 @@ fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
     is ProtocolSettings.SslVpn -> listOfNotNull(usernameRef, passwordRef, clientPkcs12Ref, clientPkcs12PasswordRef)
     is ProtocolSettings.Netbird -> listOfNotNull(setupKeyRef)
     is ProtocolSettings.Tailscale -> listOfNotNull(authKeyRef)
+    is ProtocolSettings.Zerotier -> emptyList()
     is ProtocolSettings.Ikev2 -> when (val auth = auth) {
         is ProtocolSettings.Ikev2.Auth.Psk -> listOf(auth.pskRef)
         is ProtocolSettings.Ikev2.Auth.EapMschapv2 -> listOf(auth.passwordRef)

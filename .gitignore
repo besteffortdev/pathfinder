@@ -20,5 +20,7 @@ local.properties
 # fetched by :tunnel:openconnect:prepareOpenconnect
 /third_party/openconnect/
 /third_party/libxml2/
+# fetched by :tunnel:zerotier:prepareZerotier
+/third_party/zerotier/
 /third_party/go/
 /third_party/.gocache/

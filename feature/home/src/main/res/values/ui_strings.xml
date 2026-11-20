@@ -128,4 +128,9 @@
     <string name="home_relay_box_error">Last relay error: %1$s</string>
     <string name="home_relay_box_refused">Refused %1$d connections from other apps</string>
     <string name="home_relay_not_in_format">This format can\'t hold the WebSocket relay. The provisioning file keeps it.</string>
+    <string name="home_device_id">Device ID</string>
+    <string name="home_device_id_hint">The network\'s admin authorizes this ID in the %1$s controller (ZeroTier Central: Members). Each profile is its own device.</string>
+    <string name="home_device_id_failed">Could not read the device ID: %1$s</string>
+    <string name="home_copy">Copy</string>
+    <string name="home_close">Close</string>
 </resources>

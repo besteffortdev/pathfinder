@@ -70,6 +70,12 @@
         "name": "Lab tailnet",
         "protocol": "tailscale",
         "tailscale": { "controlUrl": "https://headscale.example.com", "authKey": "0123456789abcdef0123456789abcdef0123456789abcdef", "deviceName": "field-phone" }
+      },
+      {
+        "id": "zt-office",
+        "name": "Office ZeroTier",
+        "protocol": "zerotier",
+        "zerotier": { "networkId": "8056c2e21c000001", "allowDefault": false, "allowDns": true, "moons": ["deadbeef00"] }
       }
     ],
     "failoverGroups": [

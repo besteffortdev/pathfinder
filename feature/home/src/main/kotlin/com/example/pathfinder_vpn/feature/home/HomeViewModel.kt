@@ -23,6 +23,7 @@ import com.example.pathfinder_vpn.core.model.withoutJoinKey
 import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
+import com.example.pathfinder_vpn.core.model.Protocol
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.Transport
 import com.example.pathfinder_vpn.core.model.TunnelState
@@ -41,6 +42,7 @@ import com.example.pathfinder_vpn.tunnel.api.RelayStatusSource
 import kotlin.coroutines.cancellation.CancellationException
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.api.EngineFiles
+import com.example.pathfinder_vpn.tunnel.api.DeviceIdentity
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
 import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatusSource
@@ -107,6 +109,7 @@ class HomeViewModel @Inject constructor(
     healthSource: HealthStatusSource,
     private val relays: RelayFactory,
     relayStatus: RelayStatusSource,
+    private val identities: Map<Protocol, @JvmSuppressWildcards DeviceIdentity>,
 ) : ViewModel() {
     /** The connected profile's checks, for the box under the graph. */
     val health: StateFlow<HealthStatus?> = healthSource.status
@@ -251,6 +254,18 @@ class HomeViewModel @Inject constructor(
             profiles.upsert(profile.copy(settings = updated, updatedAt = Instant.now()))
             old.filterNotNull().forEach { secrets.delete(it) }
         }
+    }
+
+    /** Whether [profile]'s protocol has a device ID to show (ZeroTier: the admin authorizes it). */
+    fun hasDeviceId(profile: Profile) = profile.protocol in identities
+
+    /** [profile]'s device ID, its identity created now when it has never connected. */
+    suspend fun deviceId(profile: Profile): Result<String> = try {
+        Result.success(identities.getValue(profile.protocol).deviceId(profile.id))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
     /** See [HomeUiState.canBrowserSignIn]: drops the join key, forgets the identity and connects, which opens the sign-in page. */

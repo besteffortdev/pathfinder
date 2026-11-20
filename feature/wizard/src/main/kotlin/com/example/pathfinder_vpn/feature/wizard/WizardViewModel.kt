@@ -98,6 +98,7 @@ data class WizardUiState(
     val ovpn: OvpnForm? = null,
     val ikev2: Ikev2Form = Ikev2Form(),
     val sslVpn: SslVpnForm = SslVpnForm(),
+    val zerotier: ZerotierForm = ZerotierForm(),
     val mesh: MeshForm = MeshForm(),
     val meshSignIn: MeshSignInState = MeshSignInState.Idle,
     val name: String = "",
@@ -232,6 +233,7 @@ class WizardViewModel @Inject constructor(
                 step = WizardStep.MANUAL,
                 mesh = MeshForm.from(s, s.joinKeyRef?.let(values::getValue))!!,
             )
+            is ProtocolSettings.Zerotier -> base.copy(step = WizardStep.MANUAL, zerotier = ZerotierForm.from(s))
             is ProtocolSettings.SslVpn -> base.copy(
                 step = WizardStep.MANUAL,
                 sslVpn = SslVpnForm(
@@ -391,6 +393,19 @@ class WizardViewModel @Inject constructor(
         pendingIdentity?.let { (engine, token) -> EngineFiles.discard(context, engine, token) }
     }
 
+    fun updateZerotier(transform: (ZerotierForm) -> ZerotierForm) {
+        uiState = uiState.copy(zerotier = transform(uiState.zerotier))
+    }
+
+    fun submitZerotier() {
+        val form = uiState.zerotier
+        form.missing?.let {
+            uiState = uiState.copy(error = it)
+            return
+        }
+        uiState = uiState.copy(step = WizardStep.NAME, name = uiState.name.ifBlank { form.suggestedName }, error = null)
+    }
+
     fun submitSslVpn() {
         val form = uiState.sslVpn
         form.missing?.let {
@@ -471,9 +486,10 @@ class WizardViewModel @Inject constructor(
         val conf = state.conf.takeIf { state.protocol == Protocol.WIREGUARD }
         val ikev2 = state.ikev2.takeIf { state.protocol == Protocol.IKEV2 }
         val sslVpn = state.sslVpn.takeIf { state.protocol == Protocol.SSL_VPN }
+        val zerotier = state.zerotier.takeIf { state.protocol == Protocol.ZEROTIER }
         val mesh = state.mesh.takeIf { it.mesh.protocol == state.protocol }
-        if (form == null && conf == null && ikev2 == null && sslVpn == null && mesh == null) return
-        (form?.missing ?: ikev2?.missing ?: sslVpn?.missing ?: mesh?.missing)?.let {
+        if (form == null && conf == null && ikev2 == null && sslVpn == null && mesh == null && zerotier == null) return
+        (form?.missing ?: ikev2?.missing ?: sslVpn?.missing ?: mesh?.missing ?: zerotier?.missing)?.let {
             uiState = state.copy(error = it)
             return
         }
@@ -497,7 +513,8 @@ class WizardViewModel @Inject constructor(
                     uiState = uiState.copy(saving = false, error = appString(R.string.wizard_name_taken, name))
                     return@launch
                 }
-                val created =form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: mesh?.toProfile(name) ?: conf!!.toProfile(name)
+                val created = form?.toProfile(name) ?: ikev2?.toProfile(name) ?: sslVpn?.toProfile(name) ?: mesh?.toProfile(name)
+                    ?: zerotier?.toProfile(name) ?: conf!!.toProfile(name)
                 val profile = if (original == null) created else created.copy(
                     id = original.id,
                     source = original.source,
@@ -590,6 +607,17 @@ class WizardViewModel @Inject constructor(
         updatedAt = Instant.now(),
     )
 
+    private fun ZerotierForm.toProfile(name: String) = Profile(
+        id = UUID.randomUUID().toString(),
+        name = name,
+        protocol = Protocol.ZEROTIER,
+        source = ProfileSource.USER,
+        locked = false,
+        network = NetworkOptions(),
+        settings = toSettings(),
+        updatedAt = Instant.now(),
+    )
+
     private suspend fun SslVpnForm.toProfile(name: String) = Profile(
         id = UUID.randomUUID().toString(),
         name = name,
@@ -658,10 +686,10 @@ class WizardViewModel @Inject constructor(
 
 private fun TunnelState.isIdle() = this is TunnelState.Disconnected || this is TunnelState.Error
 
-private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE)
+private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE, Protocol.ZEROTIER)
 
 /** No profile file to import: the wizard goes straight to the form. */
-private val Protocol.formOnly get() = this == Protocol.SSL_VPN || Mesh.of(this) != null
+private val Protocol.formOnly get() = this == Protocol.SSL_VPN || this == Protocol.ZEROTIER || Mesh.of(this) != null
 
 /** PEM text and subject of the first certificate in a PEM or DER file. */
 private fun toPem(bytes: ByteArray): Pair<String, String> {

@@ -120,6 +120,27 @@ at a time. When the login expires, the next connection asks you to sign in again
 logs are never sent to Tailscale, and files sent with Taildrop are refused. Firewall and ad
 blocking don't apply to Tailscale connections, as for NetBird.
 
+### ZeroTier (mesh network)
+
+Joins this phone to a [ZeroTier](https://www.zerotier.com) network, managed in ZeroTier Central
+or a self-hosted controller. The phone reaches the other members directly or through ZeroTier's
+roots, and the routes the network pushes.
+
+| Field | Notes |
+|---|---|
+| Network ID | The network's 16 hex digits, e.g. `8056c2e21c000001`. |
+| Send all traffic through the network | Accept a default route if the network has one (an exit node). Off by default. |
+| Use the network's DNS | The DNS servers and search domain set in the controller. On by default. |
+| Advanced: Allow public addresses and routes | Accept addresses and routes outside private IP ranges. |
+| Advanced: Moons, custom planet file | Only for self-hosted root servers. |
+
+Each profile is its own ZeroTier device with its own identity, kept in the app and removed with
+the profile. On a private network the first connection fails with "Device … is not authorized":
+the admin authorizes that ID in the controller (ZeroTier Central: Members), then connect again.
+Home's ⋮ → **Device ID** shows the ID at any time, with **Copy**, even before the first
+connection. Unlike NetBird and Tailscale, firewall and ad blocking work on ZeroTier connections.
+Not supported yet: SSO-authenticated networks.
+
 ## The profile menu (⋮)
 
 Each row on Home has a **⋮** menu. Options depend on the profile:
@@ -132,6 +153,7 @@ Each row on Home has a **⋮** menu. Options depend on the profile:
 | **WebSocket relay** | WireGuard, OpenVPN and IKEv2: reach the server through a WebSocket to a [wstunnel](https://github.com/erebe/wstunnel) server, for networks that only let web traffic through. Enter the server URL (`wss://host/prefix`, the path being the server's prefix), and the target only when the wstunnel server must connect somewhere other than this profile's server. Optional: the TLS name behind a CDN, a server key pin, a user name and password (wstunnel's `--http-upgrade-credentials`, kept in secure storage) and extra headers, one `Name: value` per line. **Test** opens one WebSocket and says whether the server accepted it (for UDP the server can't tell whether the VPN server answers). The row then reads "via WebSocket", and while connected Home shows the relay under the health checks with its reconnects and last error; the connection history notes when it starts and, if it had trouble, when it ends. **Remove** connects directly again. Slower than a direct connection, so best as a fallback in a failover group. Details in [the provisioning file](provisioning-file.md#networktransport-through-a-websocket-relay). Not available while a VPN is connected or for managed profiles. |
 | **Sign-in details** | User name and password for OpenVPN and SSL VPN. |
 | **Sign in with browser** | NetBird and Tailscale: the phone leaves the network and joins again with your account, through the browser. Removes the setup or auth key from the profile and connects. The dashboard or admin console then lists the phone as a new device; remove the old one there. Not offered for a provisioned profile with a key. |
+| **Device ID** | ZeroTier: the ID the network's admin authorizes, with **Copy**. |
 | **Certificate** | Pick the client certificate from Android's credential store. |
 | **Export** | Share the profile as a file: a WireGuard `.conf` or QR code, an OpenVPN `.ovpn`, a strongSwan `.sswan` (not for pre-shared keys), or a provisioning file (`.vpnconf.json`, optionally password-protected) for any protocol. Passwords are left out unless you tick **Include the user name and password**; private keys are always in the file, so treat it as secret. Not available for managed profiles. |
 | **Disable / Enable** | A disabled profile is dimmed and never connects, including from groups, widgets and the tile. |

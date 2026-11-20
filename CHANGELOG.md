@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.0 (2026-11-20)
+
+### Added
+- **ZeroTier**: a new protocol in the wizard (Add → ZeroTier). Enter the 16-digit network ID;
+  "Send all traffic through the network" (off by default) accepts the network's default route,
+  "Use the network's DNS" (on) its DNS servers. Advanced settings accept public routes, moons
+  and a custom planet (your own root servers). Built on the open-source ZeroTier One core.
+- Home → ⋮ **Device ID** on a ZeroTier profile shows the ID the network admin authorizes
+  (ZeroTier Central: Members), with Copy, even before the first connection. On a private
+  network the first connection stops with "not authorized" and the same ID.
+- The firewall and ad blocking work on ZeroTier connections.
+- Provisioning files and managed payloads take a `zerotier` block (`networkId`, `allowDefault`,
+  `allowGlobal`, `allowDns`, `planet`, `moons`), and `allowed_protocols` accepts `zerotier`.
+  Exports keep it; the other device joins as a new member to authorize. SSO-protected networks
+  aren't supported yet.
+
 ## 1.12.0 (2026-11-20)
 
 ### Added

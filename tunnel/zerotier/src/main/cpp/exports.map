@@ -1,0 +1,7 @@
+{
+    global:
+        JNI_OnLoad;
+        Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_*;
+    local:
+        *;
+};

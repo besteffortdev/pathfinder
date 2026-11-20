@@ -160,6 +160,8 @@ class DiagnosticsCollector @Inject constructor(
             is ProtocolSettings.SslVpn -> "${s.flavor} ${s.server}"
             is ProtocolSettings.Netbird -> "${s.managementUrl}, setup key ${if (s.setupKeyRef != null) "yes" else "no"}"
             is ProtocolSettings.Tailscale -> "${s.controlUrl}, auth key ${if (s.authKeyRef != null) "yes" else "no"}"
+            is ProtocolSettings.Zerotier -> "network ${s.networkId}, default route ${s.allowDefault}, global ${s.allowGlobal}, DNS ${s.allowDns}, " +
+                "${if (s.planet != null) "custom planet" else "default planet"}, ${s.moons.size} moons"
         }
         val flags = listOfNotNull(source.name, "locked".takeIf { locked }, "disabled".takeIf { !enabled }).joinToString()
         // The URL's path may be the relay server's secret: scheme and host only.

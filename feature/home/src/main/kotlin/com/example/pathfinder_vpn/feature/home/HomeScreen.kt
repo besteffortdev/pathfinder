@@ -141,6 +141,7 @@ fun HomeScreen(
     var exporting by remember { mutableStateOf<Profile?>(null) }
     var relay by remember { mutableStateOf<Profile?>(null) }
     var browserSignIn by remember { mutableStateOf<Profile?>(null) }
+    var deviceId by remember { mutableStateOf<Profile?>(null) }
     var qrCode by remember { mutableStateOf<Pair<String, String>?>(null) }
     val exportMessage by viewModel.exportMessage.collectAsStateWithLifecycle()
     val savePicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
@@ -298,6 +299,7 @@ fun HomeScreen(
                         (stringResource(R.string.home_relay_menu) to { relay = profile }).takeIf { state.canEdit(profile) && profile.protocol.supportsTransport() },
                         (stringResource(R.string.home_sign_in_details) to { signIn = profile }).takeIf { profile.asksSignIn },
                         (stringResource(R.string.home_sign_in_with_browser_2) to { browserSignIn = profile }).takeIf { state.canBrowserSignIn(profile) },
+                        (stringResource(R.string.home_device_id) to { deviceId = profile }).takeIf { viewModel.hasDeviceId(profile) },
                         (stringResource(R.string.home_export_2) to { exporting = profile }).takeIf { ProfileFormats.available(profile).isNotEmpty() },
                         (stringResource(R.string.home_certificate) to { chooseCertificate(profile) }).takeIf { profile.usesKeyChain },
                         ((if (profile.enabled) stringResource(R.string.home_disable) else stringResource(R.string.home_enable)) to { viewModel.setEnabled(listOf(profile.id), !profile.enabled) })
@@ -321,6 +323,7 @@ fun HomeScreen(
         is Profile -> ConfirmDelete(item.name, stringResource(R.string.home_the_profile_and_its_keys_are), { viewModel.delete(item) }) { pendingDelete = null }
         is FailoverGroup -> ConfirmDelete(item.name, stringResource(R.string.home_its_profiles_stay), { viewModel.delete(item) }) { pendingDelete = null }
     }
+    deviceId?.let { profile -> DeviceIdDialog(profile, viewModel::deviceId) { deviceId = null } }
     browserSignIn?.let { profile ->
         BrowserSignInDialog(profile, onConfirm = { viewModel.browserSignIn(profile) }) { browserSignIn = null }
     }
