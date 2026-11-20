@@ -14,6 +14,7 @@ import com.example.pathfinder_vpn.core.model.DnsFilterSettings
 import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.ImportRecord
 import com.example.pathfinder_vpn.core.model.ImportStatus
+import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.Protocol
@@ -141,7 +142,7 @@ class ImportPipeline @Inject internal constructor(
         if (gone.isEmpty() && goneGroups.isEmpty() && goneRules == 0) return@withLock null
         profiles.applyImport(emptyList(), gone.map { it.id })
         groups.applyImport(emptyList(), goneGroups.map { it.id })
-        gone.flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
+        gone.flatMap { it.secretRefs() }.forEach { secrets.delete(it) }
         reconnectIfAffected(emptySet(), gone.map { it.id }.toSet(), emptySet(), goneGroups.map { it.id }.toSet())
         history.add(
             ImportRecord(
@@ -219,8 +220,8 @@ class ImportPipeline @Inject internal constructor(
             return base.copy(errors = errors + "The profiles could not be saved: ${e.message}", warnings = warnings)
         }
         // The replaced and removed profiles' old secrets are no longer referenced (except kept credentials).
-        val stillUsed = changed.flatMap { it.profile.settings.secretRefs() }.toSet()
-        (changed.mapNotNull { existing[it.profile.id] } + removed).flatMap { it.settings.secretRefs() }
+        val stillUsed = changed.flatMap { it.profile.secretRefs() }.toSet()
+        (changed.mapNotNull { existing[it.profile.id] } + removed).flatMap { it.secretRefs() }
             .filter { it !in stillUsed }
             .forEach { secrets.delete(it) }
 
@@ -282,10 +283,12 @@ class ImportPipeline @Inject internal constructor(
     /** Same profile and same secret values: skip it, so an active tunnel is not restarted for nothing. */
     private suspend fun sameAs(old: Profile, draft: ProfileDraft): Boolean {
         val new = draft.profile
-        if (old.copy(settings = new.settings, updatedAt = new.updatedAt) != new) return false
-        val oldValues = old.settings.secretRefs().associateWith { secrets.get(it) ?: return false }
+        if (old.copy(settings = new.settings, network = new.network, updatedAt = new.updatedAt) != new) return false
+        val oldValues = old.secretRefs().associateWith { secrets.get(it) ?: return false }
         // Kept credentials (keepUserCredentials) carry the old refs.
-        return old.settings.withSecrets(oldValues) == new.settings.withSecrets(oldValues + draft.secrets)
+        val values = oldValues + draft.secrets
+        return old.settings.withSecrets(oldValues) == new.settings.withSecrets(values) &&
+            old.network.withSecrets(oldValues) == new.network.withSecrets(values)
     }
 
     /**
@@ -334,7 +337,14 @@ private fun ProfileSource.rank() = when (this) {
 
 /** The settings as JSON with every secret ref replaced by its value. Refs are UUIDs, so no false hits. */
 private fun ProtocolSettings.withSecrets(values: Map<SecretRef, String>): String =
-    values.entries.fold(Json.encodeToString(ProtocolSettings.serializer(), this)) { text, (ref, value) ->
+    withSecrets(Json.encodeToString(ProtocolSettings.serializer(), this), values)
+
+/** The network options likewise (the relay's credentials). */
+private fun NetworkOptions.withSecrets(values: Map<SecretRef, String>): String =
+    withSecrets(Json.encodeToString(NetworkOptions.serializer(), this), values)
+
+private fun withSecrets(json: String, values: Map<SecretRef, String>): String =
+    values.entries.fold(json) { text, (ref, value) ->
         text.replace("\"${ref.id}\"", Json.encodeToString(String.serializer(), value))
     }
 

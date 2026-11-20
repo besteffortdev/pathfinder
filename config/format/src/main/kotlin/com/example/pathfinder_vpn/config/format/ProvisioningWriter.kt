@@ -11,6 +11,8 @@ import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
+import com.example.pathfinder_vpn.core.model.Transport
+import com.example.pathfinder_vpn.core.model.splitCredentials
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import kotlinx.serialization.json.Json
@@ -112,7 +114,7 @@ object ProvisioningWriter {
             name = profile.name,
             protocol = ProtocolDto.entries.first { it.model == profile.protocol },
             locked = false,
-            network = network(profile.network),
+            network = network(profile.network, ::value),
         )
         return when (val s = profile.settings) {
             is ProtocolSettings.WireGuard -> base.copy(
@@ -217,12 +219,22 @@ object ProvisioningWriter {
         }.also { if (!profile.enabled) notes += "Profile '${profile.name}' is disabled here but will be enabled on the other device" }
     }
 
-    private fun network(n: NetworkOptions): NetworkDto? {
+    private fun network(n: NetworkOptions, value: (SecretRef) -> String): NetworkDto? {
         val split = n.splitTunnel.takeIf { it != SplitTunnel() }?.let {
             SplitTunnelDto(AppModeDto.valueOf(it.appMode.name), it.packages, it.includedRoutes, it.excludedRoutes, it.allowLan)
         }
-        if (n.dnsServers.isEmpty() && n.searchDomains.isEmpty() && n.mtu == null && split == null) return null
-        return NetworkDto(n.dnsServers, n.searchDomains, n.mtu, split)
+        val transport = when (val t = n.transport) {
+            null -> null
+            is Transport.WebSocket -> {
+                val credentials = t.credentialsRef?.let { splitCredentials(value(it)) }
+                TransportDto(
+                    "websocket", t.url, t.target, TransportModeDto.valueOf(t.mode.name), t.sni, t.headers, t.serverCertPin, t.pingSec,
+                    username = credentials?.first, password = credentials?.second,
+                )
+            }
+        }
+        if (n.dnsServers.isEmpty() && n.searchDomains.isEmpty() && n.mtu == null && split == null && transport == null) return null
+        return NetworkDto(n.dnsServers, n.searchDomains, n.mtu, split, transport)
     }
 
     private fun group(group: FailoverGroup, members: List<String>): FailoverGroupDto {

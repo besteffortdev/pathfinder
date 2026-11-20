@@ -91,6 +91,8 @@ import com.example.pathfinder_vpn.core.model.joinKeyRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
 import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.label
+import com.example.pathfinder_vpn.core.model.supportsTransport
+import com.example.pathfinder_vpn.tunnel.api.Relay
 import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatus
 import com.example.pathfinder_vpn.tunnel.orchestrator.Throughput
 import kotlinx.coroutines.launch
@@ -109,6 +111,7 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val throughput by viewModel.throughput.collectAsStateWithLifecycle()
     val health by viewModel.health.collectAsStateWithLifecycle()
+    val relayNow by viewModel.relay.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Any?>(null) }
     // Bulk selection: null outside selection mode, else the checked profile ids.
@@ -136,6 +139,7 @@ fun HomeScreen(
     BackHandler(enabled = selection != null) { selection = null }
     var signIn by remember { mutableStateOf<Profile?>(null) }
     var exporting by remember { mutableStateOf<Profile?>(null) }
+    var relay by remember { mutableStateOf<Profile?>(null) }
     var browserSignIn by remember { mutableStateOf<Profile?>(null) }
     var qrCode by remember { mutableStateOf<Pair<String, String>?>(null) }
     val exportMessage by viewModel.exportMessage.collectAsStateWithLifecycle()
@@ -216,6 +220,7 @@ fun HomeScreen(
                     state,
                     throughput = throughput.takeIf { state.tunnel is TunnelState.Connected },
                     health = health,
+                    relay = relayNow,
                     onConnect = { VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect() },
                     onDisconnect = viewModel::disconnect,
                 )
@@ -290,6 +295,7 @@ fun HomeScreen(
                         (stringResource(R.string.home_edit) to { onEditProfile(profile.id) }).takeIf { state.canEdit(profile) },
                         (stringResource(R.string.home_clone) to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
                         stringResource(R.string.home_split_tunneling) to { onOpenSplitTunnel(profile.id) },
+                        (stringResource(R.string.home_relay_menu) to { relay = profile }).takeIf { state.canEdit(profile) && profile.protocol.supportsTransport() },
                         (stringResource(R.string.home_sign_in_details) to { signIn = profile }).takeIf { profile.asksSignIn },
                         (stringResource(R.string.home_sign_in_with_browser_2) to { browserSignIn = profile }).takeIf { state.canBrowserSignIn(profile) },
                         (stringResource(R.string.home_export_2) to { exporting = profile }).takeIf { ProfileFormats.available(profile).isNotEmpty() },
@@ -331,6 +337,14 @@ fun HomeScreen(
                 }
             },
         ) { exporting = null }
+    }
+    relay?.let { profile ->
+        RelayDialog(
+            profile,
+            loadCredentials = { viewModel.relayCredentials(profile) },
+            onTest = { transport, credentials -> viewModel.testRelay(profile, transport, credentials) },
+            onSave = { transport, credentials -> viewModel.setTransport(profile, transport, credentials) },
+        ) { relay = null }
     }
     qrCode?.let { (name, text) -> QrCodeDialog(name, text) { qrCode = null } }
     exportMessage?.let { message ->
@@ -401,6 +415,7 @@ private fun Status(
     state: HomeUiState,
     throughput: Throughput?,
     health: HealthStatus?,
+    relay: Relay?,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
@@ -460,6 +475,7 @@ private fun Status(
         }
         throughput?.let { ThroughputChart(it, Modifier.fillMaxWidth().padding(top = 8.dp)) }
         if (state.tunnel is TunnelState.Connected) health?.let { HealthBox(it, state.whenLost(), Modifier.fillMaxWidth()) }
+        if (state.tunnel is TunnelState.Connected) relay?.let { RelayBox(it, Modifier.fillMaxWidth()) }
     }
 }
 
@@ -600,5 +616,6 @@ private fun Profile.subtitle(policy: ManagedPolicy): String = listOfNotNull(
     },
     "disabled".takeUnless { enabled },
     appString(R.string.home_split_tunnel).takeIf { network.splitTunnel != SplitTunnel() },
+    appString(R.string.home_relay_subtitle).takeIf { network.transport != null },
     appString(R.string.home_not_allowed_by_your_organization).takeUnless { policy.allows(protocol) },
 ).joinToString(" · ")

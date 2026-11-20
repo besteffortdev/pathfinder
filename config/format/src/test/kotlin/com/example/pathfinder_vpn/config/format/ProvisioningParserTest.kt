@@ -11,6 +11,7 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.example.pathfinder_vpn.core.model.Transport
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.networknt.schema.JsonSchemaFactory
 import com.networknt.schema.SpecVersion
@@ -107,11 +108,20 @@ class ProvisioningParserTest {
                 """{"id":"typo","name":"x","protocol":"openvpn","openvpn":{"config":"client","usrname":"u"}}""",
                 """{"name":"no id","protocol":"sslvpn","sslvpn":{"flavor":"anyconnect","server":"h"}}""",
                 """{"id":"conf","name":"x","protocol":"wireguard","wireguardConf":"[Interface]\nPrivateKey = short"}""",
+                wireGuard("ws-url", ""","network":{"transport":{"type":"websocket","url":"https://relay"}}"""),
+                """{"id":"ws-ssl","name":"y","protocol":"sslvpn","network":{"transport":{"type":"websocket","url":"wss://relay"}},"sslvpn":{"flavor":"anyconnect","server":"h"}}""",
+                wireGuard("ws-type", ""","network":{"transport":{"type":"quic","url":"wss://relay"}}"""),
+                wireGuard("ws-half", ""","network":{"transport":{"type":"websocket","url":"wss://relay","username":"u"}}"""),
+                wireGuard("ws-ok", ""","network":{"transport":{"type":"websocket","url":"wss://relay/p","mode":"tcp","username":"u","password":"p:w"}}"""),
             ),
         ).getOrThrow()
 
-        assertEquals(listOf("good"), parsed.profiles.map { it.profile.id })
-        assertEquals(setOf("good", "bad id", "mixed", "psk", "typo", "conf"), parsed.mentionedIds)
+        assertEquals(listOf("good", "ws-ok"), parsed.profiles.map { it.profile.id })
+        val relayed = parsed.profiles[1]
+        val transport = relayed.profile.network.transport as Transport.WebSocket
+        assertEquals(Transport.WebSocket("wss://relay/p", mode = Transport.WebSocket.Mode.TCP, credentialsRef = transport.credentialsRef), transport)
+        assertEquals("u:p:w", relayed.secrets[transport.credentialsRef!!])
+        assertEquals(setOf("good", "bad id", "mixed", "psk", "typo", "conf", "ws-url", "ws-ssl", "ws-type", "ws-half", "ws-ok"), parsed.mentionedIds)
         val expected = listOf(
             "Profile 'good': an earlier profile in this file has the same id",
             "Profile 'bad id': 'id' may only use letters, digits, '.', '_' and '-' (at most 64)",
@@ -120,6 +130,10 @@ class ProvisioningParserTest {
             "Profile 'typo': unknown setting 'usrname'",
             "profiles[6]: 'id' is required",
             "Profile 'conf': WireGuard settings: At least one [Peer] section is required",
+            "Profile 'ws-url': network.transport: The WebSocket URL must start with ws:// or wss://",
+            "Profile 'ws-ssl': network.transport: SSL VPN can't go over a WebSocket",
+            "Profile 'ws-type': network.transport.type must be \"websocket\"",
+            "Profile 'ws-half': network.transport needs both 'username' and 'password', or neither",
         )
         expected.zip(parsed.errors).forEach { (want, got) -> assertTrue(got.startsWith(want), "expected '$want', got '$got'") }
         assertEquals(expected.size, parsed.errors.size)

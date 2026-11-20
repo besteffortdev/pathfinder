@@ -101,7 +101,7 @@ internal class Ikev2Engine @Inject constructor(
         }
         val credential = clientCert?.let { certs.load(it) }
         val trusted = withContext(Dispatchers.IO) { TrustAnchors.load(settings.serverCa) }
-        val config = Ikev2Config.build(settings, profile.network.mtu, password, psk)
+        val config = Ikev2Config.build(settings, profile.network.mtu, password, psk, relayed = profile.network.transport != null)
         return Run(profile.name, config, settings.server, credential, trusted, tun)
     }
 

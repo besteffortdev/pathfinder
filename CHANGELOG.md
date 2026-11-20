@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.12.0 (2026-11-20)
+
+### Added
+- **WebSocket relay** (Home → ⋮ **WebSocket relay**): a WireGuard, OpenVPN or IKEv2 profile can
+  travel inside a WebSocket (`wss://`) to a stock [wstunnel](https://github.com/erebe/wstunnel)
+  server, which passes it on to the VPN server. This gets through networks that only let HTTPS
+  out, and works behind a CDN. Enter the server URL (its path is the server's secret prefix);
+  optionally a target other than the profile's server, UDP or TCP, the TLS name behind a CDN, a
+  server key pin, a user name and password, and extra headers. **Test** checks that the server
+  accepts the connection. The profile's row then reads "via WebSocket". Always-on, lockdown and
+  the kill switch work as before, and only this app can use the relay.
+- While connected through a relay, Home shows it under the health checks: the relay server,
+  where it connects, reconnects and the last error. The connection history notes when the relay
+  starts and, if it had trouble, when it ends.
+- Provisioning files and managed payloads take the relay as `network.transport` (`type`
+  `websocket`, `url`, `target`, `mode`, `sni`, `headers`, `serverCertPin`, `pingSec`,
+  `username`, `password`); exports keep it. The `.conf`, `.ovpn` and `.sswan` exports can't hold
+  it, and the export dialog says so.
+
 ## 1.11.1 (2026-11-15)
 
 ### Fixed

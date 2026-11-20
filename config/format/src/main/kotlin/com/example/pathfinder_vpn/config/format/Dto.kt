@@ -150,7 +150,26 @@ internal class NetworkDto(
     val searchDomains: List<String> = emptyList(),
     val mtu: Int? = null,
     val splitTunnel: SplitTunnelDto? = null,
+    val transport: TransportDto? = null,
 )
+
+/** Reach the server through a relay; only "websocket" (a wstunnel server) so far. */
+@Serializable
+internal class TransportDto(
+    val type: String,
+    val url: String,
+    val target: String? = null,
+    val mode: TransportModeDto = TransportModeDto.AUTO,
+    val sni: String? = null,
+    val headers: Map<String, String> = emptyMap(),
+    val serverCertPin: String? = null,
+    val pingSec: Int? = null,
+    val username: String? = null,
+    val password: String? = null,
+)
+
+@Serializable
+internal enum class TransportModeDto { @SerialName("auto") AUTO, @SerialName("udp") UDP, @SerialName("tcp") TCP }
 
 @Serializable
 internal class SplitTunnelDto(

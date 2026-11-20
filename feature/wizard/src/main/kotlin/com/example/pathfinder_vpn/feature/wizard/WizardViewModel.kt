@@ -502,14 +502,15 @@ class WizardViewModel @Inject constructor(
                     id = original.id,
                     source = original.source,
                     enabled = original.enabled,
-                    // Split tunneling is edited on its own screen; WireGuard files also carry DNS and MTU.
+                    // Split tunneling and the relay are edited on their own screens; WireGuard files
+                    // also carry DNS and MTU.
                     network = when (state.protocol) {
                         Protocol.WIREGUARD -> original.network.copy(
                             dnsServers = created.network.dnsServers,
                             searchDomains = created.network.searchDomains,
                             mtu = created.network.mtu,
                         )
-                        Protocol.IKEV2 -> created.network
+                        Protocol.IKEV2 -> created.network.copy(transport = original.network.transport)
                         else -> original.network
                     },
                 )

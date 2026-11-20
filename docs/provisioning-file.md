@@ -123,6 +123,51 @@ Then exactly one protocol section matching `protocol` (optional for `netbird` an
 
 `appMode` is `all`, `include_only` (only `packages` use the VPN) or `exclude` (`packages` bypass it).
 
+#### `network.transport`: through a WebSocket relay
+
+WireGuard, OpenVPN and IKEv2 profiles can reach their server through a WebSocket to a
+[wstunnel](https://github.com/erebe/wstunnel) server (v7 or later), for networks that only let
+web traffic through. The app keeps a relay on `127.0.0.1` and points the engine at it, and the
+wstunnel server forwards to the target.
+
+```json
+"network": {
+  "transport": {
+    "type": "websocket",
+    "url": "wss://relay.example.com/s3cret-prefix",
+    "target": "127.0.0.1:51820",
+    "mode": "auto",
+    "sni": "cdn-front.example.com",
+    "headers": { "X-Client": "pathfinder" },
+    "serverCertPin": "pin-sha256:…",
+    "pingSec": 30
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `type` | `websocket` (the only one so far). |
+| `url` | `ws://` or `wss://host[:port][/prefix]`. The path is the server's upgrade path prefix (`--restrict-http-upgrade-path-prefix`), which acts as its password; `v1` (wstunnel's default) when empty. |
+| `target` | `host:port` the wstunnel server connects to, as seen from that server. Default: the profile's own server: the WireGuard peer's endpoint (one peer only), the `.ovpn`'s first `remote`, or the IKEv2 server's port 4500. |
+| `mode` | `auto` (UDP for WireGuard and IKEv2, the `.ovpn`'s `proto` for OpenVPN), `udp` or `tcp`. |
+| `sni` | TLS server name and `Host` header, when they differ from the URL's host (behind a CDN, both must name the CDN site). |
+| `headers` | Extra HTTP headers on the upgrade request. |
+| `serverCertPin` | `pin-sha256:<base64>` or `sha256:<hex>` of the server's public key. It replaces the certificate check; without it the server needs a certificate Android trusts. |
+| `pingSec` | WebSocket ping interval, 5–600 (default 30; Cloudflare closes idle WebSockets after 100 s). |
+| `username`, `password` | HTTP basic auth on the upgrade request (wstunnel's `--http-upgrade-credentials`), both or neither; kept in secure storage like other passwords. The user name can't contain `:`. |
+
+Server side, for example next to a WireGuard server:
+
+```sh
+wstunnel server --restrict-to 127.0.0.1:51820 --restrict-http-upgrade-path-prefix s3cret-prefix wss://[::]:443
+```
+
+Notes: the WebSocket is TCP, so a TCP connection inside the VPN runs over TCP twice and slows down
+on lossy networks; use it as a fallback (a failover group with the direct profile first). OpenVPN's
+`remote`, `<connection>`, `proto`, `port` and proxy options are replaced by the relay; IKEv2 runs
+without MOBIKE and its identity check uses the server name (or `remoteId`).
+
 ### WireGuard
 
 Either a whole wg-quick file in `wireguardConf`:

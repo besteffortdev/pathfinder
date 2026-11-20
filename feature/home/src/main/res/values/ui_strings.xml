@@ -98,4 +98,34 @@
     </plurals>
     <string name="home_auth_key_removed">"The auth key is removed from this profile. "</string>
     <string name="home_setup_key_removed">"The setup key is removed from this profile. "</string>
+    <string name="home_relay_menu">WebSocket relay</string>
+    <string name="home_relay_title">WebSocket relay for %1$s</string>
+    <string name="home_relay_explained">Reaches the server through a WebSocket to a wstunnel server, for networks that only let web traffic through. Slower than a direct connection.</string>
+    <string name="home_relay_url">Server URL</string>
+    <string name="home_relay_target">Target (optional)</string>
+    <string name="home_relay_target_help">Where the relay server connects. Empty: this profile\'s server.</string>
+    <string name="home_relay_carries">Carries</string>
+    <string name="home_relay_mode_auto">Automatic (by protocol)</string>
+    <string name="home_relay_sni">TLS name and Host (optional)</string>
+    <string name="home_relay_pin">Server key pin (optional)</string>
+    <string name="home_relay_remove">Remove</string>
+    <string name="home_relay_subtitle">via WebSocket</string>
+    <string name="home_relay_advanced">Optional</string>
+    <string name="home_relay_sni_help">Behind a CDN: the site name the CDN serves.</string>
+    <string name="home_relay_username">User name (basic auth)</string>
+    <string name="home_relay_headers">Extra headers</string>
+    <string name="home_relay_headers_help">One \"Name: value\" per line.</string>
+    <string name="home_relay_headers_error">Each header line must be \"Name: value\".</string>
+    <string name="home_relay_username_error">The user name can\'t contain \":\".</string>
+    <string name="home_relay_test">Test</string>
+    <string name="home_relay_testing">Testing…</string>
+    <string name="home_relay_test_ok_tcp">The relay server accepted a connection to %1$s.</string>
+    <string name="home_relay_test_ok_udp">The relay server accepted a tunnel to %1$s. For UDP it can\'t tell whether the VPN server answers: connect to check.</string>
+    <string name="home_relay_test_failed">The test failed: %1$s</string>
+    <string name="home_relay_box_title">Through %1$s</string>
+    <string name="home_relay_box_target">To %1$s over %2$s</string>
+    <string name="home_relay_box_reconnects">Reconnected %1$d times, %2$d failed</string>
+    <string name="home_relay_box_error">Last relay error: %1$s</string>
+    <string name="home_relay_box_refused">Refused %1$d connections from other apps</string>
+    <string name="home_relay_not_in_format">This format can\'t hold the WebSocket relay. The provisioning file keeps it.</string>
 </resources>

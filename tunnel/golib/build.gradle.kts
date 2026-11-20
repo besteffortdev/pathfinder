@@ -32,12 +32,17 @@ val patchGoRuntime = tasks.register<PatchGoRuntimeClock>("patchGoRuntime") {
 // Java classes and Go glue for the Go packages the app calls through gobind (design 6.6).
 val generateGoBindings = tasks.register<GoBindings>("generateGoBindings") {
     group = "build"
-    description = "Runs gobind on the mesh VPN clients"
+    description = "Runs gobind on the mesh VPN clients and the WebSocket relay"
     goSources = goModule
     toolchainStamp = patchGoRuntime.flatMap { it.stamp }
     goRoot = goToolchain
     cacheDir = goCache
-    packages = listOf("github.com/netbirdio/netbird/client/android", "github.com/tailscale/tailscale-android/libtailscale")
+    packages = listOf(
+        "github.com/netbirdio/netbird/client/android",
+        "github.com/tailscale/tailscale-android/libtailscale",
+        // The WebSocket relay that carries other engines (app/websocket-chaining-plan.md).
+        "pathfinder/golib/wsbridge",
+    )
     javaPackage = "com.example.pathfinder_vpn.tunnel.golib"
     javaDir = layout.buildDirectory.dir("generated/gobind/java")
     goDir = layout.buildDirectory.dir("generated/gobind/go")

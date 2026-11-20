@@ -9,6 +9,9 @@ GlobalProtect, Pulse, F5, Array) and NetBird and Tailscale (or Headscale) mesh n
 - **Failover groups.** Try several profiles in order, with health checks and optional fail-back.
 - **Provisioning without taps.** Drop a `*.vpnconf.json` file in a folder, or push it through
   Android managed configurations (SOTI, Knox Manage, Intune, Workspace ONE…).
+- **WebSocket relay.** Carry a WireGuard, OpenVPN or IKEv2 profile inside a WebSocket to a
+  [wstunnel](https://github.com/erebe/wstunnel) server, for networks that only let HTTPS out or
+  to hide behind a CDN.
 - **Privacy tools.** Kill switch, per-app and per-route split tunneling, DNS ad blocking
   (filtering resolver or local blocklists), firewall rules per app, address and port.
 - **Discreet mode.** Alternative launcher icons (Calculator, Notes, Weather, Utilities) with a

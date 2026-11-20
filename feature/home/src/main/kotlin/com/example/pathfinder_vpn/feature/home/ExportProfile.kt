@@ -77,6 +77,13 @@ internal fun ExportProfileDialog(
                         Text(option.label)
                     }
                 }
+                if (profile.network.transport != null && format != ProfileFormat.VPNCONF) {
+                    Text(
+                        stringResource(R.string.home_relay_not_in_format),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 if (ProfileFormats.hasOptionalCredentials(profile, format)) {
                     Row(
                         Modifier.fillMaxWidth()

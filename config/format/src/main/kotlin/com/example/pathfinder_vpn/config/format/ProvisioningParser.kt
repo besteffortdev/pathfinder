@@ -21,6 +21,10 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.example.pathfinder_vpn.core.model.Transport
+import com.example.pathfinder_vpn.core.model.label
+import com.example.pathfinder_vpn.core.model.supportsTransport
+import com.example.pathfinder_vpn.core.model.transportProblem
 import com.example.pathfinder_vpn.core.model.nameKey
 import com.example.pathfinder_vpn.core.model.resolveTarget
 import java.io.ByteArrayInputStream
@@ -266,7 +270,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
 
         val secrets = LinkedHashMap<SecretRef, String>()
         val secret = { value: String -> newRef().also { secrets[it] = value } }
-        var network = network(dto.network)
+        var network = network(dto.network, secret)
         val settings = when (dto.protocol) {
             ProtocolDto.WIREGUARD -> {
                 val conf = wireGuardConf(dto)
@@ -292,6 +296,10 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             ProtocolDto.NETBIRD -> netbird(dto.netbird ?: NetbirdDto(), secret)
             // Nothing set: Tailscale, with a browser sign-in.
             ProtocolDto.TAILSCALE -> tailscale(dto.tailscale ?: TailscaleDto(), secret)
+        }
+        network.transport?.let { transport ->
+            if (!dto.protocol.model.supportsTransport()) fail("network.transport: ${dto.protocol.model.label()} can't go over a WebSocket")
+            transportProblem(transport, settings)?.let { fail("network.transport: $it") }
         }
         val profile = Profile(dto.id, dto.name.trim(), dto.protocol.model, source, dto.locked, network, settings, now)
         return ProfileDraft(profile, secrets)
@@ -328,7 +336,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         }
     }
 
-    private fun network(dto: NetworkDto?): NetworkOptions {
+    private fun network(dto: NetworkDto?, secret: (String) -> SecretRef): NetworkOptions {
         dto ?: return NetworkOptions()
         dto.dns.forEach { if (!IpLiterals.isIp(it)) fail("network.dns: '$it' is not an IP address") }
         dto.searchDomains.forEach { if (!DOMAIN.matches(it)) fail("network.searchDomains: '$it' is not a domain name") }
@@ -338,7 +346,22 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             (st.includedRoutes + st.excludedRoutes).forEach { if (!IpLiterals.isCidr(it)) fail("network.splitTunnel: '$it' is not a CIDR route") }
             SplitTunnel(SplitTunnel.AppMode.valueOf(st.appMode.name), st.packages, st.includedRoutes, st.excludedRoutes, st.allowLan)
         } ?: SplitTunnel()
-        return NetworkOptions(dto.dns, dto.searchDomains, dto.mtu, split)
+        val transport = dto.transport?.let { t ->
+            if (t.type != "websocket") fail("network.transport.type must be \"websocket\"")
+            if (t.username != null && ':' in t.username) fail("network.transport.username can't contain ':'")
+            if ((t.username == null) != (t.password == null)) fail("network.transport needs both 'username' and 'password', or neither")
+            Transport.WebSocket(
+                credentialsRef = t.username?.let { secret("$it:${t.password}") },
+                url = t.url.trim(),
+                target = t.target?.trim()?.takeIf { it.isNotEmpty() },
+                mode = Transport.WebSocket.Mode.valueOf(t.mode.name),
+                sni = t.sni?.trim()?.takeIf { it.isNotEmpty() },
+                headers = t.headers,
+                serverCertPin = t.serverCertPin?.trim()?.takeIf { it.isNotEmpty() },
+                pingSec = t.pingSec,
+            )
+        }
+        return NetworkOptions(dto.dns, dto.searchDomains, dto.mtu, split, transport)
     }
 
     /** The .ovpn goes through the wizard's parser; its secret blocks and inline credentials go to the secret store. */

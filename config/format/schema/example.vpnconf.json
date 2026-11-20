@@ -21,6 +21,7 @@
         "id": "wg-montreal-2",
         "name": "WG Montreal 2",
         "protocol": "wireguard",
+        "network": { "transport": { "type": "websocket", "url": "wss://relay.example.com/s3cret-prefix", "target": "127.0.0.1:51820" } },
         "wireguard": {
           "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
           "addresses": ["10.8.0.3/32"],

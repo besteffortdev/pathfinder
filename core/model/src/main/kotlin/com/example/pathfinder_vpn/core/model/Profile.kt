@@ -36,6 +36,8 @@ data class NetworkOptions(
     val searchDomains: List<String> = emptyList(),
     val mtu: Int? = null,
     val splitTunnel: SplitTunnel = SplitTunnel(),
+    /** Reach the server through a relay (WebSocket) instead of directly; null: directly. */
+    val transport: Transport? = null,
 )
 
 @Serializable
@@ -254,7 +256,16 @@ fun copyName(name: String, taken: Collection<String>): String {
         .first { nameKey(it) !in keys }
 }
 
-/** Every secret a profile owns in core/secrets, so they can be deleted with it. */
+/** Every secret the profile owns: its protocol's and its relay's. */
+fun Profile.secretRefs(): List<SecretRef> = settings.secretRefs() + network.transport?.secretRefs().orEmpty()
+
+/** The profile with every secret reference (protocol and relay) replaced by [map]. */
+fun Profile.mapSecretRefs(map: (SecretRef) -> SecretRef): Profile = copy(
+    settings = settings.mapSecretRefs(map),
+    network = network.copy(transport = network.transport?.mapSecretRefs(map)),
+)
+
+/** Every secret a profile's protocol settings own in core/secrets (see [Profile.secretRefs] for all). */
 fun ProtocolSettings.secretRefs(): List<SecretRef> = when (this) {
     is ProtocolSettings.WireGuard -> listOf(privateKeyRef) + peers.mapNotNull { it.presharedKeyRef }
     is ProtocolSettings.OpenVpn -> listOfNotNull(usernameRef, passwordRef, keyMaterialRef, keyPasswordRef)

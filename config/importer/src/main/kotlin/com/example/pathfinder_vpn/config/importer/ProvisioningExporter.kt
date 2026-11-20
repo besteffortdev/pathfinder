@@ -26,7 +26,7 @@ class ProvisioningExporter @Inject internal constructor(
     suspend fun export(): ExportedFile {
         val all = profiles.observeAll().first()
         // Locked profiles are left out by the writer: don't decrypt their secrets at all.
-        val values = all.filter { !it.locked }.flatMap { it.settings.secretRefs() }.associateWith { secrets.get(it) }
+        val values = all.filter { !it.locked }.flatMap { it.secretRefs() }.associateWith { secrets.get(it) }
         val user = settings.settings.first()
         val content = ExportContent(
             profiles = all,

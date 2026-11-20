@@ -24,12 +24,21 @@ import com.example.pathfinder_vpn.core.model.ManagedPolicy
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
+import com.example.pathfinder_vpn.core.model.Transport
 import com.example.pathfinder_vpn.core.model.TunnelState
+import com.example.pathfinder_vpn.core.model.supportsTransport
+import com.example.pathfinder_vpn.core.model.transportProblem
 import com.example.pathfinder_vpn.core.model.copyName
 import com.example.pathfinder_vpn.core.model.effectiveDefaultTarget
 import com.example.pathfinder_vpn.core.model.isActive
 import com.example.pathfinder_vpn.core.model.mapSecretRefs
 import com.example.pathfinder_vpn.core.model.secretRefs
+import com.example.pathfinder_vpn.core.model.splitCredentials
+import com.example.pathfinder_vpn.core.model.TransportEndpoints
+import com.example.pathfinder_vpn.tunnel.api.Relay
+import com.example.pathfinder_vpn.tunnel.api.RelayFactory
+import com.example.pathfinder_vpn.tunnel.api.RelayStatusSource
+import kotlin.coroutines.cancellation.CancellationException
 import com.example.pathfinder_vpn.core.secrets.SecretStore
 import com.example.pathfinder_vpn.tunnel.api.EngineFiles
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
@@ -96,9 +105,14 @@ class HomeViewModel @Inject constructor(
     policy: ManagedPolicyRepository,
     throughputMonitor: ThroughputMonitor,
     healthSource: HealthStatusSource,
+    private val relays: RelayFactory,
+    relayStatus: RelayStatusSource,
 ) : ViewModel() {
     /** The connected profile's checks, for the box under the graph. */
     val health: StateFlow<HealthStatus?> = healthSource.status
+
+    /** The running session's WebSocket relay, if it has one. */
+    val relay: StateFlow<Relay?> = relayStatus.active
 
     /** Sampled only while Home is visible (and for 5 s after). */
     val throughput: StateFlow<Throughput?> = throughputMonitor.throughput
@@ -137,7 +151,7 @@ class HomeViewModel @Inject constructor(
         if (profile.locked) return
         viewModelScope.launch {
             profiles.delete(profile.id)
-            profile.settings.secretRefs().forEach { secrets.delete(it) }
+            profile.secretRefs().forEach { secrets.delete(it) }
         }
     }
 
@@ -149,7 +163,7 @@ class HomeViewModel @Inject constructor(
         if (doomed.isEmpty()) return
         viewModelScope.launch {
             profiles.applyImport(upsert = emptyList(), delete = doomed.map { it.id })
-            doomed.flatMap { it.settings.secretRefs() }.forEach { secrets.delete(it) }
+            doomed.flatMap { it.secretRefs() }.forEach { secrets.delete(it) }
         }
     }
 
@@ -162,18 +176,55 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { profiles.applyImport(upsert = changed.map { it.copy(enabled = enabled, updatedAt = now) }, delete = emptyList()) }
     }
 
+    /**
+     * Carries [profile] over a WebSocket relay from its next connection, with basic auth when
+     * [credentials] are given; null [transport]: directly.
+     */
+    fun setTransport(profile: Profile, transport: Transport.WebSocket?, credentials: RelayCredentials?) {
+        if (!uiState.value.canEdit(profile) || !profile.protocol.supportsTransport()) return
+        if (transport != null && transportProblem(transport, profile.settings) != null) return
+        viewModelScope.launch {
+            val old = profile.network.transport?.secretRefs().orEmpty()
+            val ref = if (transport != null && credentials != null) secrets.put("${credentials.username}:${credentials.password}") else null
+            profiles.upsert(
+                profile.copy(network = profile.network.copy(transport = transport?.copy(credentialsRef = ref)), updatedAt = Instant.now()),
+            )
+            old.forEach { secrets.delete(it) }
+        }
+    }
+
+    /** The relay's saved basic auth, for its dialog. */
+    suspend fun relayCredentials(profile: Profile): RelayCredentials? {
+        val ref = (profile.network.transport as? Transport.WebSocket)?.credentialsRef ?: return null
+        val (user, password) = splitCredentials(secrets.get(ref) ?: return null)
+        return RelayCredentials(user, password)
+    }
+
+    /** Opens one WebSocket to [transport]'s server (outside any VPN: none runs while editing). */
+    suspend fun testRelay(profile: Profile, transport: Transport.WebSocket, credentials: RelayCredentials?): String {
+        val target = transport.target ?: TransportEndpoints.target(profile.settings) ?: return TransportEndpoints.noTarget(profile.settings)
+        val mode = TransportEndpoints.mode(profile.settings, transport.mode)
+        return try {
+            relays.webSocket(transport, target, mode, credentials?.let { "${it.username}:${it.password}" }, protect = { true }).close()
+            appString(if (mode == TransportEndpoints.Mode.TCP) R.string.home_relay_test_ok_tcp else R.string.home_relay_test_ok_udp, target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            appString(R.string.home_relay_test_failed, e.message ?: e.javaClass.simpleName)
+        }
+    }
+
     /** A user copy with its own copies of the secrets, so deleting one never breaks the other. */
     fun clone(profile: Profile) {
         val state = uiState.value
         if (!state.canClone(profile)) return
         viewModelScope.launch {
-            val copies = profile.settings.secretRefs().associateWith { secrets.put(secrets.get(it).orEmpty()) }
-            val copy = profile.copy(
+            val copies = profile.secretRefs().associateWith { secrets.put(secrets.get(it).orEmpty()) }
+            val copy = profile.mapSecretRefs { copies.getValue(it) }.copy(
                 id = UUID.randomUUID().toString(),
                 name = copyName(profile.name, state.profiles.map { it.name } + state.groups.map { it.name }),
                 source = ProfileSource.USER,
                 locked = false,
-                settings = profile.settings.mapSecretRefs { copies.getValue(it) },
                 updatedAt = Instant.now(),
             )
             profiles.upsert(copy)
@@ -247,7 +298,7 @@ class HomeViewModel @Inject constructor(
 
     /** Writes [profile] as [format]; a file format is then saved with [saveExport]. Null on failure. */
     suspend fun prepareExport(profile: Profile, format: ProfileFormat, credentials: Boolean, password: CharArray?): ProfileExport? = try {
-        val values = profile.settings.secretRefs().associateWith { secrets.get(it) }
+        val values = profile.secretRefs().associateWith { secrets.get(it) }
         withContext(Dispatchers.Default) {
             val export = ProfileFormats.write(profile, format, credentials) { values[it] }
             val text = password?.let { ProvisioningCrypto.encrypt(export.text, it) } ?: export.text

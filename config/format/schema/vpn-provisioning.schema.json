@@ -207,8 +207,28 @@
             "excludedRoutes": { "type": "array", "items": { "$ref": "#/$defs/cidr" } },
             "allowLan": { "type": "boolean" }
           }
-        }
+        },
+        "transport": { "$ref": "#/$defs/transport" }
       }
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Reach the server through a WebSocket to a wstunnel server (WireGuard, OpenVPN and IKEv2 only).",
+      "required": ["type", "url"],
+      "properties": {
+        "type": { "const": "websocket" },
+        "url": { "type": "string", "pattern": "^wss?://[^/?#]+(/[^?#]*)?$", "description": "ws:// or wss://host[:port][/prefix]; the path is the server's upgrade path prefix (--restrict-http-upgrade-path-prefix)." },
+        "target": { "type": "string", "minLength": 3, "description": "host:port the wstunnel server connects to. Default: the profile's own server (IKEv2: its port 4500)." },
+        "mode": { "enum": ["auto", "udp", "tcp"], "description": "auto: UDP for WireGuard and IKEv2, the .ovpn's protocol for OpenVPN." },
+        "sni": { "type": "string", "minLength": 1, "description": "TLS server name and Host header when they differ from the URL host (CDN)." },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "serverCertPin": { "type": "string", "pattern": "^(pin-sha256:[A-Za-z0-9+/]{43}=|sha256:[0-9a-fA-F]{64})$", "description": "SHA-256 of the server's public key; replaces the certificate chain check." },
+        "pingSec": { "type": "integer", "minimum": 5, "maximum": 600 },
+        "username": { "type": "string", "pattern": "^[^:]*$", "description": "HTTP basic auth on the upgrade request (wstunnel --http-upgrade-credentials); with password." },
+        "password": { "type": "string" }
+      },
+      "dependentRequired": { "username": ["password"], "password": ["username"] }
     },
     "wireguard": {
       "type": "object",

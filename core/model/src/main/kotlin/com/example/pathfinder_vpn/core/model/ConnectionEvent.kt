@@ -30,6 +30,9 @@ data class ConnectionEvent(
         /** Every attempt failed and the kill switch keeps traffic blocked. */
         BLOCKED,
         DISCONNECTED,
+        /** A WebSocket relay started or ended for [profileName] (app/websocket-chaining-plan.md). */
+        RELAY,
+
         /** A network rule acted (untrusted or trusted Wi-Fi). */
         RULE,
     }
@@ -48,6 +51,7 @@ data class ConnectionEvent(
         Kind.GAVE_UP -> "Stopped: $detail"
         Kind.BLOCKED -> "Traffic blocked after every attempt failed: $detail"
         Kind.DISCONNECTED -> "Disconnected" + (detail?.let { ": $it" } ?: "")
+        Kind.RELAY -> "$profileName: ${detail.orEmpty()}"
         Kind.RULE -> detail.orEmpty()
     }
 }

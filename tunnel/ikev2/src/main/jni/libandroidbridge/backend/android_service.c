@@ -28,7 +28,9 @@
  *   list of proposals, where "default" adds the built-in ones (post-quantum
  *   proposals that fall back to the defaults);
  * - a NO_PROPOSAL_CHOSEN from the server (IKE or ESP) is reported as status 9
- *   (CharonVpnService.STATE_PROPOSAL_ERROR) instead of an authentication error.
+ *   (CharonVpnService.STATE_PROPOSAL_ERROR) instead of an authentication error;
+ * - "connection.natt" (default no) sends from the NAT-T port from the first
+ *   packet, for a server port that is a relay to the server's port 4500.
  */
 
 #include <errno.h>
@@ -927,6 +929,12 @@ static job_requeue_t initiate(private_android_service_t *this)
 										 NULL);
 	ike.remote_port = this->settings->get_int(this->settings, "connection.port",
 											  IKEV2_UDP_PORT);
+	if (this->settings->get_bool(this->settings, "connection.natt", FALSE))
+	{
+		/* through a relay: send from the NAT-T socket (non-ESP marker) from the
+		 * first packet, so IKE and UDP-encapsulated ESP share one flow */
+		ike.local_port = charon->socket->get_port(charon->socket, TRUE);
+	}
 	ike.no_certreq = !this->settings->get_bool(this->settings,
 											   "connection.certreq", TRUE);
 	ike_cfg = ike_cfg_create(&ike);

@@ -13,6 +13,7 @@ import com.example.pathfinder_vpn.core.database.ProfileRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
+import com.example.pathfinder_vpn.core.model.Transport
 import com.example.pathfinder_vpn.core.model.label
 import com.example.pathfinder_vpn.core.model.secretRefs
 import com.example.pathfinder_vpn.core.secrets.SecretStore
@@ -74,7 +75,7 @@ class DiagnosticsCollector @Inject constructor(
     }
 
     private suspend fun secretValues(all: List<Profile>): List<String> {
-        val stored = all.flatMap { it.settings.secretRefs() }.mapNotNull { secrets.get(it) }
+        val stored = all.flatMap { it.secretRefs() }.mapNotNull { secrets.get(it) }
         // IKEv2 user names are stored in the clear; they identify a person all the same.
         return stored + ikev2Usernames(all)
     }
@@ -161,8 +162,14 @@ class DiagnosticsCollector @Inject constructor(
             is ProtocolSettings.Tailscale -> "${s.controlUrl}, auth key ${if (s.authKeyRef != null) "yes" else "no"}"
         }
         val flags = listOfNotNull(source.name, "locked".takeIf { locked }, "disabled".takeIf { !enabled }).joinToString()
+        // The URL's path may be the relay server's secret: scheme and host only.
+        val relay = when (val t = network.transport) {
+            null -> ""
+            is Transport.WebSocket -> "; via WebSocket ${t.url.substringBefore("://")}://${t.url.substringAfter("://").substringBefore('/')}" +
+                " (target ${t.target ?: "default"}, ${t.mode}${if (t.serverCertPin != null) ", pinned" else ""})"
+        }
         return "${protocol.label()}, $where ($flags); split tunnel ${network.splitTunnel.appMode}, " +
-            "${network.splitTunnel.includedRoutes.size} included, ${network.splitTunnel.excludedRoutes.size} excluded routes"
+            "${network.splitTunnel.includedRoutes.size} included, ${network.splitTunnel.excludedRoutes.size} excluded routes$relay"
     }
 
     private companion object {

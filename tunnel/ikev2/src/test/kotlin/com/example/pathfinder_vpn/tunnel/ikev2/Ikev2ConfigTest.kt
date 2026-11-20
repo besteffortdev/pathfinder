@@ -88,6 +88,13 @@ class Ikev2ConfigTest {
     }
 
     @Test
+    fun `a relayed connection sends from the NAT-T port`() {
+        val settings = Ikev2(server = "127.0.0.1", port = 40000, auth = Auth.Psk(ref))
+        assertFalse("natt" in Ikev2Config.build(settings, null, null, "k"))
+        assertTrue("natt=\"1\"" in Ikev2Config.build(settings, null, null, "k", relayed = true))
+    }
+
+    @Test
     fun `missing secrets fail`() {
         assertThrows<IllegalStateException> { Ikev2Config.build(Ikev2(server = "gw", auth = Auth.Psk(ref)), null, null, null) }
         assertThrows<IllegalStateException> { Ikev2Config.build(Ikev2(server = "gw", auth = Auth.EapMd5("a", ref)), null, null, null) }

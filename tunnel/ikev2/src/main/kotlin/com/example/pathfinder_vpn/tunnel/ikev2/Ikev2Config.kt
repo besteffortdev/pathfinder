@@ -5,13 +5,14 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
 
 /**
  * The settings string handed to libandroidbridge's `initiate()`: strongswan.conf syntax, read by
- * its android_service.c (our modified copy adds `ikev2-psk`, `eap_method` and `mobike`).
+ * its android_service.c (our modified copy adds `ikev2-psk`, `eap_method`, `mobike` and `natt`).
  */
 internal object Ikev2Config {
     const val DEFAULT_MTU = 1400
 
     /** [password] for the EAP methods, [psk] for a pre-shared key, both already read from secure storage. */
-    fun build(settings: Ikev2, mtu: Int?, password: String?, psk: String?): String {
+    /** [relayed]: [settings] point at a relay to the server's port 4500 (tunnel/transport). */
+    fun build(settings: Ikev2, mtu: Int?, password: String?, psk: String?, relayed: Boolean = false): String {
         val values = linkedMapOf<String, String?>(
             "global.language" to "en",
             "global.mtu" to (mtu ?: DEFAULT_MTU).toString(),
@@ -25,6 +26,7 @@ internal object Ikev2Config {
             "connection.remote_id" to settings.remoteId?.takeIf { it.isNotBlank() },
             "connection.certreq" to if (settings.auth is Auth.Psk) "0" else "1",
             "connection.mobike" to if (settings.mobike) "1" else "0",
+            "connection.natt" to if (relayed) "1" else null,
             "connection.ike_proposal" to (settings.ikeProposal?.takeIf { it.isNotBlank() } ?: postQuantumProposals(settings.postQuantum)),
             "connection.esp_proposal" to settings.espProposal?.takeIf { it.isNotBlank() },
         )

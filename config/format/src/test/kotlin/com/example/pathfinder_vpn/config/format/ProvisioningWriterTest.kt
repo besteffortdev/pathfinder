@@ -18,6 +18,7 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
+import com.example.pathfinder_vpn.core.model.Transport
 import com.example.pathfinder_vpn.core.model.mapSecretRefs
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.networknt.schema.JsonSchemaFactory
@@ -83,6 +84,13 @@ class ProvisioningWriterTest {
                 Auth.CertificateAndEap(CertRef("alice-cert"), "alice", secret("eap")),
                 ikeProposal = "aes256-sha256-modp2048", mobike = false,
             ),
+            NetworkOptions(
+                transport = Transport.WebSocket(
+                    "wss://relay.example.com/prefix", mode = Transport.WebSocket.Mode.UDP, sni = "cdn.example.net",
+                    headers = mapOf("X-Key" to "v"), serverCertPin = "sha256:" + "cd".repeat(32), pingSec = 20,
+                    credentialsRef = secret("relay:p:w"),
+                ),
+            ),
         ),
         profile("psk", Protocol.IKEV2, ProtocolSettings.Ikev2("10.1.1.1", auth = Auth.Psk(secret("shared")))),
         profile(
@@ -116,7 +124,7 @@ class ProvisioningWriterTest {
     }
 
     /** Secret refs replaced by the secret itself, so profiles from both sides compare. */
-    private fun ProtocolSettings.resolved(values: Map<SecretRef, String>) = mapSecretRefs { SecretRef(values.getValue(it)) }
+    private fun Profile.resolved(values: Map<SecretRef, String>) = mapSecretRefs { SecretRef(values.getValue(it)) }
 
     @Test
     fun `an exported file imports back to the same profiles, groups and settings`() {
@@ -127,8 +135,7 @@ class ProvisioningWriterTest {
         assertEquals(listOf("wg", "ovpn", "ike", "psk", "ssl"), parsed.profiles.map { it.profile.id })
         for ((draft, original) in parsed.profiles.zip(profiles)) {
             val back = draft.profile
-            assertEquals(original.copy(source = back.source, settings = back.settings), back, original.id)
-            assertEquals(original.settings.resolved(secrets), back.settings.resolved(draft.secrets), original.id)
+            assertEquals(original.copy(source = back.source).resolved(secrets), back.resolved(draft.secrets), original.id)
         }
         assertEquals(listOf(group.copy(profileIds = listOf("wg", "ovpn"), source = ProfileSource.FILE_IMPORT)), parsed.groups)
         assertEquals(listOf(content.firewallRules[0].copy(source = ProfileSource.FILE_IMPORT)), parsed.firewallRules)
