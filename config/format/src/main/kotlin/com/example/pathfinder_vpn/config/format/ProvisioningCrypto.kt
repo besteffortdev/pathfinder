@@ -34,10 +34,13 @@ object ProvisioningCrypto {
     private const val SALT_BYTES = 16
     private const val NONCE_BYTES = 12
     private const val TAG_BITS = 128
-    private val json = Json {
+    internal val json = Json {
         prettyPrint = true
         explicitNulls = false
     }
+
+    /** encryption.alg of [text], or null when it is not a provisioning file. */
+    fun algorithm(text: String): String? = runCatching { envelope(text).encryption.alg }.getOrNull()
 
     /** True when [text] is a provisioning file whose payload needs a password. */
     fun isEncrypted(text: String): Boolean = runCatching { envelope(text).encryption.alg == ALG }.getOrDefault(false)
@@ -101,7 +104,7 @@ object ProvisioningCrypto {
         }
     }
 
-    private fun envelope(text: String): EnvelopeDto {
+    internal fun envelope(text: String): EnvelopeDto {
         val root = try {
             json.parseToJsonElement(text.removePrefix("﻿"))
         } catch (e: IllegalArgumentException) {

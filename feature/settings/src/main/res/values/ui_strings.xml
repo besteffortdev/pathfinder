@@ -111,6 +111,8 @@
     <string name="settings_profiles_are_provided_by_the_mdm">Profiles are provided by the MDM</string>
     <string name="settings_provisioning_folder">Provisioning folder: %1$s</string>
     <string name="settings_folder_files_must_be_signed_by">Folder files must be signed by your organization</string>
+    <string name="settings_files_open_with_organization_key">Files encrypted for your organization\'s key open without a password</string>
+    <string name="settings_files_must_be_encrypted">Imported files must be encrypted</string>
     <string name="settings_imported_files_are_deleted">Imported files are deleted</string>
     <string name="settings_imported_files_are_kept_in_processed">Imported files are kept in processed/</string>
     <string name="settings_default_connection">Default connection: %1$s</string>

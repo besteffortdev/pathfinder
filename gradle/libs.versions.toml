@@ -20,6 +20,7 @@ zxingEmbedded = "4.3.0"
 work = "2.11.2"
 documentfile = "1.1.0"
 jsonSchemaValidator = "1.5.9"
+tink = "1.24.0"
 # Native build of OpenVPN 2 (tunnel/openvpn)
 ndk = "28.2.13676358"
 cmake = "3.31.6"
@@ -92,3 +93,5 @@ vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref
 work-runtime ={ module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
+tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }

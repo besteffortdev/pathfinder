@@ -14,6 +14,10 @@ data class ManagedPolicy(
     val provisioningDirectory: String? = null,
     /** PEM public key: folder files apply only with a matching detached signature. */
     val provisioningSigningKey: String? = null,
+    /** PEM X25519 private keys: files encrypted for one of them open without a password. */
+    val provisioningDecryptionKey: String? = null,
+    /** Folder files and picked files must be encrypted (organization key or password). */
+    val requireEncryptedFiles: Boolean = false,
     val deleteAfterImport: Boolean? = null,
     /** default_connect_target as written: an id or a name, optionally after "profile:" or "group:" ([resolveTarget]). */
     val defaultTargetRef: String? = null,

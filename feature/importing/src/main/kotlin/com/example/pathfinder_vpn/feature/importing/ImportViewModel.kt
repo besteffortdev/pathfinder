@@ -10,6 +10,8 @@ import com.example.pathfinder_vpn.config.format.ProvisioningCrypto
 import com.example.pathfinder_vpn.config.format.ProvisioningException
 import com.example.pathfinder_vpn.config.format.ProvisioningPasswordException
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.importer.OpenedFile
+import com.example.pathfinder_vpn.config.importer.ProvisioningOpener
 import com.example.pathfinder_vpn.config.importer.ProvisioningExporter
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.config.watcher.FolderAccess
@@ -59,6 +61,7 @@ class ImportViewModel @Inject constructor(
     private val folder: ProvisioningFolder,
     private val watcher: ProvisioningWatcher,
     private val pipeline: ImportPipeline,
+    private val opener: ProvisioningOpener,
     private val exporter: ProvisioningExporter,
     private val settings: SettingsRepository,
     policy: ManagedPolicyRepository,
@@ -118,11 +121,22 @@ class ImportViewModel @Inject constructor(
     /** A file picked by hand is left where it is: the user owns it. A password-protected one asks first. */
     fun importFile(resolver: ContentResolver, uri: Uri) = run {
         val (name, bytes) = withContext(Dispatchers.IO) { resolver.read(uri) }
-        if (bytes != null && ProvisioningCrypto.isEncrypted(bytes.decodeToString())) {
-            prompt.value = PasswordPrompt(name, bytes = bytes)
+        if (bytes == null) {
+            val record = pipeline.reject(name, appString(R.string.import_the_file_is_larger_than_1))
+            message.value = "${record.fileName}: ${record.status.label()}."
             return@run
         }
-        val record = if (bytes == null) pipeline.reject(name, appString(R.string.import_the_file_is_larger_than_1)) else pipeline.import(name, bytes)
+        val record = when (val opened = withContext(Dispatchers.Default) { opener.open(bytes) }) {
+            OpenedFile.NeedsPassword -> {
+                prompt.value = PasswordPrompt(name, bytes = bytes)
+                return@run
+            }
+            is OpenedFile.Refused -> pipeline.reject(name, opened.reason).also {
+                message.value = "$name: ${opened.reason}"
+                return@run
+            }
+            is OpenedFile.Clear -> pipeline.import(name, opened.bytes)
+        }
         message.value = appString(R.string.import_it_contains_keys_so_delete_it, record.fileName, record.status.label())
     }
 

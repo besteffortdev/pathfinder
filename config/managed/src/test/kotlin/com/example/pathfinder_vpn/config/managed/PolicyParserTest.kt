@@ -22,6 +22,18 @@ class PolicyParserTest {
     }
 
     @Test
+    fun `reads the encryption keys and reports one that is not an X25519 key`() {
+        val key = com.example.pathfinder_vpn.config.format.ProvisioningKeys.generate().privatePem
+        val parsed = PolicyParser.parse(mapOf("provisioning_decryption_key" to key, "provisioning_require_encryption" to true))
+        assertEquals(ManagedPolicy(provisioningDecryptionKey = key.trim(), requireEncryptedFiles = true), parsed.policy)
+        assertEquals(emptyList<String>(), parsed.problems)
+        val bad = PolicyParser.parse(mapOf("provisioning_decryption_key" to "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----"))
+        assertEquals(1, bad.problems.size)
+        // Kept, so encrypted files fail with that reason rather than waiting for a key.
+        assertEquals(true, bad.policy.provisioningDecryptionKey != null)
+    }
+
+    @Test
     fun `reads every key`() {
         val parsed = PolicyParser.parse(
             mapOf(

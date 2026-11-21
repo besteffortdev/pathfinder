@@ -13,6 +13,8 @@ import com.example.pathfinder_vpn.config.format.ProvisioningPasswordException
 import com.example.pathfinder_vpn.config.format.ProvisioningSignature
 import com.example.pathfinder_vpn.config.format.ProvisioningSummary
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.importer.OpenedFile
+import com.example.pathfinder_vpn.config.importer.ProvisioningOpener
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
 import com.example.pathfinder_vpn.core.datastore.SettingsRepository
 import com.example.pathfinder_vpn.core.model.ImportRecord
@@ -55,6 +57,7 @@ class ProvisioningFolder @Inject internal constructor(
     @ApplicationContext private val context: Context,
     private val settings: SettingsRepository,
     private val pipeline: ImportPipeline,
+    private val opener: ProvisioningOpener,
     private val policy: ManagedPolicyRepository,
 ) {
     /** The provisioning_directory managed key, else Documents/VpnProvisioning. */
@@ -172,9 +175,16 @@ class ProvisioningFolder @Inject internal constructor(
                 } else {
                     val bytes = entry.read()
                     val id = pipeline.contentId(bytes)
+                    val opened = opener.open(bytes)
                     // Null while a password-protected file waits for its password.
-                    val clear = if (ProvisioningCrypto.isEncrypted(bytes.decodeToString())) unlocked[id] else bytes
-                    when (val trust = trust(bytes, id, signature, signingKey)) {
+                    val clear = when (opened) {
+                        is OpenedFile.Clear -> opened.bytes
+                        OpenedFile.NeedsPassword -> unlocked[id]
+                        is OpenedFile.Refused -> null
+                    }
+                    when (val trust = if (opened is OpenedFile.Refused) null else trust(bytes, id, signature, signingKey)) {
+                        // Waits in the folder for the MDM's key (the watcher scans again when it arrives).
+                        null -> if ((opened as OpenedFile.Refused).later) null else pipeline.reject(entry.name, opened.reason)
                         Trust.Apply -> if (clear == null) {
                             null.also { held += pendingFile(entry.name, id, null) }
                         } else {

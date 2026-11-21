@@ -106,7 +106,11 @@ appears in the folder is never applied unseen. It waits on the Import screen (wi
 and lists what it would change: profiles, the default connection, the kill switch, ad blocking DNS,
 firewall rules. Tap **Apply**, or **Don't apply** to move it to `failed/`. When your organization
 sets a signing key (`provisioning_signing_key`), files signed with it apply on their own and
-unsigned ones are refused (see [Signing](provisioning-file.md#signing)).
+unsigned ones are refused (see [Signing](provisioning-file.md#signing)). Files encrypted for your
+organization's key (`provisioning_decryption_key`) open without a password but still wait for
+Apply unless signed; a password-protected file
+asks for its password on the card. With `provisioning_require_encryption`, clear-text files are
+refused, here and in **Import a file**.
 
 What happens to a file:
 

@@ -291,7 +291,7 @@ Later, encrypted and signed:
 }
 ```
 
-Key options for the encrypted phase: a device key pair in Android Keystore (public key exported to the admin), or a decryption key delivered through managed configurations. `PayloadDecryptor` is chosen by `alg`; v1 ships only `NoneDecryptor`.
+Done (Phase 10): `PBKDF2-SHA256-AES256GCM` (password, `ProvisioningCrypto`) and `HPKE-X25519-SHA256-AES256GCM` (`ProvisioningKeys`, Tink; `kid` = first 8 bytes of SHA-256 of the public key, HPKE info binds format, version, alg and kid). The decryption key comes through managed configurations (`provisioning_decryption_key`, PEM X25519, several for rotation); a device key pair in Keystore was not built (it would need one file per device). Signatures are detached `.sig` files (`provisioning_signing_key`), not the in-envelope `signature` above. `provisioning_require_encryption` refuses clear-text folder and picked files.
 
 ### 5.2 Payload
 
@@ -594,7 +594,7 @@ Widgets observe `ConnectionManager.state` and are refreshed with `GlanceAppWidge
 
 **Phase 9: Ad blocking + firewall.** Mode A filtering DNS and per-app block first; then `tunnel/packet` pipeline for local blocklists and IP/port/hostname rules, with benchmarks.
 
-**Phase 10: Encrypted provisioning.** HPKE envelope via Tink, key delivery, signature verification, policy to reject plain-text files.
+**Phase 10: Encrypted provisioning (done).** HPKE envelope via Tink, key delivery, signature verification, policy to reject plain-text files.
 
 **Phase 11: Hardening and optional Knox SDK.** SAML/SSO for SSL VPN, diagnostics export, battery testing, accessibility, release signing, optional Knox VPN framework integration.
 

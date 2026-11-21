@@ -19,6 +19,17 @@
         android:title="@string/mc_signing_key_title"
         android:description="@string/mc_signing_key_desc" />
     <restriction
+        android:key="provisioning_decryption_key"
+        android:restrictionType="string"
+        android:title="@string/mc_decryption_key_title"
+        android:description="@string/mc_decryption_key_desc" />
+    <restriction
+        android:key="provisioning_require_encryption"
+        android:restrictionType="bool"
+        android:defaultValue="false"
+        android:title="@string/mc_require_encryption_title"
+        android:description="@string/mc_require_encryption_desc" />
+    <restriction
         android:key="delete_after_import"
         android:restrictionType="bool"
         android:defaultValue="true"

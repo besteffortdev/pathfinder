@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.config.managed
 
 import com.example.pathfinder_vpn.config.format.FilterParsing
+import com.example.pathfinder_vpn.config.format.ProvisioningKeys
 import com.example.pathfinder_vpn.config.format.ProvisioningSignature
 import com.example.pathfinder_vpn.core.model.AppIcon
 import com.example.pathfinder_vpn.core.model.AppLockMode
@@ -26,6 +27,8 @@ object PolicyParser {
     const val PROVISIONING_PAYLOAD = "provisioning_payload"
     const val PROVISIONING_DIRECTORY = "provisioning_directory"
     const val PROVISIONING_SIGNING_KEY = "provisioning_signing_key"
+    const val PROVISIONING_DECRYPTION_KEY = "provisioning_decryption_key"
+    const val PROVISIONING_REQUIRE_ENCRYPTION = "provisioning_require_encryption"
     const val DELETE_AFTER_IMPORT = "delete_after_import"
     const val DEFAULT_CONNECT_TARGET = "default_connect_target"
     const val AUTO_CONNECT_ON_BOOT = "auto_connect_on_boot"
@@ -115,6 +118,10 @@ object PolicyParser {
         val signingKey = string(PROVISIONING_SIGNING_KEY)?.also {
             if (ProvisioningSignature.publicKey(it) == null) problems += "$PROVISIONING_SIGNING_KEY is not a PEM public key (EC, RSA or Ed25519)"
         }
+        // Kept even when unreadable: encrypted files then fail with this reason instead of "no key".
+        val decryptionKey = string(PROVISIONING_DECRYPTION_KEY)?.also {
+            if (ProvisioningKeys.privateKeys(it) == null) problems += "$PROVISIONING_DECRYPTION_KEY is not one or more PEM X25519 private keys"
+        }
         // An empty selection would leave nothing to connect with: treat it as "no restriction".
         val protocols = when (val value = values[ALLOWED_PROTOCOLS]) {
             null -> null
@@ -138,6 +145,8 @@ object PolicyParser {
             provisioningPayload = string(PROVISIONING_PAYLOAD),
             provisioningDirectory = directory,
             provisioningSigningKey = signingKey,
+            provisioningDecryptionKey = decryptionKey,
+            requireEncryptedFiles = bool(PROVISIONING_REQUIRE_ENCRYPTION) ?: false,
             deleteAfterImport = bool(DELETE_AFTER_IMPORT),
             defaultTargetRef = target,
             autoConnectOnBoot = bool(AUTO_CONNECT_ON_BOOT) ?: false,

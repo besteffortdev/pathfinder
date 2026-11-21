@@ -457,6 +457,8 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     appString(R.string.settings_profiles_are_provided_by_the_mdm).takeIf { provisioningPayload != null },
     provisioningDirectory?.let { appString(R.string.settings_provisioning_folder, it) },
     provisioningSigningKey?.let { appString(R.string.settings_folder_files_must_be_signed_by) },
+    provisioningDecryptionKey?.let { appString(R.string.settings_files_open_with_organization_key) },
+    appString(R.string.settings_files_must_be_encrypted).takeIf { requireEncryptedFiles },
     deleteAfterImport?.let { if (it) appString(R.string.settings_imported_files_are_deleted) else appString(R.string.settings_imported_files_are_kept_in_processed) },
     defaultTargetRef?.let { appString(R.string.settings_default_connection, it) },
     appString(R.string.settings_connects_automatically_after_a_restart).takeIf { autoConnectOnBoot },

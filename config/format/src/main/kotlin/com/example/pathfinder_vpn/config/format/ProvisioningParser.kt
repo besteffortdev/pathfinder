@@ -103,7 +103,7 @@ private interface PayloadDecryptor {
     fun decrypt(envelope: EnvelopeDto): JsonObject
 }
 
-/** v1 ships only clear-text payloads; HPKE arrives with encrypted provisioning (Phase 10). */
+/** Encrypted payloads are opened before parsing, so only clear text reaches the parser. */
 private object NoneDecryptor : PayloadDecryptor {
     override val alg = "none"
     override fun decrypt(envelope: EnvelopeDto) =
@@ -131,8 +131,9 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
         if (envelope.version != ProvisioningParser.VERSION) {
             fail("Version ${envelope.version} files need a newer app; this one reads version ${ProvisioningParser.VERSION}")
         }
-        // Decrypted before parsing (ProvisioningCrypto.decrypt), where the user can be asked.
+        // Decrypted before parsing (ProvisioningCrypto, ProvisioningKeys), where the user can be asked or the key is.
         if (envelope.encryption.alg == ProvisioningCrypto.ALG) fail("The file is encrypted with a password, which is needed to read it")
+        if (envelope.encryption.alg == ProvisioningKeys.ALG) fail("The file is encrypted for an organization key, which is needed to read it")
         val decryptor = DECRYPTORS[envelope.encryption.alg]
             ?: fail("Encryption '${envelope.encryption.alg}' is not supported by this version of the app")
         if (envelope.signature != null) warnings += "The file is signed, but this version does not check signatures yet"

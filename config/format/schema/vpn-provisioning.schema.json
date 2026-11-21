@@ -14,9 +14,9 @@
       "required": ["alg"],
       "additionalProperties": false,
       "properties": {
-        "alg": { "enum": ["none", "PBKDF2-SHA256-AES256GCM"], "description": "\"none\": payload is a JSON object. \"PBKDF2-SHA256-AES256GCM\": payload is the Base64 ciphertext of the payload JSON, encrypted with a password." },
-        "kid": { "type": "string" },
-        "enc": { "type": "string" },
+        "alg": { "enum": ["none", "PBKDF2-SHA256-AES256GCM", "HPKE-X25519-SHA256-AES256GCM"], "description": "\"none\": payload is a JSON object. \"PBKDF2-SHA256-AES256GCM\": payload is the Base64 ciphertext of the payload JSON, encrypted with a password. \"HPKE-X25519-SHA256-AES256GCM\": the same, encrypted for an organization key (RFC 9180 HPKE)." },
+        "kid": { "type": "string", "description": "HPKE: the key the file is encrypted for, the first 8 bytes of SHA-256 of the X25519 public key in hex." },
+        "enc": { "type": "string", "description": "HPKE: Base64 encapsulated key, 32 bytes." },
         "iterations": { "type": "integer", "minimum": 100000, "maximum": 10000000, "description": "PBKDF2 iterations (password encryption)." },
         "salt": { "type": "string", "description": "Base64 PBKDF2 salt, 16 bytes or more (password encryption)." },
         "nonce": { "type": "string", "description": "Base64 AES-GCM nonce, 12 bytes (password encryption)." }

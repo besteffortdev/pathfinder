@@ -19,7 +19,9 @@ the provisioning folder ([Importing](importing.md#provisioning-folder)) or pushe
 }
 ```
 
-With `"alg": "none"` the file holds clear-text keys; it is deleted after import by default.
+With `"alg": "none"` the file holds clear-text keys; it is deleted after import by default. The
+payload can instead be encrypted with a [password](#password-protection) or for your
+[organization key](#organization-key).
 
 ## Password protection
 
@@ -53,6 +55,9 @@ Build it with `./gradlew :tools:vpnconf:jar` (Java 17 or later), then:
 java -jar tools/vpnconf/build/libs/vpnconf.jar encrypt office.vpnconf.json -o office-protected.vpnconf.json
 java -jar vpnconf.jar check office-protected.vpnconf.json      # what the app would import, warnings, errors
 java -jar vpnconf.jar decrypt office-protected.vpnconf.json -o clear.vpnconf.json
+java -jar vpnconf.jar keygen --encryption -o org-key.pem       # organization key, also writes org-key.pub.pem
+java -jar vpnconf.jar encrypt office.vpnconf.json --to org-key.pub.pem -o office-sealed.vpnconf.json
+java -jar vpnconf.jar check office-sealed.vpnconf.json --key org-key.pem
 java -jar vpnconf.jar keygen -o signing-key.pem                # also writes signing-key.pub.pem
 java -jar vpnconf.jar sign office-protected.vpnconf.json --key signing-key.pem
 java -jar vpnconf.jar verify office-protected.vpnconf.json --pubkey signing-key.pub.pem
@@ -60,6 +65,48 @@ java -jar vpnconf.jar verify office-protected.vpnconf.json --pubkey signing-key.
 
 It asks for passwords at the prompt, or takes `--password-env NAME` or `--password-file PATH` for
 scripts. Sign after encrypting: the signature covers the file's exact bytes.
+
+## Organization key
+
+For fleets, encrypt files for a key the MDM delivers instead of a password. The devices then open
+them without asking anything. Make an X25519 key pair once, put the private key in the managed key
+`provisioning_decryption_key`, and encrypt each file for the public key:
+
+```sh
+openssl genpkey -algorithm X25519 -out org-key.pem              # or: vpnconf keygen --encryption
+openssl pkey -in org-key.pem -pubout -out org-key.pub.pem
+java -jar vpnconf.jar encrypt office.vpnconf.json --to org-key.pub.pem -o office-sealed.vpnconf.json
+```
+
+```json
+{
+  "format": "vpn-provisioning",
+  "version": 1,
+  "encryption": { "alg": "HPKE-X25519-SHA256-AES256GCM", "kid": "c07adf732f7f090b", "enc": "<base64>" },
+  "payload": "<base64>"
+}
+```
+
+- RFC 9180 HPKE, base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM.
+- `enc`: the 32-byte encapsulated key. `payload`: the ciphertext of the payload JSON (UTF-8), tag
+  appended. Both Base64.
+- `kid`: the first 8 bytes of SHA-256 of the raw 32-byte public key, in hex.
+- HPKE `info`: `vpn-provisioning:1:HPKE-X25519-SHA256-AES256GCM:<kid>`; no additional data.
+
+`provisioning_decryption_key` may hold several PEM blocks: while you rotate keys, list the new key
+with the old one until every file uses the new one. A folder file encrypted for a key the device
+doesn't have yet stays in the folder and is read again when the key arrives. Files encrypted for
+another key are refused.
+
+Anyone with the public key can make such a file, so encryption keeps the file's keys away from
+other apps and people but doesn't prove who wrote it. Folder files still wait for the user's
+approval unless they are also [signed](#signing).
+
+### Requiring encryption
+
+With the managed key `provisioning_require_encryption` on, folder files and files picked with
+**Import a file** must be encrypted, for the organization key or with a password; clear-text files
+are refused. The managed `provisioning_payload` is not affected.
 
 ## Signing
 

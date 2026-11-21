@@ -62,8 +62,9 @@ class ProvisioningWatcher @Inject internal constructor(
     fun start() {
         val periodic = PeriodicWorkRequestBuilder<ProvisioningScanWorker>(15, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, periodic)
-        // The first value also does the start-up scan; later ones follow the MDM moving the folder.
-        scope.launch { policy.policy.map { it.provisioningDirectory }.distinctUntilChanged().collect { refresh() } }
+        // The first value also does the start-up scan; later ones follow the MDM moving the folder
+        // or delivering the key that opens files waiting in it.
+        scope.launch { policy.policy.map { it.provisioningDirectory to it.provisioningDecryptionKey }.distinctUntilChanged().collect { refresh() } }
     }
 
     /** Re-reads folder access (after a permission grant or a folder pick) and scans. */

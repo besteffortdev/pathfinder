@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.VpnService
 import android.util.Log
 import com.example.pathfinder_vpn.config.importer.ImportPipeline
+import com.example.pathfinder_vpn.config.importer.EncryptionPolicy
 import com.example.pathfinder_vpn.config.importer.ProtocolPolicy
 import com.example.pathfinder_vpn.core.database.FailoverGroupRepository
 import com.example.pathfinder_vpn.core.database.FirewallRuleRepository
@@ -225,5 +226,11 @@ internal abstract class ManagedModule {
     companion object {
         @Provides
         fun protocolPolicy(repository: ManagedPolicyRepository) = ProtocolPolicy { repository.policy.value.allows(it) }
+
+        @Provides
+        fun encryptionPolicy(repository: ManagedPolicyRepository): EncryptionPolicy = object : EncryptionPolicy {
+            override val decryptionKeys get() = repository.policy.value.provisioningDecryptionKey
+            override val requireEncryption get() = repository.policy.value.requireEncryptedFiles
+        }
     }
 }

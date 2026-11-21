@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.14.0 (2026-11-20)
+
+### Added
+- **Files encrypted for your organization's key.** A provisioning file can be encrypted for an
+  X25519 key (HPKE) instead of a password. The MDM delivers the private key in the new managed key
+  `provisioning_decryption_key` (several keys while rotating), and the app then opens such files
+  without asking, in the provisioning folder and in **Import a file**. A folder file that arrives
+  before the key waits in the folder and is read as soon as the key is set. Folder files still
+  wait for **Apply** unless they are also signed.
+- New managed key `provisioning_require_encryption`: folder files and files picked in **Import a
+  file** must be encrypted (for the organization key or with a password); clear-text files are
+  refused with the reason in the history. The managed payload is not affected.
+- Settings shows both policies in the managed section.
+- `vpnconf`: `keygen --encryption` makes a key pair, `encrypt FILE --to PUB.pem` encrypts for it,
+  and `decrypt`/`check` take `--key KEY.pem`. Keys made by `openssl genpkey -algorithm X25519`
+  work too.
+
 ## 1.13.0 (2026-11-20)
 
 ### Added

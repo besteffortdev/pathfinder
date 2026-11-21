@@ -2,6 +2,7 @@ package com.example.pathfinder_vpn.tools.vpnconf
 
 import com.example.pathfinder_vpn.config.format.ProvisioningCrypto
 import com.example.pathfinder_vpn.config.format.ProvisioningException
+import com.example.pathfinder_vpn.config.format.ProvisioningKeys
 import com.example.pathfinder_vpn.config.format.ProvisioningParser
 import com.example.pathfinder_vpn.config.format.ProvisioningPasswordException
 import com.example.pathfinder_vpn.config.format.ProvisioningSignature
@@ -21,9 +22,11 @@ import kotlin.system.exitProcess
 private const val USAGE = """vpnconf: provisioning files for Pathfinder VPN
 
   encrypt FILE [-o OUT] [--iterations N]   protect FILE with a password
-  decrypt FILE [-o OUT]                    remove the password (writes clear-text keys)
-  check FILE                               read FILE as the app would and list what it changes
+  encrypt FILE --to PUB.pem [-o OUT]       encrypt FILE for the key in provisioning_decryption_key
+  decrypt FILE [--key KEY.pem] [-o OUT]    remove the encryption (writes clear-text keys)
+  check FILE [--key KEY.pem]               read FILE as the app would and list what it changes
   keygen [-o KEY.pem]                      new EC P-256 signing key (and KEY.pub.pem for provisioning_signing_key)
+  keygen --encryption [-o KEY.pem]         new X25519 key for provisioning_decryption_key (and KEY.pub.pem for --to)
   sign FILE --key KEY.pem                  write FILE.sig for a folder that requires signatures
   verify FILE --pubkey PUB.pem             check FILE.sig
 
@@ -52,15 +55,31 @@ private fun run(a: Args) {
     when (a.command) {
         "encrypt" -> {
             val text = a.input().readText()
+            a.option("--to")?.let { path ->
+                val key = ProvisioningKeys.publicKey(File(path).readText()) ?: throw Failure("$path is not a PEM X25519 public key")
+                a.write(ProvisioningKeys.encrypt(text, key))
+                System.err.println("Encrypted for key ${ProvisioningKeys.kid(key)}")
+                return
+            }
             val iterations = a.option("--iterations")?.toIntOrNull() ?: ProvisioningCrypto.DEFAULT_ITERATIONS
             if (iterations !in ProvisioningCrypto.ITERATIONS) throw Failure("--iterations must be in ${ProvisioningCrypto.ITERATIONS}", 2)
             val password = a.password(confirm = true)
             if (password.size < 8) throw Failure("Use a password of at least 8 characters")
             a.write(ProvisioningCrypto.encrypt(text, password, iterations))
         }
-        "decrypt" -> a.write(ProvisioningCrypto.decrypt(a.input().readText(), a.password(confirm = false)))
+        "decrypt" -> a.write(open(a.input().readText(), a) ?: throw Failure("The file is not encrypted"))
         "check" -> check(a)
         "keygen" -> {
+            if (a.flag("--encryption")) {
+                val out = File(a.option("-o") ?: "provisioning-key.pem")
+                if (out.exists()) throw Failure("$out exists: not overwriting a key")
+                val pair = ProvisioningKeys.generate()
+                out.writeText(pair.privatePem)
+                val pub = File(out.path.removeSuffix(".pem") + ".pub.pem")
+                pub.writeText(pair.publicPem)
+                System.err.println("Private key: $out (paste it into provisioning_decryption_key; keep it secret)\nPublic key: $pub (encrypt --to it)\nKey id: ${pair.kid}")
+                return
+            }
             val out = File(a.option("-o") ?: "signing-key.pem")
             if (out.exists()) throw Failure("$out exists: not overwriting a key")
             val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
@@ -91,11 +110,12 @@ private fun run(a: Args) {
 
 private fun check(a: Args) {
     var text = a.input().readText()
-    if (ProvisioningCrypto.isEncrypted(text)) {
-        text = ProvisioningCrypto.decrypt(text, a.password(confirm = false))
-        println("Encrypted with a password: the password is right.")
-    } else {
-        println("Not encrypted: the file holds keys in clear text.")
+    val encrypted = ProvisioningCrypto.algorithm(text)
+    text = open(text, a) ?: text
+    when (encrypted) {
+        ProvisioningCrypto.ALG -> println("Encrypted with a password: the password is right.")
+        ProvisioningKeys.ALG -> println("Encrypted for an organization key: the key opens it.")
+        else -> println("Not encrypted: the file holds keys in clear text.")
     }
     val parsed = ProvisioningParser.parse(text, ProfileSource.FILE_IMPORT, Instant.now()).getOrElse { throw Failure("Rejected: ${it.message}") }
     ProvisioningSummary.describe(parsed).forEach { println("- $it") }
@@ -104,14 +124,27 @@ private fun check(a: Args) {
     if (parsed.errors.isNotEmpty()) throw Failure("${parsed.errors.size} error(s): those items would be skipped")
 }
 
+/** The clear text of an encrypted [text] (asking for the password or reading --key), or null when it is not encrypted. */
+private fun open(text: String, a: Args): String? = when (ProvisioningCrypto.algorithm(text)) {
+    ProvisioningCrypto.ALG -> ProvisioningCrypto.decrypt(text, a.password(confirm = false))
+    ProvisioningKeys.ALG -> {
+        val path = a.option("--key") ?: throw Failure("The file is encrypted for an organization key: add --key KEY.pem", 2)
+        val keys = ProvisioningKeys.privateKeys(File(path).readText()) ?: throw Failure("$path is not a PEM X25519 private key")
+        ProvisioningKeys.decrypt(text, keys)
+    }
+    else -> null
+}
+
 private class Args(private val all: List<String>) {
     val command = all.firstOrNull()
     private val rest = all.drop(1)
 
+    fun flag(name: String) = name in rest
+
     fun option(name: String): String? = rest.indexOf(name).takeIf { it >= 0 }?.let { rest.getOrNull(it + 1) ?: throw Failure("$name needs a value", 2) }
 
     fun input(): File {
-        val valued = setOf("-o", "--iterations", "--key", "--pubkey", "--password-env", "--password-file")
+        val valued = setOf("-o", "--iterations", "--key", "--pubkey", "--to", "--password-env", "--password-file")
         val name = rest.filterIndexed { i, s -> !s.startsWith("-") && rest.getOrNull(i - 1) !in valued }.firstOrNull()
             ?: throw Failure("$command needs a FILE", 2)
         return File(name).takeIf { it.isFile } ?: throw Failure("$name: no such file")
