@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.14.2 (2026-11-21)
+
+### Fixed
+- **Large font sizes** (checked at 200%):
+  - The Pathfinder logo on Home no longer breaks into "Path / find / er". When Import and Settings
+    leave too little room, only the shield is shown.
+  - The connect button's label ("Tap to disconnect") wraps inside the button instead of being cut
+    off at its edge.
+  - The protocol badge on Home shows the whole code ("OVPN", not "OVP").
+  - Screen titles such as **Connection history** break between words, not mid-word.
+  - Times in the connection history stay on one line.
+
 ## 1.14.1 (2026-11-20)
 
 ### Fixed

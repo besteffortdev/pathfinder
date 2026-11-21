@@ -596,7 +596,7 @@ Widgets observe `ConnectionManager.state` and are refreshed with `GlanceAppWidge
 
 **Phase 10: Encrypted provisioning (done).** HPKE envelope via Tink, key delivery, signature verification, policy to reject plain-text files.
 
-**Phase 11: Hardening and optional Knox SDK.** SAML/SSO for SSL VPN, diagnostics export, battery testing, accessibility, release signing, optional Knox VPN framework integration.
+**Phase 11: Hardening and optional Knox SDK (done; Knox on hold).** SAML/SSO for SSL VPN, diagnostics export, battery testing, accessibility, release signing, optional Knox VPN framework integration.
 
 **Phase 12: Mesh VPNs (6.6).** `tunnel/golib` (one Go library for every Go engine, gobind bindings), then NetBird (setup key, SSO, routes and DNS from the netmap, peer list on Home), then Tailscale (Headscale or Tailscale cloud, pre-auth key, browser login) on the same library. ZeroTier (C++, Ethernet frames over an IP tun) only if still needed afterwards.
 

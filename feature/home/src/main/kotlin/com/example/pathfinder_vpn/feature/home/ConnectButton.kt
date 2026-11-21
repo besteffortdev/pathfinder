@@ -23,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.pathfinder_vpn.core.designsystem.fontScaleAtMost
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -81,7 +84,14 @@ internal fun ConnectButton(
         ) {
             val rotation = if (state == HeroState.CONNECTING) settlingRotation() else 0f
             CompassNeedle(needle, Modifier.size(width = 60.dp, height = 96.dp), rotation = rotation, hub = fill)
-            Text(label, style = MaterialTheme.typography.labelLarge, color = needle)
+            // Capped and wrapped: at 200% "Tap to disconnect" was wider than the circle that clips it.
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge.fontScaleAtMost(1.3f),
+                color = needle,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 28.dp),
+            )
         }
     }
 }

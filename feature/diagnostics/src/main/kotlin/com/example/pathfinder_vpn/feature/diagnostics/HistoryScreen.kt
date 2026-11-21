@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -162,12 +162,14 @@ private fun EventRow(event: ConnectionEvent) {
         Text(
             event.at.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm:ss")),
             style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.width(64.dp).padding(top = 2.dp),
+            // A minimum, not a width: at large font sizes the time wrapped into two lines.
+            modifier = Modifier.widthIn(min = 64.dp).padding(top = 2.dp, end = 8.dp),
         )
         Text(
             event.describe(),
             color = if (event.failure) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
         )
     }
 }

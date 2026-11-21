@@ -2,13 +2,14 @@ package com.example.pathfinder_vpn.feature.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import com.example.pathfinder_vpn.core.designsystem.fontScaleAtMost
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.example.pathfinder_vpn.core.model.Protocol
@@ -17,7 +18,7 @@ import com.example.pathfinder_vpn.core.model.Protocol
  * A badge per protocol: a short code in the brand's layered navy (one color for all, as the style
  * guide allows no extra brand colors). The projects' own logos are trademarks, so they are not
  * used. The row's text already names the protocol, so screen readers skip the badge, and the code
- * grows at most 1.3x with the font size: "OVPN" at 200% would overflow the 40 dp box.
+ * grows at most 1.3x with the font size: "OVPN" stays readable at 200%.
  */
 @Composable
 internal fun ProtocolIcon(protocol: Protocol, modifier: Modifier = Modifier) {
@@ -32,11 +33,13 @@ internal fun ProtocolIcon(protocol: Protocol, modifier: Modifier = Modifier) {
     }
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier = modifier.size(40.dp).background(colors.secondaryContainer, MaterialTheme.shapes.small).clearAndSetSemantics {},
+        // At least 40 dp, wider when the code needs it: a fixed box cut "OVPN" to "OVP" at 200%.
+        modifier = modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+            .background(colors.secondaryContainer, MaterialTheme.shapes.small)
+            .padding(horizontal = 4.dp)
+            .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        val scale = LocalDensity.current.fontScale
-        val style = MaterialTheme.typography.labelSmall
-        Text(code, color = colors.onSecondaryContainer, style = style.copy(fontSize = style.fontSize * (minOf(scale, 1.3f) / scale)), maxLines = 1)
+        Text(code, color = colors.onSecondaryContainer, style = MaterialTheme.typography.labelSmall.fontScaleAtMost(1.3f), maxLines = 1)
     }
 }
