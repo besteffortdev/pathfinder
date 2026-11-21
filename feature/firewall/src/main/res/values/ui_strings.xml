@@ -11,6 +11,7 @@
     <string name="firewall_set_by_your_organization">Set by your organization</string>
     <string name="firewall_from_a_provisioning_file">From a provisioning file</string>
     <string name="firewall_priority">priority %1$s</string>
+    <string name="firewall_rule_enabled">Use rule: %1$s</string>
     <string name="firewall_incoming_2">" incoming"</string>
     <string name="firewall_all_apps_2">all apps</string>
     <string name="firewall_from">, from %1$s</string>

@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -117,7 +118,7 @@ internal fun RelayDialog(
                 ).forEach { (option, label) ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .selectable(selected = mode == option, role = Role.RadioButton, onClick = { mode = option })
+                            .heightIn(min = 48.dp).selectable(selected = mode == option, role = Role.RadioButton, onClick = { mode = option })
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -27,15 +27,23 @@ import com.example.pathfinder_vpn.tunnel.orchestrator.HealthStatus
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 
 /** Under the graph: the last check that passed and, while checks fail, how close a switch is. */
 @Composable
 internal fun HealthBox(health: HealthStatus, whenLost: String, modifier: Modifier = Modifier) {
     var now by remember { mutableStateOf(Instant.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = Instant.now()
-            delay(1_000)
+    // Only while the screen is visible: delay() doesn't pause with the activity, so a plain loop
+    // woke the main thread every second with the screen off while Home stayed in the back stack.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = Instant.now()
+                delay(1_000)
+            }
         }
     }
     val colors = MaterialTheme.colorScheme

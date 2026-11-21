@@ -288,7 +288,7 @@ private fun ImportRecord.counts(): String? = listOfNotNull(
     appString(R.string.import_removed, profilesRemoved).takeIf { profilesRemoved > 0 },
     appString(R.string.import_failover_group_s_updated, groupsChanged).takeIf { groupsChanged > 0 },
     appString(R.string.import_failover_group_s_removed, groupsRemoved).takeIf { groupsRemoved > 0 },
-).takeIf { it.isNotEmpty() }?.joinToString(", ", postfix = appString(R.string.import_profile_s))
+).takeIf { it.isNotEmpty() }?.joinToString(", ")
 
 internal fun ImportStatus.label() = when (this) {
     ImportStatus.SUCCESS -> appString(R.string.import_imported)

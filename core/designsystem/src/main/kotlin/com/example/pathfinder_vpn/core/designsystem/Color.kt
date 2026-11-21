@@ -7,10 +7,14 @@ import androidx.compose.ui.graphics.Color
 val Navy900 = Color(0xFF0E1C2F)
 val Navy700 = Color(0xFF1C3555)
 val Navy500 = Color(0xFF2C4C74)
+// Dialogs, menus and other raised containers: Navy500 and Steel300 left secondary, amber and error
+// text under 4.5:1 there (4.0 and 3.4), so these sit between the surface and the raised tone.
+val Navy600 = Color(0xFF254266)
 val Amber500 = Color(0xFFF5A524)
 val Amber700 = Color(0xFFC4841D)
 val Amber900 = Color(0xFF8A5A00)
 val Steel100 = Color(0xFFE8EEF5)
+val Steel200 = Color(0xFFDBE3EC)
 val Steel300 = Color(0xFFB6C4D6)
 val Steel400 = Color(0xFF9FB2C8)
 // Borders of text fields and outlined buttons: at least 3:1 against the dark surfaces, dialogs included.

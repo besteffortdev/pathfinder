@@ -10,6 +10,7 @@ import android.security.KeyChain
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -303,7 +304,7 @@ private fun NameStep(state: WizardUiState, canConnectNow: Boolean, viewModel: Wi
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .toggleable(state.connectAfterSave, role = Role.Checkbox, onValueChange = viewModel::setConnectAfterSave)
+                .heightIn(min = 48.dp).toggleable(state.connectAfterSave, role = Role.Checkbox, onValueChange = viewModel::setConnectAfterSave)
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

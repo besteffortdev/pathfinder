@@ -36,12 +36,11 @@
     <string name="import_password_again">Password again</string>
     <string name="import_export_with_password">Export with password</string>
     <string name="import_without_password">Without password</string>
-    <string name="import_imported_2">%1$s imported</string>
-    <string name="import_unchanged">%1$s unchanged</string>
-    <string name="import_removed">%1$s removed</string>
+    <string name="import_imported_2">%1$s profile(s) imported</string>
+    <string name="import_unchanged">%1$s profile(s) unchanged</string>
+    <string name="import_removed">%1$s profile(s) removed</string>
     <string name="import_failover_group_s_updated">%1$s failover group(s) updated</string>
     <string name="import_failover_group_s_removed">%1$s failover group(s) removed</string>
-    <string name="import_profile_s">" profile(s)"</string>
     <string name="import_imported">Imported</string>
     <string name="import_imported_with_errors">Imported with errors</string>
     <string name="import_failed">Failed</string>

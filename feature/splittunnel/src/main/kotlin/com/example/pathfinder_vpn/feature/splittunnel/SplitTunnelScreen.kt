@@ -2,6 +2,7 @@ package com.example.pathfinder_vpn.feature.splittunnel
 
 import androidx.compose.ui.res.stringResource
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Row
@@ -113,7 +114,7 @@ fun SplitTunnelScreen(onDone: () -> Unit, viewModel: SplitTunnelViewModel = hilt
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .toggleable(app.packageName in state.packages, enabled = editable, role = Role.Checkbox) { viewModel.toggle(app.packageName) }
+                            .heightIn(min = 48.dp).toggleable(app.packageName in state.packages, enabled = editable, role = Role.Checkbox) { viewModel.toggle(app.packageName) }
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -157,7 +158,7 @@ private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bod
 @Composable
 private fun Choice(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -169,7 +170,7 @@ private fun Choice(label: String, selected: Boolean, enabled: Boolean, onSelect:
 @Composable
 private fun Toggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

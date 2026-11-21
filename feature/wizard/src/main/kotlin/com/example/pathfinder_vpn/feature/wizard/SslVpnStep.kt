@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.feature.wizard
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,7 +32,7 @@ internal fun SslVpnStep(form: SslVpnForm, onChange: ((SslVpnForm) -> SslVpnForm)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .selectable(form.flavor == flavor, role = Role.RadioButton, onClick = { onChange { it.copy(flavor = flavor) } }),
+                .heightIn(min = 48.dp).selectable(form.flavor == flavor, role = Role.RadioButton, onClick = { onChange { it.copy(flavor = flavor) } }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = form.flavor == flavor, onClick = null)

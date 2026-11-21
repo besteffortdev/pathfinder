@@ -24,12 +24,14 @@
 |------------------|-----------|-----|
 | `Navy900`        | `#0E1C2F` | Icon background, dark theme background, text on amber |
 | `Navy700`        | `#1C3555` | Shield fill, dark theme cards/surfaces, light theme headers |
-| `Navy500`        | `#2C4C74` | Shield outline, raised surfaces on dark |
+| `Navy500`        | `#2C4C74` | Shield outline, secondary container on dark |
+| `Navy600`        | `#254266` | Raised surfaces on dark (dialogs, menus): `surfaceContainerHigh` |
 | `Amber500`       | `#F5A524` | Compass needle (north), primary action, connected highlight |
 | `Amber700`       | `#C4841D` | Shaded needle facet, pressed state for amber |
 | `Amber900`       | `#8A5A00` | Amber **text/icons on light backgrounds** (passes AA) |
 | `Steel100`       | `#E8EEF5` | Needle (south), text on navy, light theme surface variant |
-| `Steel300`       | `#B6C4D6` | Shaded needle facet, raised surfaces on light |
+| `Steel200`       | `#DBE3EC` | Raised surfaces on light (dialogs, menus): `surfaceContainerHigh` |
+| `Steel300`       | `#B6C4D6` | Shaded needle facet |
 | `Steel400`       | `#9FB2C8` | Secondary text on dark |
 | `Steel500`       | `#8A9DB5` | Borders of text fields and outlined buttons on dark (3:1 or more, dialogs included) |
 | `Slate600`       | `#4A5A6E` | Secondary text and text field borders on light |
@@ -54,6 +56,7 @@ Always pair a status color with a text label or icon. Don't rely on color alone.
 - Steel400 `#9FB2C8` on Navy700 `#1C3555`: about **5.7:1** ✅
 - Slate600 `#4A5A6E` on Mist50 `#F3F5F8`: about **6.4:1** ✅
 - Amber900 `#8A5A00` on Mist50 `#F3F5F8`: about **5.4:1** ✅
+- On raised surfaces (dialogs, menus), Navy600 and Steel200: Steel400 4.7:1, Amber500 5.0:1, ErrorDark 6.0:1; Slate600 5.4:1, Amber900 4.6:1, ErrorLight 5.0:1 ✅. Navy500 and Steel300 left these at 3.4 to 4.0:1, so they are no longer surfaces for text.
 - ⚠️ Amber500 on light backgrounds is about 1.9:1 and **fails**. On light backgrounds, use it only as a filled container with Navy900 text on top, never as text or icon color.
 
 ---
@@ -71,10 +74,12 @@ import androidx.compose.ui.graphics.Color
 val Navy900  = Color(0xFF0E1C2F)
 val Navy700  = Color(0xFF1C3555)
 val Navy500  = Color(0xFF2C4C74)
+val Navy600  = Color(0xFF254266)
 val Amber500 = Color(0xFFF5A524)
 val Amber700 = Color(0xFFC4841D)
 val Amber900 = Color(0xFF8A5A00)
 val Steel100 = Color(0xFFE8EEF5)
+val Steel200 = Color(0xFFDBE3EC)
 val Steel300 = Color(0xFFB6C4D6)
 val Steel400 = Color(0xFF9FB2C8)
 val Slate600 = Color(0xFF4A5A6E)
@@ -117,7 +122,7 @@ private val DarkColors = darkColorScheme(
     surfaceVariant       = Navy700,
     onSurfaceVariant     = Steel400,
     surfaceContainer     = Navy700,
-    surfaceContainerHigh = Navy500,
+    surfaceContainerHigh = Navy600,
     outline              = Steel500,   // text field and button borders need 3:1
     outlineVariant       = Navy700,
     error                = Color(0xFFFFB4AB),
@@ -142,7 +147,7 @@ private val LightColors = lightColorScheme(
     surfaceVariant       = Steel100,
     onSurfaceVariant     = Slate600,
     surfaceContainer     = Steel100,
-    surfaceContainerHigh = Steel300,
+    surfaceContainerHigh = Steel200,
     outline              = Slate600,
     outlineVariant       = Steel100,
     error                = Color(0xFFBA1A1A),

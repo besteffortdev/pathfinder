@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.14.1 (2026-11-20)
+
+### Fixed
+- **Battery:** with Home left open and the screen off, the health check box on Home kept waking
+  the app every second. It now updates only while Home is visible (measured on a Galaxy S23: main
+  thread wakeups with the screen off went from about 4.7 to 0.2 a second).
+- **Contrast:** secondary, amber and error text in dialogs and menus was below 4.5:1. Dialogs and
+  menus now use a slightly darker (dark theme) or lighter (light theme) surface, so all their text
+  reaches 4.5:1 or more.
+- **Touch targets:** choice, checkbox and switch rows in the firewall rule dialog, the profile
+  wizard, the export and WebSocket relay dialogs, the failover group editor and split tunneling are
+  now at least 48 dp tall.
+- **TalkBack:** the firewall's **Block everything else** row is read as one switch, and each rule's
+  switch says which rule it turns on or off. The protocol badge on Home is skipped (the row already
+  names the protocol), and at very large font sizes its code no longer overflows the badge.
+- The import history said "3 imported, 1 failover group(s) updated profile(s)"; each count now
+  names what it counts.
+
 ## 1.14.0 (2026-11-20)
 
 ### Added

@@ -4,6 +4,7 @@ import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,7 +69,7 @@ internal fun ExportProfileDialog(
                 formats.forEach { option ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .selectable(selected = format == option, role = Role.RadioButton, onClick = { format = option })
+                            .heightIn(min = 48.dp).selectable(selected = format == option, role = Role.RadioButton, onClick = { format = option })
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,7 +88,7 @@ internal fun ExportProfileDialog(
                 if (ProfileFormats.hasOptionalCredentials(profile, format)) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .toggleable(value = credentials, role = Role.Checkbox, onValueChange = { credentials = it })
+                            .heightIn(min = 48.dp).toggleable(value = credentials, role = Role.Checkbox, onValueChange = { credentials = it })
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

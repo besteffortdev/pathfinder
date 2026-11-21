@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -84,7 +87,8 @@ fun FirewallScreen(onBack: () -> Unit, viewModel: FirewallViewModel = hiltViewMo
 @Composable
 private fun BlockByDefaultRow(block: Boolean, locked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = !locked) { onChange(!block) }.padding(vertical = 10.dp),
+        // One focusable switch for TalkBack: the row toggles, the switch only draws.
+        Modifier.fillMaxWidth().toggleable(block, enabled = !locked, role = Role.Switch, onValueChange = onChange).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -100,19 +104,21 @@ private fun BlockByDefaultRow(block: Boolean, locked: Boolean, onChange: (Boolea
             )
             if (locked) Text(stringResource(R.string.firewall_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
         }
-        PathfinderSwitch(checked = block, onCheckedChange = if (locked) null else onChange, enabled = !locked)
+        PathfinderSwitch(checked = block, onCheckedChange = null, enabled = !locked)
     }
 }
 
 @Composable
 private fun RuleRow(rule: FirewallRule, apps: Map<String, String>, onEdit: () -> Unit, onEnabled: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = !rule.locked, onClick = onEdit).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(enabled = !rule.locked, onClickLabel = stringResource(R.string.firewall_edit_rule), onClick = onEdit)
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val summary = rule.summary(apps)
         Column(Modifier.weight(1f)) {
-            Text(rule.summary(apps), style = MaterialTheme.typography.bodyLarge)
+            Text(summary, style = MaterialTheme.typography.bodyLarge)
             val origin = when (rule.source) {
                 ProfileSource.MANAGED_CONFIG -> stringResource(R.string.firewall_set_by_your_organization)
                 ProfileSource.FILE_IMPORT -> stringResource(R.string.firewall_from_a_provisioning_file)
@@ -120,7 +126,14 @@ private fun RuleRow(rule: FirewallRule, apps: Map<String, String>, onEdit: () ->
             }
             Text(listOfNotNull(origin, stringResource(R.string.firewall_priority, rule.priority)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
         }
-        PathfinderSwitch(checked = rule.enabled, onCheckedChange = if (rule.locked) null else onEnabled, enabled = !rule.locked)
+        // Its own action (the row edits), so it needs its own name for TalkBack.
+        val switchLabel = stringResource(R.string.firewall_rule_enabled, summary)
+        PathfinderSwitch(
+            checked = rule.enabled,
+            onCheckedChange = if (rule.locked) null else onEnabled,
+            enabled = !rule.locked,
+            modifier = Modifier.semantics { contentDescription = switchLabel },
+        )
     }
 }
 
@@ -209,7 +222,8 @@ private fun <T> ChoiceRow(choices: List<Pair<T, String>>, selected: T, onSelect:
     FlowRow(Modifier.fillMaxWidth()) {
         choices.forEach { (value, label) ->
             Row(
-                Modifier.selectable(value == selected, role = Role.RadioButton) { onSelect(value) }.padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
+                // 48 dp tall: the rows were 32-44 dp, under the minimum touch target.
+                Modifier.heightIn(min = 48.dp).selectable(value == selected, role = Role.RadioButton) { onSelect(value) }.padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = value == selected, onClick = null)

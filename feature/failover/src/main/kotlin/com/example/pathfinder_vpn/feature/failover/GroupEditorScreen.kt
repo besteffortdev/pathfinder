@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.background
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import androidx.compose.foundation.layout.Column
@@ -181,7 +182,7 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
             Stage(5, stringResource(R.string.failover_returning_to_a_higher_profile), stringResource(R.string.failover_when_a_lower_profile_is_in)) {
                 Row(
                     Modifier.fillMaxWidth()
-                        .toggleable(state.failBack, enabled = editable, role = Role.Switch) { v -> viewModel.edit { it.copy(failBack = v) } }
+                        .heightIn(min = 48.dp).toggleable(state.failBack, enabled = editable, role = Role.Switch) { v -> viewModel.edit { it.copy(failBack = v) } }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -238,7 +239,7 @@ private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bod
 @Composable
 private fun Choice(label: String, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

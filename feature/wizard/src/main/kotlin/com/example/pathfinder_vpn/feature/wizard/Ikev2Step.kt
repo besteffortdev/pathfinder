@@ -1,6 +1,7 @@
 package com.example.pathfinder_vpn.feature.wizard
 
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,7 +57,7 @@ internal fun Ikev2Step(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .selectable(form.authType == type, role = Role.RadioButton, onClick = { onChange { it.copy(authType = type) } }),
+                .heightIn(min = 48.dp).selectable(form.authType == type, role = Role.RadioButton, onClick = { onChange { it.copy(authType = type) } }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = form.authType == type, onClick = null)
@@ -91,7 +92,7 @@ internal fun Ikev2Step(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .toggleable(form.mobike, role = Role.Checkbox, onValueChange = { v -> onChange { it.copy(mobike = v) } }),
+                .heightIn(min = 48.dp).toggleable(form.mobike, role = Role.Checkbox, onValueChange = { v -> onChange { it.copy(mobike = v) } }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -115,7 +116,7 @@ private fun PostQuantumChoice(value: Ikev2.PostQuantum, customProposal: Boolean,
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .selectable(value == mode, enabled = !customProposal, role = Role.RadioButton, onClick = { onChange(mode) }),
+                .heightIn(min = 48.dp).selectable(value == mode, enabled = !customProposal, role = Role.RadioButton, onClick = { onChange(mode) }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = value == mode, onClick = null, enabled = !customProposal)
