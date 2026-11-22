@@ -170,6 +170,8 @@ internal class TransportDto(
     val password: String? = null,
     /** KeyChain alias tried first when the server asks for a client certificate. */
     val clientCertAlias: String? = null,
+    /** False: frames carry an all-zero masking key (wstunnel without --websocket-mask-frame). */
+    val maskFrames: Boolean = true,
 )
 
 @Serializable

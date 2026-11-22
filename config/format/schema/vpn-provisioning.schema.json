@@ -232,7 +232,8 @@
         "pingSec": { "type": "integer", "minimum": 5, "maximum": 600 },
         "username": { "type": "string", "pattern": "^[^:]*$", "description": "HTTP basic auth on the upgrade request (wstunnel --http-upgrade-credentials); with password." },
         "password": { "type": "string" },
-        "clientCertAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate in the Android credential store, sent from the first connection when the server asks for one (mutual TLS at a reverse proxy). Without it the app first connects without a certificate and, if refused, picks one it may use that the server accepts." }
+        "clientCertAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate in the Android credential store, sent from the first connection when the server asks for one (mutual TLS at a reverse proxy). Without it the app first connects without a certificate and, if refused, picks one it may use that the server accepts." },
+        "maskFrames": { "type": "boolean", "default": true, "description": "Mask WebSocket frames with a random key (RFC 6455). false: an all-zero key, for a wstunnel server started without --websocket-mask-frame, which forwards frames without unmasking them." }
       },
       "dependentRequired": { "username": ["password"], "password": ["username"] }
     },

@@ -48,7 +48,9 @@ class ProvisioningParserTest {
         assertEquals(emptyList<String>(), parsed.errors)
         assertEquals(emptyList<String>(), parsed.warnings)
         assertEquals(12, parsed.profiles.size)
-        assertEquals("corp-device-cert", (parsed.profiles[1].profile.network.transport as Transport.WebSocket).clientCertAlias)
+        val relay = parsed.profiles[1].profile.network.transport as Transport.WebSocket
+        assertEquals("corp-device-cert", relay.clientCertAlias)
+        assertEquals(false, relay.maskFrames)
         assertEquals(3, parsed.groups.size)
         assertEquals(5, parsed.firewallRules?.size)
     }

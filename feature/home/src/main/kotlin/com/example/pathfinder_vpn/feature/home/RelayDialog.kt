@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.SecureDialogProperties
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.Transport
@@ -66,6 +68,7 @@ internal fun RelayDialog(
     val current = profile.network.transport as? Transport.WebSocket
     val editable = readOnlyReason == null
     var certAlias by remember { mutableStateOf(current?.clientCertAlias) }
+    var maskFrames by remember { mutableStateOf(current?.maskFrames ?: true) }
     var url by remember { mutableStateOf(current?.url.orEmpty()) }
     var target by remember { mutableStateOf(current?.target.orEmpty()) }
     var mode by remember { mutableStateOf(current?.mode ?: Transport.WebSocket.Mode.AUTO) }
@@ -96,6 +99,7 @@ internal fun RelayDialog(
         serverCertPin = pin.trim().ifEmpty { null },
         pingSec = current?.pingSec,
         clientCertAlias = certAlias,
+        maskFrames = maskFrames,
     )
     val problem = when {
         parsedHeaders == null -> stringResource(R.string.home_relay_headers_error)
@@ -158,6 +162,18 @@ internal fun RelayDialog(
                     minLines = 2,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 )
+                // A switch row: the whole row toggles (48 dp), the switch itself only shows the state.
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(value = !maskFrames, enabled = editable, role = Role.Switch, onValueChange = { maskFrames = !it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.home_relay_unmasked))
+                        Text(stringResource(R.string.home_relay_unmasked_help), style = MaterialTheme.typography.bodySmall)
+                    }
+                    PathfinderSwitch(checked = !maskFrames, onCheckedChange = null, enabled = editable)
+                }
                 Text(stringResource(R.string.home_relay_cert), style = MaterialTheme.typography.labelLarge)
                 Text(
                     certAlias?.let { stringResource(R.string.home_relay_cert_preferred, it) } ?: stringResource(R.string.home_relay_cert_auto),

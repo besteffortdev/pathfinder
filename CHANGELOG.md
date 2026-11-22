@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.15.4 (2026-11-22)
+
+### Added
+- **Unmasked frames** in the WebSocket relay settings (provisioning file:
+  `network.transport.maskFrames: false`). A wstunnel server started without
+  `--websocket-mask-frame` forwards the app's frames without unmasking them, so the VPN server
+  receives scrambled data and never answers. With the option on, the app masks with an all-zero
+  key: the frames stay valid and the data arrives unchanged. Off by default. Alternatively, add
+  `--websocket-mask-frame` to the server.
+
+### Changed
+- Docs: the [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) adds
+  `--websocket-mask-frame` to every server example. A new section lists the problems met
+  setting up a real relay (HAProxy, wstunnel in Docker, IKEv2 on OPNsense), with what was seen
+  and the fix, and how to diagnose them.
+
 ## 1.15.3 (2026-11-21)
 
 ### Fixed

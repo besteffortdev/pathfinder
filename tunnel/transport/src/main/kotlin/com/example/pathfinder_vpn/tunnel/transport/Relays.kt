@@ -118,6 +118,7 @@ class GoRelayFactory @Inject constructor(
             // A chosen certificate goes from the first connection; otherwise one is offered only
             // after the server refuses without (client certificate optional at the proxy).
             if (transport.clientCertAlias != null) put("clientCertFirst", true)
+            if (!transport.maskFrames) put("zeroMask", true)
             credentials?.let { splitCredentials(it) }?.let { (user, password) ->
                 put("username", user)
                 put("password", password)

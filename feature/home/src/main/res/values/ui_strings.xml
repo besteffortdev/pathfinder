@@ -113,6 +113,8 @@
     <string name="home_relay_locked">Set by your organization: it can change the relay in the provisioning file (network.transport).</string>
     <string name="home_relay_disconnect_first">Disconnect to change the relay.</string>
     <string name="home_relay_not_allowed">Your organization doesn\'t allow changing profiles.</string>
+    <string name="home_relay_unmasked">Unmasked frames</string>
+    <string name="home_relay_unmasked_help">For a wstunnel server started without --websocket-mask-frame: without this, it forwards the data still scrambled and the VPN never connects.</string>
     <string name="home_relay_cert">Client certificate</string>
     <string name="home_relay_cert_auto">The app first connects without one. If the server then refuses, it tries a certificate installed on this phone that it may use and that the server accepts. Choose one once to give the app access to it.</string>
     <string name="home_relay_cert_preferred">Sent from the first connection: %1$s. If the server doesn\'t accept it, the app tries the other certificates it may use.</string>

@@ -5,7 +5,7 @@ for networks that only let web traffic through. On the server side, a
 [wstunnel](https://github.com/erebe/wstunnel) server unwraps it. Your reverse proxy (Caddy,
 nginx, ...) handles HTTPS with its valid certificate, so the phone needs no certificate pin.
 
-Not yet tested against a real server. Use the relay as a fallback: put the direct profile first
+Tested up to wstunnel forwarding the VPN traffic (HAProxy, wstunnel in Docker, IKEv2); a full VPN connection through the relay is not confirmed yet, see [Problems met in a real setup](#problems-met-in-a-real-setup). Use the relay as a fallback: put the direct profile first
 in a failover group and the relayed one after it.
 
 ## How it works
@@ -101,7 +101,7 @@ services:
 
   wstunnel:
     image: ghcr.io/erebe/wstunnel:latest
-    command: ["/home/app/wstunnel", "server", "ws://0.0.0.0:8080", "--restrict-to", "wireguard:51820"]
+    command: ["/home/app/wstunnel", "server", "ws://0.0.0.0:8080", "--websocket-mask-frame", "--restrict-to", "wireguard:51820"]
     environment:
       - WSTUNNEL_RESTRICT_HTTP_UPGRADE_PATH_PREFIX=${WSTUNNEL_PREFIX}
     ports:
@@ -132,7 +132,7 @@ Run only wstunnel and point it at the existing server's LAN address:
 services:
   wstunnel:
     image: ghcr.io/erebe/wstunnel:latest
-    command: ["/home/app/wstunnel", "server", "ws://0.0.0.0:8080", "--restrict-to", "192.168.1.1:51820"]
+    command: ["/home/app/wstunnel", "server", "ws://0.0.0.0:8080", "--websocket-mask-frame", "--restrict-to", "192.168.1.1:51820"]
     environment:
       - WSTUNNEL_RESTRICT_HTTP_UPGRADE_PATH_PREFIX=${WSTUNNEL_PREFIX}
     ports:
@@ -149,11 +149,15 @@ the target to `192.168.1.1:51820`, and keep using the WireGuard profile you alre
 Use wstunnel v7 or later, next to an existing VPN server:
 
 ```sh
-wstunnel server ws://127.0.0.1:8080 \
+wstunnel server ws://127.0.0.1:8080 --websocket-mask-frame \
   --restrict-http-upgrade-path-prefix 3f9c0e… \
   --restrict-to 127.0.0.1:51820
 ```
 
+`--websocket-mask-frame` makes wstunnel unmask the app's frames. The app masks them as the
+WebSocket standard asks; wstunnel's own client doesn't, so by default its server forwards them
+as they arrive and the VPN server receives scrambled data. If you can't change the server, turn
+on **Unmasked frames** in the app instead (see [The app](#the-app)).
 Add one `--restrict-to` per VPN server it may reach, for example `127.0.0.1:1194` for OpenVPN or
 `127.0.0.1:4500` for IKEv2. As a systemd service:
 
@@ -163,7 +167,7 @@ Add one `--restrict-to` per VPN server it may reach, for example `127.0.0.1:1194
 After=network-online.target
 
 [Service]
-ExecStart=/usr/local/bin/wstunnel server ws://127.0.0.1:8080 --restrict-http-upgrade-path-prefix 3f9c0e… --restrict-to 127.0.0.1:51820
+ExecStart=/usr/local/bin/wstunnel server ws://127.0.0.1:8080 --websocket-mask-frame --restrict-http-upgrade-path-prefix 3f9c0e… --restrict-to 127.0.0.1:51820
 Restart=always
 DynamicUser=yes
 
@@ -233,6 +237,7 @@ organization manages, the dialog is read-only and the relay comes from the provi
 | TLS name, server key pin | Leave them empty: the proxy's certificate is valid. |
 | User name, password | The proxy's basic auth, if you set one up. |
 | Client certificate | Automatic. Tap **Choose certificate** once if the proxy asks for one (see [Client certificates](#client-certificates)). |
+| Unmasked frames | Off when wstunnel runs with `--websocket-mask-frame`. On when it doesn't: the app then masks with an all-zero key, which leaves the data readable for wstunnel and is still a valid frame for proxies. Masking only protects plain-HTTP caches; the relay runs over TLS. |
 
 Tap **Test**. "Accepted" means the proxy, the prefix and the authentication are right. For UDP the
 test can't tell whether the VPN server itself answers. The row then reads "via WebSocket".
@@ -345,7 +350,7 @@ with the MDM and grant it to the app.
 | "asks for a client certificate and none … fits" | No certificate the app may use was issued by a CA the proxy accepts. Tap **Choose certificate**, or check `ssl_client_certificate` / `trust_pool`. |
 | 502 | wstunnel isn't running, or the proxy can't reach it (`127.0.0.1:8080`, or `wstunnel:8080` on a shared Docker network). |
 | Drops every 60 s | The proxy's read timeout (nginx default). Raise it. |
-| Test accepted, VPN never connects | wstunnel logs "Tunnel accepted", but the VPN server doesn't answer. The packets now come from the wstunnel host (with Docker, its address after NAT), not the phone: the firewall must let them reach the VPN server, and the server must accept clients from that address. For IKEv2 (target port 4500) check the IPsec connection's local and remote addresses and its log, and set the profile's server identity: through the relay the app sees the server as `127.0.0.1`. |
+| Test accepted, VPN never connects | wstunnel logs "Tunnel accepted", but the VPN server doesn't answer. First check that wstunnel runs with `--websocket-mask-frame`, or turn on **Unmasked frames**: otherwise the packets reach the VPN server scrambled. Then: the packets now come from the wstunnel host (with Docker, its address after NAT), not the phone: the firewall must let them reach the VPN server, and the server must accept clients from that address. For IKEv2 (target port 4500) check the IPsec connection's local and remote addresses and its log, and set the profile's server identity: through the relay the app sees the server as `127.0.0.1`. |
 | Connects, but no internet | WireGuard's NAT on the server: check `docker compose logs wireguard`. |
 
 To test from a computer:
@@ -358,3 +363,33 @@ wstunnel client -L udp://51820:wireguard:51820 \
 ```
 
 Then point a WireGuard client at `127.0.0.1:51820`.
+
+## Problems met in a real setup
+
+The first relay set up end to end ran through HAProxy on OPNsense to wstunnel in Docker, carrying
+an IKEv2 profile. In the order they showed up:
+
+| Problem | What was seen | Fix |
+|---|---|---|
+| **WebSocket relay** missing from ⋮ | Managed profiles, a connected VPN or a policy that forbids changes hid the entry. | 1.15.0: always listed for WireGuard, OpenVPN and IKEv2; read-only with the reason. Managed profiles get the relay from the provisioning file (`network.transport`). |
+| Refused by a proxy where the client certificate is optional | HAProxy `verify optional` asks every client. The app sent a certificate it could use for OpenVPN, HAProxy couldn't verify it and refused. | 1.15.2: with no certificate chosen, the app first connects without one and offers one only if the server then refuses. |
+| "Asks for a client certificate" although none was needed | HAProxy always asks, so any refusal was blamed on the certificate. The real answer came from wstunnel. | 1.15.3: the error gives the HTTP answer and its usual cause; the certificate is only a hint. |
+| HTTP 400 "Invalid request" from wstunnel | The relay URL had no path, so the app asked for `/v1/events` and wstunnel refused the prefix. | Put the prefix in the URL: `wss://host/<prefix>`. Check with `docker compose logs wstunnel` ("Tunnel accepted due to matched restriction"). |
+| Target refused (also 400) | With an empty Target the app asks for the profile's server, port 4500 for IKEv2. A host name doesn't match an IP in `--restrict-to`. | Type the target exactly as in `--restrict-to`, e.g. `192.168.30.1:4500`. |
+| `ws://` attempt timed out | The proxy only listens on 443. | Use `wss://`. |
+| UDP tunnel closed after 10 s of silence | wstunnel's server default when the client sets no timeout; IKEv2 NAT-T keepalives come every 20 s. | 1.15.3: the app asks for its own idle timeout (3 minutes). |
+| Tunnel accepted, IKEv2 never answered | The firewall passed the packets, the IPsec log stayed empty. A capture showed the same 4 bytes repeating where IKE has zeros: the data was still masked. wstunnel unmasks only with `--websocket-mask-frame` (its own client doesn't mask). | Add `--websocket-mask-frame` to the server, or (1.15.4) turn on **Unmasked frames** in the app. |
+| IKEv2 ports | Should the IPsec connection use 4500 instead of 500? | No: the server listens on both; through the relay the app sends from the NAT-T port to 4500 with the non-ESP marker. Keep the defaults. |
+| IKEv2 source address | Clients now come from the Docker host (its address after Docker's NAT), not the phone's network. | Allow that address in the IPsec connection's remote addresses and the firewall, and make sure IPsec listens on that interface. |
+| IKEv2 server identity | Through the relay the app sees the server as `127.0.0.1`. | Set the profile's server identity (remote ID) to the name in the server's certificate. |
+
+What helped most:
+
+- **wstunnel's log** tells whether the prefix and the target were accepted ("Tunnel accepted …",
+  "Opening UDP connection to …").
+- **The firewall's live log** on the VPN server's port shows whether wstunnel's packets get there.
+- **A packet capture** (`tcpdump -i <interface> -w relay.pcap port 4500 or port 8080`) shows what
+  wstunnel actually sends. An IKE packet on 4500 starts with `00 00 00 00`; four bytes repeating
+  there, and wherever the packet holds zeros, mean masked data.
+- **The app's log** (`adb logcat -s WebSocket ConnectionLog charon`): "udp relay on … to …" when
+  the relay starts, then the engine's own messages (charon's retransmits mean no answer came back).

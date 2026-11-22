@@ -142,6 +142,31 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 		}
 		tlsConfig.GetClientCertificate = clientCertificate(certs, log)
 		transport.TLSClientConfig = tlsConfig
+		if cfg.ZeroMask {
+			// The frames are rewritten above TLS, so this transport does the handshake itself.
+			transport.DialTLSContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				raw, err := dial(ctx, network, addr)
+				if err != nil {
+					return nil, err
+				}
+				hctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				tc := tls.Client(raw, tlsConfig)
+				if err := tc.HandshakeContext(hctx); err != nil {
+					raw.Close()
+					return nil, err
+				}
+				return &zeroMaskConn{Conn: tc}, nil
+			}
+		}
+	} else if cfg.ZeroMask {
+		transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			raw, err := dial(ctx, network, addr)
+			if err != nil {
+				return nil, err
+			}
+			return &zeroMaskConn{Conn: raw}, nil
+		}
 	}
 
 	scheme := "ws"

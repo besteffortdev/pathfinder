@@ -243,7 +243,7 @@ object ProvisioningWriter {
                 val credentials = t.credentialsRef?.let { splitCredentials(value(it)) }
                 TransportDto(
                     "websocket", t.url, t.target, TransportModeDto.valueOf(t.mode.name), t.sni, t.headers, t.serverCertPin, t.pingSec,
-                    username = credentials?.first, password = credentials?.second, clientCertAlias = t.clientCertAlias,
+                    username = credentials?.first, password = credentials?.second, clientCertAlias = t.clientCertAlias, maskFrames = t.maskFrames,
                 )
             }
         }

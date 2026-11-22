@@ -364,6 +364,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
                 serverCertPin = t.serverCertPin?.trim()?.takeIf { it.isNotEmpty() },
                 pingSec = t.pingSec,
                 clientCertAlias = t.clientCertAlias?.trim()?.takeIf { it.isNotEmpty() },
+                maskFrames = t.maskFrames,
             )
         }
         return NetworkOptions(dto.dns, dto.searchDomains, dto.mtu, split, transport)

@@ -45,7 +45,8 @@
             "pingSec": 30,
             "username": "relay",
             "password": "relay-secret",
-            "clientCertAlias": "corp-device-cert"
+            "clientCertAlias": "corp-device-cert",
+            "maskFrames": false
           }
         },
         "wireguard": {

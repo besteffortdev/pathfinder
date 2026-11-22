@@ -35,6 +35,11 @@ sealed interface Transport {
          * automatically among the certificates this app may use that the server accepts.
          */
         val clientCertAlias: String? = null,
+        /**
+         * Mask frames with a random key, as RFC 6455 asks. False: an all-zero key, for a wstunnel
+         * server started without --websocket-mask-frame (it forwards frames without unmasking).
+         */
+        val maskFrames: Boolean = true,
     ) : Transport {
         enum class Mode {
             /** UDP for WireGuard and IKEv2, OpenVPN's own protocol. */

@@ -63,6 +63,9 @@ type config struct {
 	// Offer a client certificate from the first connection (the profile names one). Otherwise a
 	// connection first goes without and offers one only if the server then refuses.
 	ClientCertFirst bool `json:"clientCertFirst,omitempty"`
+	// Mask frames with an all-zero key: for a wstunnel server without --websocket-mask-frame,
+	// which forwards frames without unmasking them.
+	ZeroMask bool `json:"zeroMask,omitempty"`
 	// Idle UDP flows are closed after this many seconds; 0 = 180.
 	IdleSec int `json:"idleSec,omitempty"`
 	// This app's uid: with Owners, only its sockets may use the relay.
