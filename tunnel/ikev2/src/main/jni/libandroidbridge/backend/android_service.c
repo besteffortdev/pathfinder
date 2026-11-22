@@ -30,7 +30,11 @@
  * - a NO_PROPOSAL_CHOSEN from the server (IKE or ESP) is reported as status 9
  *   (CharonVpnService.STATE_PROPOSAL_ERROR) instead of an authentication error;
  * - "connection.natt" (default no) sends from the NAT-T port from the first
- *   packet, for a server port that is a relay to the server's port 4500.
+ *   packet, for a server port that is a relay to the server's port 4500;
+ * - "connection.ke_method" (IANA number, default none) is offered first, so the
+ *   server doesn't answer INVALID_KE_PAYLOAD when it asked for it last time; the
+ *   IKE_SA's key exchange method is reported as status 1000 + its number
+ *   (CharonVpnService.STATE_KE_METHOD) when the CHILD_SA comes up.
  */
 
 #include <errno.h>
@@ -52,6 +56,9 @@
 
 /** No proposal in common with the server (not in upstream's charonservice.h). */
 #define CHARONSERVICE_PROPOSAL_ERROR ((android_vpn_state_t)(CHARONSERVICE_GENERIC_ERROR + 1))
+
+/** Status base for reporting the negotiated key exchange method (not in upstream). */
+#define CHARONSERVICE_KE_METHOD 1000
 
 typedef struct private_android_service_t private_android_service_t;
 
@@ -557,6 +564,24 @@ METHOD(listener_t, ike_reestablish_post, bool,
 	return TRUE;
 }
 
+/**
+ * Tell the app which key exchange method the IKE_SA uses, so the next
+ * connection offers it first.
+ */
+static void report_ke_method(ike_sa_t *ike_sa)
+{
+	proposal_t *proposal;
+	uint16_t method;
+
+	proposal = ike_sa->get_proposal(ike_sa);
+	if (proposal && proposal->get_algorithm(proposal, KEY_EXCHANGE_METHOD,
+											&method, NULL) && method)
+	{
+		charonservice->update_status(charonservice,
+					(android_vpn_state_t)(CHARONSERVICE_KE_METHOD + method));
+	}
+}
+
 METHOD(listener_t, child_updown, bool,
 	private_android_service_t *this, ike_sa_t *ike_sa, child_sa_t *child_sa,
 	bool up)
@@ -583,6 +608,7 @@ METHOD(listener_t, child_updown, bool,
 				return FALSE;
 
 			}
+			report_ke_method(ike_sa);
 			charonservice->update_status(charonservice,
 										 CHARONSERVICE_CHILD_STATE_UP);
 		}
@@ -877,6 +903,53 @@ static linked_list_t *parse_proposals(private_android_service_t *this,
 	return list;
 }
 
+/**
+ * Offer the key exchange method in setting "connection.ke_method" first: moved
+ * to the front of every proposal that has it, and those proposals before the
+ * others (charon sends the first method of the first proposal in its KE payload).
+ */
+static void promote_ke_method(private_android_service_t *this,
+							  linked_list_t *proposals)
+{
+	linked_list_t *with, *without;
+	proposal_t *proposal;
+	int method;
+
+	method = this->settings->get_int(this->settings, "connection.ke_method", 0);
+	if (method <= 0 || method > 0xFFFF)
+	{
+		return;
+	}
+	with = linked_list_create();
+	without = linked_list_create();
+	while (proposals->remove_first(proposals, (void**)&proposal) == SUCCESS)
+	{
+		if (proposal->promote_transform(proposal, KEY_EXCHANGE_METHOD, method))
+		{
+			with->insert_last(with, proposal);
+		}
+		else
+		{
+			without->insert_last(without, proposal);
+		}
+	}
+	if (with->get_count(with))
+	{
+		DBG1(DBG_CFG, "offering key exchange method %N first, as negotiated "
+			 "last time", key_exchange_method_names, method);
+	}
+	while (with->remove_first(with, (void**)&proposal) == SUCCESS)
+	{
+		proposals->insert_last(proposals, proposal);
+	}
+	while (without->remove_first(without, (void**)&proposal) == SUCCESS)
+	{
+		proposals->insert_last(proposals, proposal);
+	}
+	with->destroy(with);
+	without->destroy(without);
+}
+
 static job_requeue_t initiate(private_android_service_t *this)
 {
 	identification_t *gateway = NULL;
@@ -940,16 +1013,25 @@ static job_requeue_t initiate(private_android_service_t *this)
 	ike_cfg = ike_cfg_create(&ike);
 	proposals = parse_proposals(this, PROTO_IKE, "connection.ike_proposal",
 								&defaults);
+	if (defaults)
+	{
+		proposal = proposal_create_default(PROTO_IKE);
+		if (proposal)
+		{
+			proposals->insert_last(proposals, proposal);
+		}
+		proposal = proposal_create_default_aead(PROTO_IKE);
+		if (proposal)
+		{
+			proposals->insert_last(proposals, proposal);
+		}
+	}
+	promote_ke_method(this, proposals);
 	while (proposals->remove_first(proposals, (void**)&proposal) == SUCCESS)
 	{
 		ike_cfg->add_proposal(ike_cfg, proposal);
 	}
 	proposals->destroy(proposals);
-	if (defaults)
-	{
-		ike_cfg->add_proposal(ike_cfg, proposal_create_default(PROTO_IKE));
-		ike_cfg->add_proposal(ike_cfg, proposal_create_default_aead(PROTO_IKE));
-	}
 
 	peer_cfg = peer_cfg_create("android", ike_cfg, &peer);
 	peer_cfg->add_virtual_ip(peer_cfg, host_create_any(AF_INET));

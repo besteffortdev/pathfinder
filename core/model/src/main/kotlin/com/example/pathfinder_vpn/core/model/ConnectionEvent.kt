@@ -32,6 +32,8 @@ data class ConnectionEvent(
         DISCONNECTED,
         /** A WebSocket relay started or ended for [profileName] (app/websocket-chaining-plan.md). */
         RELAY,
+        /** The packet size check found a limit for [profileName] (or found it gone). */
+        PACKET_SIZE,
 
         /** A network rule acted (untrusted or trusted Wi-Fi). */
         RULE,
@@ -52,6 +54,7 @@ data class ConnectionEvent(
         Kind.BLOCKED -> "Traffic blocked after every attempt failed: $detail"
         Kind.DISCONNECTED -> "Disconnected" + (detail?.let { ": $it" } ?: "")
         Kind.RELAY -> "$profileName: ${detail.orEmpty()}"
+        Kind.PACKET_SIZE -> "$profileName: ${detail.orEmpty()}"
         Kind.RULE -> detail.orEmpty()
     }
 }

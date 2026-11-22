@@ -91,6 +91,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setKillSwitch(enabled) }
     }
 
+    fun setAdjustPacketSize(enabled: Boolean) {
+        viewModelScope.launch { repository.setAdjustPacketSize(enabled) }
+    }
+
     fun setBlockOnStop(enabled: Boolean) {
         if (policy.value.blockOnStop != null) return
         viewModelScope.launch { repository.setBlockOnStop(enabled) }
@@ -129,6 +133,7 @@ private enum class SettingsPage(val title: String) {
     APP_LOCK(appString(R.string.settings_app_lock)),
     KILL_SWITCH(appString(R.string.settings_kill_switch)),
     AUTOMATIC(appString(R.string.settings_automatic_connection)),
+    PACKET_SIZE(appString(R.string.settings_packet_size)),
     CERTIFICATES(appString(R.string.settings_client_certificates)),
     MANAGED(appString(R.string.settings_managed_by_your_organization)),
 }
@@ -169,6 +174,7 @@ fun SettingsScreen(
                     SettingsPage.APP_LOCK -> AppLockSection(effectiveAppLock(settings, policy), locked = policy.appLock != null, viewModel::setAppLock)
                     SettingsPage.KILL_SWITCH -> KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
                     SettingsPage.AUTOMATIC -> NetworkRulesSection(effectiveNetworkRules(settings, policy), settings.networkRules, policy, viewModel::setNetworkRules)
+                    SettingsPage.PACKET_SIZE -> PacketSizeSection(settings.adjustPacketSize, viewModel::setAdjustPacketSize)
                     SettingsPage.CERTIFICATES -> CertificatesPage()
                     SettingsPage.MANAGED -> ManagedSection(policy, problems)
                 }
@@ -218,6 +224,10 @@ private fun SettingsMenu(
         ).takeIf { it.isNotEmpty() }?.joinToString(prefix = stringResource(R.string.settings_connects_on))
             ?: if (rules.disconnectOnTrusted) stringResource(R.string.settings_disconnects_on_trusted_wi_fi) else stringResource(R.string.settings_off),
     ) { open(SettingsPage.AUTOMATIC) }
+    NavigationRow(
+        stringResource(R.string.settings_packet_size),
+        if (settings.adjustPacketSize) stringResource(R.string.settings_packet_size_on) else stringResource(R.string.settings_off),
+    ) { open(SettingsPage.PACKET_SIZE) }
 
     Group(stringResource(R.string.settings_filtering))
     NavigationRow(stringResource(R.string.settings_ad_blocking), stringResource(R.string.settings_filtering_dns_or_local_blocklists), onOpenAdBlock)
@@ -511,3 +521,10 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
     dnsBlockDoh?.let { if (it) appString(R.string.settings_dns_over_https_servers_blocked) else appString(R.string.settings_dns_over_https_servers_not_blocked) },
     firewallRules.takeIf { it.isNotEmpty() }?.let { appString(R.string.settings_firewall_rules, it.size) },
 )
+
+@Composable
+private fun PacketSizeSection(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    SwitchRow(stringResource(R.string.settings_packet_size_switch), enabled, enabled = true, onChange = onChange)
+    Text(stringResource(R.string.settings_packet_size_explained), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_packet_size_limits), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+}

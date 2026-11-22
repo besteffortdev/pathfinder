@@ -36,6 +36,7 @@ private val DNS_FILTER = stringPreferencesKey("dns_filter")
 private val APP_LOCK = stringPreferencesKey("app_lock")
 private val NETWORK_RULES = stringPreferencesKey("network_rules")
 private val FIREWALL_BLOCK_BY_DEFAULT = booleanPreferencesKey("firewall_block_by_default")
+private val ADJUST_PACKET_SIZE = booleanPreferencesKey("adjust_packet_size")
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 @Singleton
@@ -57,6 +58,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             dnsFilter = prefs[DNS_FILTER]?.let { runCatching { json.decodeFromString(DnsFilterSettings.serializer(), it) }.getOrNull() }
                 ?: DnsFilterSettings(),
             firewallBlockByDefault = prefs[FIREWALL_BLOCK_BY_DEFAULT] ?: false,
+            adjustPacketSize = prefs[ADJUST_PACKET_SIZE] ?: true,
             appLock = AppLockMode.entries.firstOrNull { it.name == prefs[APP_LOCK] } ?: AppLockMode.OFF,
             networkRules = prefs[NETWORK_RULES]?.let { runCatching { json.decodeFromString(NetworkRules.serializer(), it) }.getOrNull() }
                 ?: NetworkRules(),
@@ -93,6 +95,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setKillSwitch(enabled: Boolean) {
         context.dataStore.edit { it[KILL_SWITCH] = enabled }
+    }
+
+    suspend fun setAdjustPacketSize(enabled: Boolean) {
+        context.dataStore.edit { it[ADJUST_PACKET_SIZE] = enabled }
     }
 
     suspend fun setBlockOnStop(enabled: Boolean) {

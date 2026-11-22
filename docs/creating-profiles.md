@@ -47,6 +47,7 @@ for what a file must contain.
 | Client certificate | For the certificate types: picked from Android's credential store. **Install the profile's certificate** opens Android's installer for a `.p12` that came with a `.sswan`. |
 | MOBIKE | Keeps the connection when the device switches between Wi-Fi and mobile data. On by default. |
 | IKE / ESP proposal | Optional cipher suites in strongSwan syntax, e.g. `aes256-sha256-modp2048` and `aes256gcm16`. Leave empty for strongSwan's defaults. |
+| Key exchange memory | Not a setting: the app remembers which key exchange method (Diffie-Hellman group) the server picked and offers it first next time. Servers that only accept one method, such as MODP 2048, then answer the first request instead of asking the phone to start over with another one (INVALID_KE_PAYLOAD): one round trip less per connection. If the server changes its mind, it asks as before and the new choice is kept. |
 | Post-quantum key exchange | Adds ML-KEM-768/1024 (RFC 9370) after the classic key exchange, so recorded traffic stays safe from a future quantum computer. **When the server supports it** falls back to the classic exchange; **Required** refuses servers without it ("The server accepted none of the offered algorithms"). The server needs strongSwan 6 or another IKEv2 server with ML-KEM in its IKE proposal. Ignored when an IKE proposal is set: add `ke1_mlkem768` to it yourself. Off by default. |
 
 ### SSL VPN

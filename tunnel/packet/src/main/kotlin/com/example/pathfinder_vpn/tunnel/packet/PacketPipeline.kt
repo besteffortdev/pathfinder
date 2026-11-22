@@ -33,6 +33,12 @@ class PacketPipeline(
         ThreadPoolExecutor(1, DOH_THREADS, 30, TimeUnit.SECONDS, LinkedBlockingQueue(DOH_QUEUE), ThreadPoolExecutor.DiscardPolicy())
     }
 
+    /**
+     * The largest IP packet that gets through the tunnel, from the packet size check; 0 = no
+     * limit. TCP SYNs in both directions get an MSS that fits (MssClamp).
+     */
+    @Volatile var mtuLimit = 0
+
     /** What the engine reads and writes instead of the tun. The caller hands it over; the engine closes it. */
     val engineEnd: ParcelFileDescriptor
 
@@ -106,7 +112,11 @@ class PacketPipeline(
 
     private fun handle(buf: ByteArray, n: Int, outbound: Boolean) {
         when (val verdict = if (outbound) filter.outbound(buf, n) else filter.inbound(buf, n)) {
-            Verdict.Forward -> if (outbound) send(ours, buf, n) else send(tun.fileDescriptor, buf, n)
+            Verdict.Forward -> {
+                val limit = mtuLimit
+                if (limit > 0) MssClamp.clamp(buf, n, limit)
+                if (outbound) send(ours, buf, n) else send(tun.fileDescriptor, buf, n)
+            }
             Verdict.Drop -> Unit
             is Verdict.Reply -> send(tun.fileDescriptor, verdict.packet, verdict.packet.size)
             is Verdict.Resolve -> resolver?.execute { resolve(verdict.packet, verdict.length) }

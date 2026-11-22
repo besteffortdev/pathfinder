@@ -14,6 +14,14 @@ class Ikev2ConfigTest {
     private val ref = SecretRef("s")
 
     @Test
+    fun `the key exchange method learned last time is offered first`() {
+        val psk = Ikev2(server = "gw", auth = Auth.Psk(ref))
+        assertTrue("ke_method=\"14\"" in Ikev2Config.build(psk, mtu = null, password = null, psk = "k", keMethod = 14))
+        assertFalse("ke_method" in Ikev2Config.build(psk, mtu = null, password = null, psk = "k"))
+        assertFalse("ke_method" in Ikev2Config.build(psk, mtu = null, password = null, psk = "k", keMethod = 0))
+    }
+
+    @Test
     fun `psk profile`() {
         val text = Ikev2Config.build(
             Ikev2(server = "vpn.example.com", localId = "phone@example.com", auth = Auth.Psk(ref)),

@@ -76,7 +76,8 @@ networks that is slower than WireGuard's own UDP, which is why the relay is best
   PPPoE's 1492). WireGuard at 1280 is 1340.
 - Lower the profile's MTU only if that hop runs over a smaller link (another tunnel). A packet
   from the server that is too big is fragmented on that hop and reassembled by wstunnel's host
-  before it enters the WebSocket.
+  before it enters the WebSocket. For a path that silently loses big packets, the app's
+  [packet size check](settings.md#packet-size) lowers the TCP segment size by itself.
 
 ## Option A: Docker Compose (WireGuard + wstunnel)
 

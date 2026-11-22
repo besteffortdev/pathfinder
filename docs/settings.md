@@ -182,6 +182,38 @@ nothing else: it doesn't record or send your location. Mobile data alone needs n
 
 Every action is written to the connection history.
 
+## Packet size
+
+Settings → Connection → **Packet size**. Some networks lose large packets without telling
+anyone (no ICMP "too big" comes back): the VPN connects and small pages load, but some sites,
+downloads or video calls hang. With **Adjust packet size automatically** on (the default):
+
+1. A few seconds after the VPN connects, and again when the phone changes networks, the app
+   pings the VPN's DNS server through the tunnel: a small packet, then one as large as the VPN
+   interface allows (its MTU). When both answer, that's all, two pings.
+2. When only the small one answers, it looks for the largest size that still gets through
+   (about ten more pings, within 8 bytes).
+3. New TCP connections then get a maximum segment size (MSS) that fits, in both directions: the
+   app rewrites it in the connection's first packets. Nothing reconnects; connections already
+   open keep their size.
+
+Each limit found, and its end when the network gets better, is in the connection history
+("packets over 1332 bytes are lost on this network").
+
+Limits:
+
+- The DNS server must answer pings (most routers and public resolvers do). Otherwise nothing
+  is checked and logcat (tag `AppVpnService`) says so. A DNS server outside the tunnel (split
+  tunneling) isn't used.
+- Only TCP is adjusted. UDP (QUIC, games, calls) is up to the app sending it; most use small
+  packets or find the size themselves.
+- With it on, the packet path of the firewall runs for every connection, even without rules.
+  Turn it off if you suspect it slows a fast connection. Turning it off applies from the next
+  connection.
+- Not for NetBird, which uses the VPN interface itself (as for the firewall and ad blocking).
+  The profile's **MTU** (or the one the server pushes) is still the upper limit: the check only
+  lowers from there.
+
 ## App lock
 
 **Settings → App lock** asks for your fingerprint, face or screen lock (PIN, pattern or

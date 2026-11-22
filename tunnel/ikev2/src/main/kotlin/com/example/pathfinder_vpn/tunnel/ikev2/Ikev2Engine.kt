@@ -10,6 +10,7 @@ import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.secrets.SecretStore
+import com.example.pathfinder_vpn.tunnel.api.EngineFiles
 import com.example.pathfinder_vpn.tunnel.api.EngineState
 import com.example.pathfinder_vpn.tunnel.api.EngineStats
 import com.example.pathfinder_vpn.tunnel.api.ProtocolKey
@@ -101,8 +102,12 @@ internal class Ikev2Engine @Inject constructor(
         }
         val credential = clientCert?.let { certs.load(it) }
         val trusted = withContext(Dispatchers.IO) { TrustAnchors.load(settings.serverCa) }
-        val config = Ikev2Config.build(settings, profile.network.mtu, password, psk, relayed = profile.network.transport != null)
-        return Run(profile.name, config, settings.server, credential, trusted, tun)
+        val learned = KeMemory(context, profile.id)
+        val config = Ikev2Config.build(
+            settings, profile.network.mtu, password, psk,
+            relayed = profile.network.transport != null, keMethod = learned.read(),
+        )
+        return Run(profile.name, config, settings.server, credential, trusted, tun, learned)
     }
 
     private suspend fun secret(ref: SecretRef, what: String): String =
@@ -120,6 +125,7 @@ internal class Ikev2Engine @Inject constructor(
         private val credential: ClientCredential?,
         private val trusted: List<ByteArray>,
         private val tun: TunFdProvider,
+        private val learned: KeMemory,
     ) : CharonVpnService.Host {
         private val connected = CompletableDeferred<TunConfig>()
         private val service = CharonVpnService(context, this)
@@ -158,6 +164,7 @@ internal class Ikev2Engine @Inject constructor(
                     val config = current ?: return
                     if (!connected.complete(config)) report(this, EngineState.Connected(config))
                 }
+                in CharonVpnService.STATE_KE_METHOD + 1..CharonVpnService.STATE_KE_METHOD + 0xFFFF -> learned.write(code - CharonVpnService.STATE_KE_METHOD)
                 CharonVpnService.STATE_CHILD_STATE_DOWN -> {
                     if (up) aliveAt = Instant.now()
                     up = false
@@ -250,4 +257,23 @@ internal abstract class Ikev2Module {
     @IntoMap
     @ProtocolKey(Protocol.IKEV2)
     abstract fun engine(impl: Ikev2Engine): TunnelEngine
+}
+
+/**
+ * The key exchange method a profile's server chose last time (IANA number), so the next
+ * connection offers it first instead of being told INVALID_KE_PAYLOAD and starting over.
+ * If the server has changed its mind, it says so as before and the new choice is kept.
+ */
+internal class KeMemory(context: Context, profileId: String) {
+    private val file = File(EngineFiles.dir(context, "ikev2", profileId), "ke_method")
+
+    fun read(): Int? = runCatching { file.readText().trim().toInt() }.getOrNull()?.takeIf { it in 1..0xFFFF }
+
+    fun write(method: Int) {
+        if (method == read()) return
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(method.toString())
+        }.onFailure { Log.w("Ikev2Engine", "could not keep the key exchange method: ${it.message}") }
+    }
 }

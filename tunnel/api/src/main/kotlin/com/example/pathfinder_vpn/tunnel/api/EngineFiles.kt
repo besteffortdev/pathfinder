@@ -5,13 +5,14 @@ import java.io.File
 import java.io.IOException
 
 /**
- * Per-profile state an engine keeps between connections (a mesh VPN's device identity), in
+ * Per-profile state an engine keeps between connections (a mesh VPN's device identity, what an
+ * IKEv2 server negotiated), in
  * `noBackupFilesDir/<engine>/<profileId>`: never backed up, removed with the profile. An identity
  * made before its profile exists (the wizard's sign-in) waits under a token in [PENDING].
  */
 object EngineFiles {
     /** Engines that keep such state; the folder names under noBackupFilesDir. */
-    private val ENGINES = listOf("netbird", "tailscale", "zerotier")
+    private val ENGINES = listOf("netbird", "tailscale", "zerotier", "ikev2")
 
     /** '~' is not allowed in profile ids, so this never clashes with one. */
     private const val PENDING = "~pending"

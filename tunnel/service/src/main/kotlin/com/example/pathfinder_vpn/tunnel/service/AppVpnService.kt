@@ -33,7 +33,9 @@ import com.example.pathfinder_vpn.core.model.TunnelState
 import com.example.pathfinder_vpn.core.model.effectiveAppIcon
 import com.example.pathfinder_vpn.tunnel.api.RouteCalculator
 import com.example.pathfinder_vpn.tunnel.api.TunConfig
+import com.example.pathfinder_vpn.core.model.ConnectionEvent
 import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionManager
+import com.example.pathfinder_vpn.tunnel.orchestrator.ConnectionRecorder
 import com.example.pathfinder_vpn.tunnel.orchestrator.HostTun
 import com.example.pathfinder_vpn.tunnel.orchestrator.NetworkMonitor
 import com.example.pathfinder_vpn.tunnel.orchestrator.SystemVpn
@@ -60,14 +62,17 @@ import java.net.InetAddress
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /** The only VpnService. Owns the tun and the foreground notification. */
 @AndroidEntryPoint
@@ -99,6 +104,9 @@ class AppVpnService : VpnService(), HostTun {
     private var filterDns: List<String> = emptyList()
     @Volatile private var latestFilter: FilterPolicy? = null
     @Volatile private var foreground = false
+    @Inject internal lateinit var connectionLog: ConnectionRecorder
+    /** What the packet size check works on: the current tun's pipeline; null without one. */
+    private val packetSize = MutableStateFlow<PacketSizeTarget?>(null)
 
     override fun onCreate() {
         super.onCreate()
@@ -118,6 +126,7 @@ class AppVpnService : VpnService(), HostTun {
             }
         }
         followFilterPolicy()
+        followPacketSize()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -209,6 +218,7 @@ class AppVpnService : VpnService(), HostTun {
         synchronized(this) {
             check(!stopped) { "The VPN service is stopping" }
             val fd = builder.establish() ?: error("VPN permission not granted")
+            packetSize.value = null
             pipeline?.stop()
             pipeline = null
             blocking?.stop()
@@ -223,7 +233,9 @@ class AppVpnService : VpnService(), HostTun {
                 if (requested.sinkDns) blocking = BlockingTun(fd, sinkGate(), ::resolveOutside).also { it.start() }
                 return fd
             }
-            if (!filter.usesPacketFilter) return fd
+            // The packet size check needs the pipeline too (its MSS clamp), even with nothing to filter.
+            val adjust = settings.adjustPacketSize && !requested.requiresTun && !requested.sinkDns
+            if (!filter.usesPacketFilter && !adjust) return fd
             if (requested.requiresTun) {
                 Log.w(TAG, "${config.sessionName}: this engine needs the tun itself; firewall and ad blocking are off for this connection")
                 return fd
@@ -235,7 +247,14 @@ class AppVpnService : VpnService(), HostTun {
             )
             pipeline = packets
             packets.start()
-            Log.i(TAG, "Packet filter on: ${filter.rules.size} rules${if (filter.blockByDefault) ", block by default" else ""}, DNS ${if (filter.dohUrl != null) "over HTTPS" else "as configured"}")
+            if (filter.usesPacketFilter) {
+                Log.i(TAG, "Packet filter on: ${filter.rules.size} rules${if (filter.blockByDefault) ", block by default" else ""}, DNS ${if (filter.dohUrl != null) "over HTTPS" else "as configured"}")
+            }
+            if (adjust) {
+                // The tun's DNS first, then the engine's own (Mode A's may be answered locally).
+                val targets = pingTargets(dns + config.dnsServers, routes = config.routes, excluded = config.excludedRoutes)
+                packetSize.value = PacketSizeTarget(packets, config.sessionName, targets, config.mtu ?: DEFAULT_TUN_MTU)
+            }
             return packets.engineEnd
         }
     }
@@ -272,8 +291,53 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
+    /**
+     * Once connected, and again when the phone changes networks: which packet sizes get through,
+     * and an MSS clamp in the pipeline when large ones are lost. No reconnect either way.
+     */
+    private fun followPacketSize() {
+        scope.launch(Dispatchers.Default) {
+            combine(connectionManager.state, packetSize, networks.changes) { state, target, _ ->
+                target.takeIf { state is TunnelState.Connected }
+            }.collectLatest { target ->
+                if (target == null) return@collectLatest
+                delay(PACKET_SIZE_DELAY_MS) // let a new network settle; also coalesces changes
+                withContext(Dispatchers.IO) { checkPacketSize(target) }
+            }
+        }
+    }
+
+    private fun checkPacketSize(target: PacketSizeTarget) {
+        if (target.hosts.isEmpty()) {
+            Log.i(TAG, "${target.name}: packet size not checked: no DNS server inside the tunnel to ping")
+            return
+        }
+        for (host in target.hosts) {
+            val found = PacketSizeProbe(host).run(target.top) ?: continue
+            if (packetSize.value !== target) return // the tun was rebuilt meanwhile
+            val limit = if (found >= target.top) 0 else found
+            val address = host.hostAddress
+            if (limit == target.pipeline.mtuLimit) {
+                Log.i(TAG, "${target.name}: packet size checked with $address: ${if (limit == 0) "$found bytes get through" else "still $limit bytes"}")
+                return
+            }
+            target.pipeline.mtuLimit = limit
+            connectionLog.record(
+                ConnectionEvent.Kind.PACKET_SIZE, target.name, null,
+                if (limit == 0) {
+                    "packets of ${target.top} bytes get through again: TCP segment size back to normal"
+                } else {
+                    "packets over $limit bytes are lost on this network (checked with $address): TCP segments limited to ${limit - 40} bytes"
+                },
+            )
+            return
+        }
+        Log.i(TAG, "${target.name}: packet size not checked: ${target.hosts.joinToString { it.hostAddress.orEmpty() }} answer no pings")
+    }
+
     private fun stopPipeline() {
         synchronized(this) {
+            packetSize.value = null
             pipeline?.stop()
             pipeline = null
             blocking?.stop()
@@ -397,8 +461,14 @@ class AppVpnService : VpnService(), HostTun {
         const val NOTIFICATION_ID = 1
         const val ACTION_DISCONNECT = "com.example.pathfinder_vpn.action.DISCONNECT"
         const val TAG = "AppVpnService"
+        const val PACKET_SIZE_DELAY_MS = 3_000L
+        /** What Android gives a tun when the engine sets no MTU. */
+        const val DEFAULT_TUN_MTU = 1500
     }
 }
+
+/** The pipeline of the current tun, and the hosts to ping through it (identity: one per tun). */
+private class PacketSizeTarget(val pipeline: PacketPipeline, val name: String, val hosts: List<InetAddress>, val top: Int)
 
 /** The launcher entry, or the App info entry (app/ manifest) while the launcher entry is hidden. */
 internal fun Context.openAppIntent(): Intent = packageManager.getLaunchIntentForPackage(packageName)
@@ -471,6 +541,8 @@ internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContex
     private val capabilities = mutableMapOf<Network, NetworkCapabilities>() // guarded by this
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
     override val available = MutableStateFlow(connectivity.activeNetwork != null)
+    /** Counts networks appearing and going: a new underlying network for the VPN, maybe. */
+    val changes = MutableStateFlow(0)
 
     init {
         // NetworkRequest.Builder() asks for NOT_VPN by default.
@@ -506,5 +578,6 @@ internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContex
     private fun update(change: MutableSet<Network>.() -> Unit) = synchronized(this) {
         networks.change()
         available.value = networks.isNotEmpty()
+        changes.value += 1
     }
 }

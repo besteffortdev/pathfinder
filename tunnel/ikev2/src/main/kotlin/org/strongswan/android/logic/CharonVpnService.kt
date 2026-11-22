@@ -111,6 +111,8 @@ class CharonVpnService(base: Context, private val host: Host) : ContextWrapper(b
         const val STATE_GENERIC_ERROR = 8
         /** Ours (android_service.c): the server accepted none of the IKE or ESP proposals. */
         const val STATE_PROPOSAL_ERROR = 9
+        /** Ours too: 1000 + the IANA number of the IKE_SA's key exchange method, before CHILD_STATE_UP. */
+        const val STATE_KE_METHOD = 1000
 
         @JvmStatic fun getAndroidVersion(): String = "Android ${Build.VERSION.RELEASE} - ${Build.DISPLAY}/${Build.VERSION.SECURITY_PATCH}"
 

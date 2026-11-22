@@ -54,6 +54,11 @@ data class AppSettings(
     val appLock: AppLockMode = AppLockMode.OFF,
     /** Connect or disconnect by network (Settings → Automatic connection). */
     val networkRules: NetworkRules = NetworkRules(),
+    /**
+     * Check which packet sizes get through each connection and lower the TCP segment size (MSS)
+     * when big packets are lost. Puts the packet filter in place even without filtering.
+     */
+    val adjustPacketSize: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DISCREET_TEXT = "Running"

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.16.0 (2026-11-22)
+
+### Added
+- **Packet size check** (Settings → Connection → Packet size, on by default). Some networks
+  lose large packets without saying so: the VPN connects, but some sites or downloads hang.
+  A few seconds after connecting, and again when the phone changes networks, the app pings the
+  VPN's DNS server through the tunnel with a small packet and a full-size one. If only the small
+  one gets through, it finds the largest size that does and lowers the TCP segment size (MSS) of
+  new connections in both directions, without reconnecting. Each limit found is in the connection
+  history. It needs a DNS server that answers pings, adjusts TCP only, and doesn't apply to
+  NetBird. With it on, the firewall's packet path runs for every connection; turn it off if a fast
+  connection seems slower.
+- **IKEv2 remembers the server's key exchange method.** When a server accepts only one
+  Diffie-Hellman group (for example MODP 2048), the phone used to offer another one first and get
+  told to start over (INVALID_KE_PAYLOAD). The app now remembers what each profile's server
+  picked and offers it first, saving a round trip on every connection, which also helps during
+  failover. If the server changes its choice, it asks as before and the new one is kept.
+
+### Changed
+- Docs: [Settings](docs/settings.md#packet-size) explains the packet size check;
+  [Creating profiles](docs/creating-profiles.md) covers the key exchange memory.
+
 ## 1.15.5 (2026-11-22)
 
 ### Changed

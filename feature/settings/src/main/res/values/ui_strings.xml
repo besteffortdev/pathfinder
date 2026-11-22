@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="settings_packet_size">Packet size</string>
+    <string name="settings_packet_size_on">Adjusted automatically</string>
+    <string name="settings_packet_size_switch">Adjust packet size automatically</string>
+    <string name="settings_packet_size_explained">Some networks lose large packets without saying so: the VPN connects, but some sites or downloads hang. After connecting, and when the phone changes networks, the app pings the VPN\'s DNS server with packets of different sizes. If large ones are lost, it lowers the size of the TCP segments both ends send (MSS), without reconnecting. Each limit found is listed in the connection history.</string>
+    <string name="settings_packet_size_limits">The DNS server must answer pings, or nothing changes. Only TCP is adjusted. Not for NetBird, which uses the VPN interface directly. Turning it off applies from the next connection.</string>
     <string name="settings_credential_store">Credential store: %1$s</string>
     <string name="settings_not_installed_or_this_app_may">Not installed, or this app may not use it: pick it again (Home → ⋮ → Certificate)</string>
     <string name="settings_the_certificate_is_visible_but_its">The certificate is visible but its key can\'t be used</string>
