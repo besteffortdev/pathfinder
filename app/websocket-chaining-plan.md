@@ -36,6 +36,7 @@ Status (2026-11-19): T1–T3 built, not yet tested on a device or against a real
   engines do and passes AndroidCAStore as PEM.
 - IKEv2: `connection.natt` in our `android_service.c` makes charon send from its NAT-T socket.
 - Provisioning file `network.transport` (schema, parser, writer, example), Home ⋮ "WebSocket relay".
+- Client certificates (2026-11-21): `ClientCerts` callback (`clientcert.go`, Go tests with a mutual-TLS server), automatic choice among granted KeyChain aliases (`RelayClientCerts`, `KnownAliases`), `clientCertAlias` in the model and file, "Choose certificate" in the dialog.
 
 Next: T0/T4 against a real wstunnel server (WireGuard first), then the remaining T4 checks.
 

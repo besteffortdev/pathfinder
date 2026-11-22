@@ -30,6 +30,11 @@ sealed interface Transport {
         val pingSec: Int? = null,
         /** HTTP basic auth on the upgrade request (wstunnel --http-upgrade-credentials), as "user:password". */
         val credentialsRef: SecretRef? = null,
+        /**
+         * KeyChain alias tried first when the server asks for a client certificate. Null: chosen
+         * automatically among the certificates this app may use that the server accepts.
+         */
+        val clientCertAlias: String? = null,
     ) : Transport {
         enum class Mode {
             /** UDP for WireGuard and IKEv2, OpenVPN's own protocol. */

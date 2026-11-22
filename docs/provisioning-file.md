@@ -1,4 +1,3 @@
-| `firewallDefault` | `"allow"` or `"block"` | What happens to traffic no rule matches. `block` lets only what an `allow` rule matches through (DNS lookups to the VPN's DNS servers and the app's own connections excepted). Sets the user's **Block everything else** switch; the managed `firewall_default` key wins. Leave it out to keep the user's choice. |
 # Provisioning file reference
 
 A provisioning file is a JSON document named `*.vpnconf.json`. The same document can be placed in
@@ -6,7 +5,8 @@ the provisioning folder ([Importing](importing.md#provisioning-folder)) or pushe
 `provisioning_payload` ([Managed configuration](managed-configuration.md)).
 
 - Formal definition: [`config/format/schema/vpn-provisioning.schema.json`](../config/format/schema/vpn-provisioning.schema.json)
-- Complete example: [`config/format/schema/example.vpnconf.json`](../config/format/schema/example.vpnconf.json)
+- Full example, every key set: [`full-example.vpnconf.json`](full-example.vpnconf.json). Not in it: `sslvpn.pkcs12`/`pkcs12Password` (a real PKCS#12 file in Base64) and `zerotier.planet` (a real planet file in Base64).
+- Shorter example: [`config/format/schema/example.vpnconf.json`](../config/format/schema/example.vpnconf.json)
 
 ## Envelope
 
@@ -134,6 +134,7 @@ any change to the file needs a new one. Files picked with **Import a file** and 
 | `profiles` | array | [Profiles](#profiles). |
 | `failoverGroups` | array | [Failover groups](#failover-groups). |
 | `firewallRules` | array | [Firewall rules](#firewall-rules). Replaces the rules earlier files imported; `[]` removes them, and leaving the field out keeps them. |
+| `firewallDefault` | `"allow"` or `"block"` | What happens to traffic no rule matches. `block` lets only what an `allow` rule matches through (DNS lookups to the VPN's DNS servers and the app's own connections excepted). Sets the user's **Block everything else** switch; the managed `firewall_default` key wins. Leave it out to keep the user's choice. |
 | `dnsFilter` | object | [Ad blocking](#dnsfilter). |
 | `settings` | object | [Settings](#settings). |
 
@@ -203,8 +204,9 @@ wstunnel server forwards to the target.
 | `serverCertPin` | `pin-sha256:<base64>` or `sha256:<hex>` of the server's public key. It replaces the certificate check; without it the server needs a certificate Android trusts. |
 | `pingSec` | WebSocket ping interval, 5–600 (default 30; Cloudflare closes idle WebSockets after 100 s). |
 | `username`, `password` | HTTP basic auth on the upgrade request (wstunnel's `--http-upgrade-credentials`), both or neither; kept in secure storage like other passwords. The user name can't contain `:`. |
+| `clientCertAlias` | A client certificate in the Android credential store, tried first when the server asks for one (mutual TLS at a reverse proxy). Without it, the app picks a certificate it may use that the server's CA list accepts. The device admin must grant it to the app, or the user picks it once on the phone. |
 
-Server side, for example next to a WireGuard server:
+Server side, for example next to a WireGuard server (behind a reverse proxy: see [WebSocket relay behind a reverse proxy](websocket-relay-reverse-proxy.md)):
 
 ```sh
 wstunnel server --restrict-to 127.0.0.1:51820 --restrict-http-upgrade-path-prefix s3cret-prefix wss://[::]:443

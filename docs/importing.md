@@ -162,7 +162,7 @@ device. Those profiles are locked, and clearing the key removes them. See
 ## Validating a file before sending it
 
 The JSON Schema is in [`config/format/schema/vpn-provisioning.schema.json`](../config/format/schema/vpn-provisioning.schema.json),
-with a complete example in [`example.vpnconf.json`](../config/format/schema/example.vpnconf.json).
+with a full example in [`full-example.vpnconf.json`](full-example.vpnconf.json) (every key set).
 Any JSON Schema 2020-12 validator works, for example:
 
 ```sh

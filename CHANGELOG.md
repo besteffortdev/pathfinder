@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.15.0 (2026-11-21)
+
+### Added
+- **Client certificates for the WebSocket relay.** When the relay's server (for example a
+  reverse proxy doing mutual TLS) asks for a client certificate, the app picks one installed on
+  the phone automatically: one it may use and that the server's CA list accepts. The key stays in
+  the phone's keystore. **Choose certificate** in the relay dialog gives the app access to a
+  certificate once and tries it first. The provisioning file takes it as
+  `network.transport.clientCertAlias`.
+- Docs: [WebSocket relay behind a reverse proxy](docs/websocket-relay-reverse-proxy.md) (wstunnel
+  with Caddy or nginx, basic auth, client certificates) and a
+  [full provisioning file example](docs/full-example.vpnconf.json) with every key.
+
+### Changed
+- Home ⋮ **WebSocket relay** is listed for every WireGuard, OpenVPN and IKEv2 profile. For a
+  managed profile, or while connected, it shows the settings and why they can't change, instead
+  of being hidden.
+
 ## 1.14.2 (2026-11-21)
 
 ### Fixed

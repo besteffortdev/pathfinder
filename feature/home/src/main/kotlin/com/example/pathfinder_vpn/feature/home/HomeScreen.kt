@@ -296,7 +296,8 @@ fun HomeScreen(
                         (stringResource(R.string.home_edit) to { onEditProfile(profile.id) }).takeIf { state.canEdit(profile) },
                         (stringResource(R.string.home_clone) to { viewModel.clone(profile) }).takeIf { state.canClone(profile) },
                         stringResource(R.string.home_split_tunneling) to { onOpenSplitTunnel(profile.id) },
-                        (stringResource(R.string.home_relay_menu) to { relay = profile }).takeIf { state.canEdit(profile) && profile.protocol.supportsTransport() },
+                        // Always listed, so a managed or connected profile shows why it can't change.
+                        (stringResource(R.string.home_relay_menu) to { relay = profile }).takeIf { profile.protocol.supportsTransport() },
                         (stringResource(R.string.home_sign_in_details) to { signIn = profile }).takeIf { profile.asksSignIn },
                         (stringResource(R.string.home_sign_in_with_browser_2) to { browserSignIn = profile }).takeIf { state.canBrowserSignIn(profile) },
                         (stringResource(R.string.home_device_id) to { deviceId = profile }).takeIf { viewModel.hasDeviceId(profile) },
@@ -344,8 +345,15 @@ fun HomeScreen(
     relay?.let { profile ->
         RelayDialog(
             profile,
+            readOnlyReason = when {
+                state.canEdit(profile) -> null
+                profile.locked -> stringResource(R.string.home_relay_locked)
+                state.active -> stringResource(R.string.home_relay_disconnect_first)
+                else -> stringResource(R.string.home_relay_not_allowed)
+            },
             loadCredentials = { viewModel.relayCredentials(profile) },
             onTest = { transport, credentials -> viewModel.testRelay(profile, transport, credentials) },
+            chooseCertificate = { preselect, server -> context.findActivity()?.let { chooseAlias(it, preselect, server) } },
             onSave = { transport, credentials -> viewModel.setTransport(profile, transport, credentials) },
         ) { relay = null }
     }

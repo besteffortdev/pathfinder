@@ -27,8 +27,9 @@ Android 11 (API 30) or later. The app is sideloaded or pushed by an MDM; it is n
 | [Importing configurations](docs/importing.md) | `.conf`, `.ovpn`, `.sswan`, QR codes, the provisioning folder, exporting |
 | [Creating and managing profiles](docs/creating-profiles.md) | The add-profile wizard per protocol, editing, cloning, failover groups |
 | [Settings and features](docs/settings.md) | Kill switch, split tunneling, ad blocking, firewall, appearance, widgets |
-| [Provisioning file reference](docs/provisioning-file.md) | Every field of `*.vpnconf.json` |
+| [Provisioning file reference](docs/provisioning-file.md) | Every field of `*.vpnconf.json`, with a [full example](docs/full-example.vpnconf.json) |
 | [Managed configuration (MDM)](docs/managed-configuration.md) | Keys an administrator can set remotely |
+| [WebSocket relay behind a reverse proxy](docs/websocket-relay-reverse-proxy.md) | Server setup for the relay with Caddy or nginx terminating TLS |
 | [Building from source](docs/building.md) | Toolchain, native builds, tests |
 | [Security notes](docs/security.md) | Known VPN client weaknesses, Android limits, bundled library versions |
 

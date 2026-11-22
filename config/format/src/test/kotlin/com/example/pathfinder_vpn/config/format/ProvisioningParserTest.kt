@@ -24,6 +24,8 @@ import org.junit.jupiter.api.Test
 
 class ProvisioningParserTest {
     private val example = File("schema/example.vpnconf.json").readText()
+    // The docs' example with every key (docs/provisioning-file.md links it).
+    private val fullExample = File("../../docs/full-example.vpnconf.json").readText()
     private val key1 = key(1)
     private val key2 = key(2)
 
@@ -39,6 +41,17 @@ class ProvisioningParserTest {
 
     private fun wireGuard(id: String, extra: String = "") =
         """{"id":"$id","name":"$id","protocol":"wireguard"$extra,"wireguard":{"privateKey":"$key1","addresses":["10.0.0.2/32"],"peers":[{"publicKey":"$key2","endpoint":"vpn.example.com:51820","allowedIps":["0.0.0.0/0"]}]}}"""
+
+    @Test
+    fun `the full example in the docs imports everything without errors or warnings`() {
+        val parsed = parse(fullExample).getOrThrow()
+        assertEquals(emptyList<String>(), parsed.errors)
+        assertEquals(emptyList<String>(), parsed.warnings)
+        assertEquals(12, parsed.profiles.size)
+        assertEquals("corp-device-cert", (parsed.profiles[1].profile.network.transport as Transport.WebSocket).clientCertAlias)
+        assertEquals(3, parsed.groups.size)
+        assertEquals(5, parsed.firewallRules?.size)
+    }
 
     @Test
     fun `the example file imports every profile and flags what this version ignores`() {
@@ -291,6 +304,7 @@ class ProvisioningParserTest {
         fun violations(text: String) = schema.validate(mapper.readTree(text))
 
         assertEquals(emptySet<Any>(), violations(example))
+        assertEquals(emptySet<Any>(), violations(fullExample))
         assertEquals(emptySet<Any>(), violations(file(wireGuard("a"))))
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"ikev2","ikev2":{"server":"h","auth":{"type":"psk"}}}""")).isNotEmpty())
         assertTrue(violations(file("""{"id":"x","name":"x","protocol":"openvpn","openvpn":{"config":"c","usrname":"u"}}""")).isNotEmpty())

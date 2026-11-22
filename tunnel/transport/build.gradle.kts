@@ -6,6 +6,8 @@ plugins {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:secrets"))
+    // KeyChain client certificates for the relay.
+    implementation(project(":core:certs"))
     implementation(project(":tunnel:api"))
     // The connection history (ConnectionRecorder).
     implementation(project(":tunnel:orchestrator"))

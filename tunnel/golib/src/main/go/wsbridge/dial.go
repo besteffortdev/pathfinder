@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -47,9 +48,11 @@ type dialer struct {
 	header     http.Header
 	client     *http.Client
 	ping       time.Duration
+	// The server asked for a client certificate and none fitted (last handshake).
+	certMissing *atomic.Bool
 }
 
-func newDialer(cfg *config, protector Protector) (*dialer, error) {
+func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) (*dialer, error) {
 	u, err := url.Parse(cfg.URL)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("WebSocket URL %q is not valid", cfg.URL)
@@ -120,6 +123,7 @@ func newDialer(cfg *config, protector Protector) (*dialer, error) {
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return netDialer.DialContext(ctx, "tcp", dialAddr)
 	}
+	missing := &atomic.Bool{}
 	transport := &http.Transport{
 		Proxy:               nil,
 		DialContext:         dial,
@@ -132,6 +136,7 @@ func newDialer(cfg *config, protector Protector) (*dialer, error) {
 		if err != nil {
 			return nil, err
 		}
+		tlsConfig.GetClientCertificate = clientCertificate(certs, log, missing)
 		transport.TLSClientConfig = tlsConfig
 	}
 
@@ -140,16 +145,17 @@ func newDialer(cfg *config, protector Protector) (*dialer, error) {
 		scheme = "wss"
 	}
 	return &dialer{
-		mode:       m,
-		target:     cfg.Target,
-		targetHost: strings.Trim(host, "[]"),
-		targetPort: uint16(port),
-		upgradeURL: scheme + "://" + u.Host + "/" + prefix + "/events",
-		host:       hostHeader,
-		connect:    dialAddr,
-		header:     header,
-		client:     &http.Client{Transport: transport},
-		ping:       cfg.pingInterval(),
+		mode:        m,
+		target:      cfg.Target,
+		targetHost:  strings.Trim(host, "[]"),
+		targetPort:  uint16(port),
+		upgradeURL:  scheme + "://" + u.Host + "/" + prefix + "/events",
+		host:        hostHeader,
+		connect:     dialAddr,
+		header:      header,
+		client:      &http.Client{Transport: transport},
+		ping:        cfg.pingInterval(),
+		certMissing: missing,
 	}, nil
 }
 
@@ -167,6 +173,10 @@ func (d *dialer) dial(ctx context.Context) (*websocket.Conn, error) {
 		CompressionMode: websocket.CompressionDisabled,
 	})
 	if err != nil {
+		if d.certMissing.Load() {
+			// A proxy refuses without a certificate with an alert or a 400/403 page.
+			return nil, fmt.Errorf("WebSocket server %s asks for a client certificate and none of the certificates this app may use fits: choose one in the profile's WebSocket relay settings", d.redactedURL())
+		}
 		if resp != nil {
 			return nil, fmt.Errorf("WebSocket server %s refused the tunnel to %s: HTTP %d", d.redactedURL(), d.target, resp.StatusCode)
 		}

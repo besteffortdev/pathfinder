@@ -168,6 +168,8 @@ internal class TransportDto(
     val pingSec: Int? = null,
     val username: String? = null,
     val password: String? = null,
+    /** KeyChain alias tried first when the server asks for a client certificate. */
+    val clientCertAlias: String? = null,
 )
 
 @Serializable

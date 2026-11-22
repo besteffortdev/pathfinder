@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.os.Process
 import android.system.OsConstants
 import android.util.Log
+import com.example.pathfinder_vpn.core.certs.KnownAliases
 import com.example.pathfinder_vpn.core.model.Transport
 import com.example.pathfinder_vpn.core.model.TransportEndpoints
 import com.example.pathfinder_vpn.core.model.splitCredentials
@@ -13,6 +14,7 @@ import com.example.pathfinder_vpn.tunnel.api.RelayFactory
 import com.example.pathfinder_vpn.tunnel.api.RelayStats
 import com.example.pathfinder_vpn.tunnel.golib.GoLibrary
 import com.example.pathfinder_vpn.tunnel.golib.wsbridge.Bridge
+import com.example.pathfinder_vpn.tunnel.golib.wsbridge.ClientCerts
 import com.example.pathfinder_vpn.tunnel.golib.wsbridge.Logger
 import com.example.pathfinder_vpn.tunnel.golib.wsbridge.Owners
 import com.example.pathfinder_vpn.tunnel.golib.wsbridge.Protector
@@ -37,7 +39,10 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /** wsbridge in libgojni.so (tunnel/golib/src/main/go/wsbridge). Logs to logcat tag `WebSocket`. */
-class GoRelayFactory @Inject constructor(@ApplicationContext private val context: Context) : RelayFactory {
+class GoRelayFactory @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val knownAliases: KnownAliases,
+) : RelayFactory {
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
 
     /**
@@ -68,7 +73,8 @@ class GoRelayFactory @Inject constructor(@ApplicationContext private val context
         val config = withContext(Dispatchers.IO) { config(transport, target, mode, credentials) }
         GoLibrary.load()
         GoLibrary.bind(context)
-        val bridge = startCancellable(config, protect, owners)
+        val certs = RelayClientCerts(context, transport.clientCertAlias, knownAliases)
+        val bridge = startCancellable(config, protect, owners, certs)
         return GoRelay(bridge, mode, serverOf(transport.url), target)
     }
 
@@ -120,10 +126,10 @@ class GoRelayFactory @Inject constructor(@ApplicationContext private val context
     }
 
     /** Wsbridge.start blocks for the server check; a cancelled caller closes the bridge when it comes. */
-    private suspend fun startCancellable(config: String, protect: (Int) -> Boolean, owners: Owners): Bridge =
+    private suspend fun startCancellable(config: String, protect: (Int) -> Boolean, owners: Owners, certs: ClientCerts): Bridge =
         suspendCancellableCoroutine { continuation ->
             Thread({
-                val result = runCatching { Wsbridge.start(config, Protector { protect(it) }, owners, LOGGER) }
+                val result = runCatching { Wsbridge.start(config, Protector { protect(it) }, owners, certs, LOGGER) }
                 result.onSuccess { bridge ->
                     continuation.resume(bridge) { _, value, _ -> value.close() }
                 }.onFailure { continuation.resumeWith(Result.failure(it)) }

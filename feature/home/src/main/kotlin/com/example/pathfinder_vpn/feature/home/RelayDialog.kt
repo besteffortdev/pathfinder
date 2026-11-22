@@ -49,17 +49,23 @@ data class RelayCredentials(val username: String, val password: String)
 
 /**
  * Carries the profile over a WebSocket to a wstunnel server (app/websocket-chaining-plan.md).
- * [loadCredentials] reads the saved basic auth; [onTest] opens one WebSocket and returns what happened.
+ * [loadCredentials] reads the saved basic auth; [onTest] opens one WebSocket and returns what happened;
+ * [chooseCertificate] opens the system certificate picker (preselected alias, server host:port).
+ * With a [readOnlyReason] (managed profile, VPN connected) it only shows the settings and why.
  */
 @Composable
 internal fun RelayDialog(
     profile: Profile,
+    readOnlyReason: String?,
     loadCredentials: suspend () -> RelayCredentials?,
     onTest: suspend (Transport.WebSocket, RelayCredentials?) -> String,
+    chooseCertificate: suspend (String?, String?) -> String?,
     onSave: (Transport.WebSocket?, RelayCredentials?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val current = profile.network.transport as? Transport.WebSocket
+    val editable = readOnlyReason == null
+    var certAlias by remember { mutableStateOf(current?.clientCertAlias) }
     var url by remember { mutableStateOf(current?.url.orEmpty()) }
     var target by remember { mutableStateOf(current?.target.orEmpty()) }
     var mode by remember { mutableStateOf(current?.mode ?: Transport.WebSocket.Mode.AUTO) }
@@ -89,6 +95,7 @@ internal fun RelayDialog(
         headers = parsedHeaders.orEmpty(),
         serverCertPin = pin.trim().ifEmpty { null },
         pingSec = current?.pingSec,
+        clientCertAlias = certAlias,
     )
     val problem = when {
         parsedHeaders == null -> stringResource(R.string.home_relay_headers_error)
@@ -105,10 +112,11 @@ internal fun RelayDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.home_relay_explained), style = MaterialTheme.typography.bodySmall)
-                RelayField(url, { url = it }, stringResource(R.string.home_relay_url), placeholder = "wss://relay.example.com/secret")
+                readOnlyReason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
+                RelayField(url, { url = it }, stringResource(R.string.home_relay_url), placeholder = "wss://relay.example.com/secret", enabled = editable)
                 RelayField(
                     target, { target = it }, stringResource(R.string.home_relay_target),
-                    placeholder = defaultTarget, help = stringResource(R.string.home_relay_target_help),
+                    placeholder = defaultTarget, help = stringResource(R.string.home_relay_target_help), enabled = editable,
                 )
                 Text(stringResource(R.string.home_relay_carries), style = MaterialTheme.typography.labelLarge)
                 listOf(
@@ -118,23 +126,24 @@ internal fun RelayDialog(
                 ).forEach { (option, label) ->
                     Row(
                         Modifier.fillMaxWidth()
-                            .heightIn(min = 48.dp).selectable(selected = mode == option, role = Role.RadioButton, onClick = { mode = option })
+                            .heightIn(min = 48.dp).selectable(selected = mode == option, enabled = editable, role = Role.RadioButton, onClick = { mode = option })
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        RadioButton(selected = mode == option, onClick = null)
+                        RadioButton(selected = mode == option, onClick = null, enabled = editable)
                         Text(label)
                     }
                 }
                 Text(stringResource(R.string.home_relay_advanced), style = MaterialTheme.typography.labelLarge)
-                RelayField(sni, { sni = it }, stringResource(R.string.home_relay_sni), help = stringResource(R.string.home_relay_sni_help))
-                RelayField(pin, { pin = it }, stringResource(R.string.home_relay_pin), placeholder = "pin-sha256:…", uri = false)
-                RelayField(username, { username = it }, stringResource(R.string.home_relay_username), uri = false)
+                RelayField(sni, { sni = it }, stringResource(R.string.home_relay_sni), help = stringResource(R.string.home_relay_sni_help), enabled = editable)
+                RelayField(pin, { pin = it }, stringResource(R.string.home_relay_pin), placeholder = "pin-sha256:…", uri = false, enabled = editable)
+                RelayField(username, { username = it }, stringResource(R.string.home_relay_username), uri = false, enabled = editable)
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text(stringResource(R.string.home_password)) },
+                    enabled = editable,
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
@@ -145,9 +154,27 @@ internal fun RelayDialog(
                     label = { Text(stringResource(R.string.home_relay_headers)) },
                     placeholder = { Text("X-Name: value") },
                     supportingText = { Text(stringResource(R.string.home_relay_headers_help)) },
+                    enabled = editable,
                     minLines = 2,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 )
+                Text(stringResource(R.string.home_relay_cert), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    certAlias?.let { stringResource(R.string.home_relay_cert_preferred, it) } ?: stringResource(R.string.home_relay_cert_auto),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                // Also on a read-only relay: picking only gives the app access to the certificate (the
+                // automatic choice then finds it); it is saved as preferred only when editable.
+                var granted by remember { mutableStateOf<String?>(null) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            chooseCertificate(certAlias, relayServer(url))?.let { if (editable) certAlias = it else granted = it }
+                        }
+                    }) { Text(stringResource(R.string.home_relay_cert_choose)) }
+                    if (editable && certAlias != null) TextButton(onClick = { certAlias = null }) { Text(stringResource(R.string.home_relay_cert_auto_button)) }
+                }
+                granted?.let { Text(stringResource(R.string.home_relay_cert_granted, it), style = MaterialTheme.typography.bodySmall) }
                 if (tried && problem != null) {
                     Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
@@ -161,35 +188,59 @@ internal fun RelayDialog(
                             testing = null
                         }
                     },
-                    enabled = testing == null && url.isNotBlank(),
+                    // Read-only: a test would go through the running VPN, not the way the relay goes.
+                    enabled = editable && testing == null && url.isNotBlank(),
                 ) { Text(if (testing != null) stringResource(R.string.home_relay_testing) else stringResource(R.string.home_relay_test)) }
                 testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                tried = true
-                if (problem == null) {
-                    onSave(transport, credentials)
-                    onDismiss()
-                }
-            }) { Text(stringResource(R.string.home_save)) }
+            if (editable) {
+                TextButton(onClick = {
+                    tried = true
+                    if (problem == null) {
+                        onSave(transport, credentials)
+                        onDismiss()
+                    }
+                }) { Text(stringResource(R.string.home_save)) }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_relay_close)) }
+            }
         },
         dismissButton = {
-            Row {
-                if (current != null) TextButton(onClick = { onSave(null, null); onDismiss() }) { Text(stringResource(R.string.home_relay_remove)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) }
+            if (editable) {
+                Row {
+                    if (current != null) TextButton(onClick = { onSave(null, null); onDismiss() }) { Text(stringResource(R.string.home_relay_remove)) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) }
+                }
             }
         },
     )
 }
 
+/** host:port of a ws:// or wss:// URL, for the certificate picker; null when it has none. */
+private fun relayServer(url: String): String? {
+    val text = url.trim()
+    val authority = text.substringAfter("://", "").substringBefore('/').substringBefore('?').ifEmpty { return null }
+    if (':' in authority.substringAfterLast(']')) return authority
+    return authority + if (text.startsWith("ws://", ignoreCase = true)) ":80" else ":443"
+}
+
 @Composable
-private fun RelayField(value: String, onChange: (String) -> Unit, label: String, placeholder: String? = null, help: String? = null, uri: Boolean = true) {
+private fun RelayField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    placeholder: String? = null,
+    help: String? = null,
+    uri: Boolean = true,
+    enabled: Boolean = true,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(label) },
+        enabled = enabled,
         placeholder = placeholder?.let { { Text(it) } },
         supportingText = help?.let { { Text(it) } },
         singleLine = true,

@@ -108,7 +108,7 @@ func mustStart(t *testing.T, cfg map[string]any) *Bridge {
 
 func startJSON(cfg map[string]any) (*Bridge, error) {
 	raw, _ := json.Marshal(cfg)
-	return Start(string(raw), nil, nil, nil)
+	return Start(string(raw), nil, nil, nil, nil)
 }
 
 func udpRoundTrip(t *testing.T, port int32, payload string) string {
@@ -353,7 +353,7 @@ func (f *fakeOwners) OwnerUid(tcp bool, port int32, relayPort int32) int32 {
 func startGuarded(t *testing.T, srv *httptest.Server, mode string, owners Owners) *Bridge {
 	t.Helper()
 	raw, _ := json.Marshal(map[string]any{"url": wsURL(srv, "/secret"), "target": "h:1", "mode": mode, "uid": 42})
-	b, err := Start(string(raw), nil, owners, nil)
+	b, err := Start(string(raw), nil, owners, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

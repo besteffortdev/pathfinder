@@ -231,7 +231,8 @@
         "serverCertPin": { "type": "string", "pattern": "^(pin-sha256:[A-Za-z0-9+/]{43}=|sha256:[0-9a-fA-F]{64})$", "description": "SHA-256 of the server's public key; replaces the certificate chain check." },
         "pingSec": { "type": "integer", "minimum": 5, "maximum": 600 },
         "username": { "type": "string", "pattern": "^[^:]*$", "description": "HTTP basic auth on the upgrade request (wstunnel --http-upgrade-credentials); with password." },
-        "password": { "type": "string" }
+        "password": { "type": "string" },
+        "clientCertAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate in the Android credential store, tried first when the server asks for one (mutual TLS at a reverse proxy). Without it the app picks one it may use that the server accepts." }
       },
       "dependentRequired": { "username": ["password"], "password": ["username"] }
     },

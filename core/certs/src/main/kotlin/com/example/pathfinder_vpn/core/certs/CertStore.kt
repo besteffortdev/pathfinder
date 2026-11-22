@@ -2,6 +2,7 @@ package com.example.pathfinder_vpn.core.certs
 
 import android.app.Activity
 import android.content.Context
+import android.net.Uri
 import android.security.KeyChain
 import android.security.KeyChainException
 import com.example.pathfinder_vpn.core.model.CertRef
@@ -41,6 +42,7 @@ internal class KeyChainCertStore @Inject constructor(@ApplicationContext private
             if (key == null || chain.isNullOrEmpty()) {
                 throw CertUnavailableException("The certificate '$alias' is not installed, or this app may not use it: pick it again in the profile")
             }
+            KnownAliases.remember(context, alias)
             ClientCredential(alias, key, chain.toList())
         } catch (e: KeyChainException) {
             throw CertUnavailableException("The certificate '$alias' could not be read: ${e.message}", e)
@@ -51,11 +53,16 @@ internal class KeyChainCertStore @Inject constructor(@ApplicationContext private
 }
 
 /**
- * The system picker, which also grants this app the chosen alias. [preselect] suggests an alias
- * (for a profile the admin provisioned). Null when the user cancels.
+ * The system picker, which also grants this app the chosen alias (remembered in [KnownAliases]).
+ * [server] (host:port) tells Android which server asks, so a device admin can answer for the user.
+ * [preselect] suggests an alias (for a profile the admin provisioned). Null when the user cancels.
  */
-suspend fun chooseAlias(activity: Activity, preselect: String? = null): String? = suspendCancellableCoroutine { cont ->
-    KeyChain.choosePrivateKeyAlias(activity, { alias -> if (cont.isActive) cont.resume(alias) }, null, null, null, preselect)
+suspend fun chooseAlias(activity: Activity, preselect: String? = null, server: String? = null): String? = suspendCancellableCoroutine { cont ->
+    val uri = server?.let { Uri.parse("https://$it") }
+    KeyChain.choosePrivateKeyAlias(activity, { alias ->
+        alias?.let { KnownAliases.remember(activity, it) }
+        if (cont.isActive) cont.resume(alias)
+    }, null, null, uri, preselect)
 }
 
 @Module

@@ -109,6 +109,16 @@
     <string name="home_relay_sni">TLS name and Host (optional)</string>
     <string name="home_relay_pin">Server key pin (optional)</string>
     <string name="home_relay_remove">Remove</string>
+    <string name="home_relay_close">Close</string>
+    <string name="home_relay_locked">Set by your organization: it can change the relay in the provisioning file (network.transport).</string>
+    <string name="home_relay_disconnect_first">Disconnect to change the relay.</string>
+    <string name="home_relay_not_allowed">Your organization doesn\'t allow changing profiles.</string>
+    <string name="home_relay_cert">Client certificate</string>
+    <string name="home_relay_cert_auto">When the server asks for one, the app picks a certificate installed on this phone that it may use and that the server accepts. Choose one once to give the app access to it.</string>
+    <string name="home_relay_cert_preferred">Tried first: %1$s. If the server doesn\'t accept it, the app tries the other certificates it may use.</string>
+    <string name="home_relay_cert_choose">Choose certificate</string>
+    <string name="home_relay_cert_auto_button">Automatic</string>
+    <string name="home_relay_cert_granted">The app may now use %1$s and picks it when the server accepts it.</string>
     <string name="home_relay_subtitle">via WebSocket</string>
     <string name="home_relay_advanced">Optional</string>
     <string name="home_relay_sni_help">Behind a CDN: the site name the CDN serves.</string>

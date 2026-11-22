@@ -1,0 +1,246 @@
+{
+  "format": "vpn-provisioning",
+  "version": 1,
+  "encryption": { "alg": "none" },
+  "payload": {
+    "mode": "replace",
+    "profiles": [
+      {
+        "id": "wg-conf",
+        "name": "WireGuard (wg-quick file)",
+        "protocol": "wireguard",
+        "locked": true,
+        "network": {
+          "dns": ["10.0.0.1", "fd00::1"],
+          "searchDomains": ["corp.example.com"],
+          "mtu": 1420,
+          "splitTunnel": {
+            "appMode": "exclude",
+            "packages": ["com.example.bank"],
+            "excludedRoutes": ["192.168.0.0/16"],
+            "allowLan": true
+          }
+        },
+        "wireguardConf": "[Interface]\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nAddress = 10.8.0.2/32, fd00:8::2/128\nDNS = 10.0.0.1\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nEndpoint = vpn1.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0\nPersistentKeepalive = 25"
+      },
+      {
+        "id": "wg-fields",
+        "name": "WireGuard (fields, through a relay)",
+        "protocol": "wireguard",
+        "locked": false,
+        "network": {
+          "splitTunnel": {
+            "appMode": "include_only",
+            "packages": ["com.example.mail", "com.example.intranet"],
+            "includedRoutes": ["10.0.0.0/8"]
+          },
+          "transport": {
+            "type": "websocket",
+            "url": "wss://relay.example.com/s3cret-prefix",
+            "target": "127.0.0.1:51820",
+            "mode": "udp",
+            "sni": "cdn-front.example.com",
+            "headers": { "X-Client": "pathfinder" },
+            "serverCertPin": "pin-sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "pingSec": 30,
+            "username": "relay",
+            "password": "relay-secret",
+            "clientCertAlias": "corp-device-cert"
+          }
+        },
+        "wireguard": {
+          "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+          "addresses": ["10.8.0.3/32"],
+          "listenPort": 51821,
+          "peers": [
+            {
+              "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "presharedKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+              "endpoint": "[2001:db8::1]:51820",
+              "allowedIps": ["10.0.0.0/8"],
+              "persistentKeepalive": 25
+            }
+          ]
+        }
+      },
+      {
+        "id": "ovpn-password",
+        "name": "OpenVPN (user name and password)",
+        "protocol": "openvpn",
+        "openvpn": {
+          "config": "client\ndev tun\nproto udp\nremote ovpn.example.com 1194\nremote ovpn2.example.com 443 tcp\nremote-cert-tls server\nauth-user-pass\n<ca>\n-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n</ca>\n<tls-crypt>\n-----BEGIN OpenVPN Static key V1-----\n...\n-----END OpenVPN Static key V1-----\n</tls-crypt>",
+          "username": "jdoe",
+          "password": "secret"
+        }
+      },
+      {
+        "id": "ovpn-cert",
+        "name": "OpenVPN (device certificate)",
+        "protocol": "openvpn",
+        "openvpn": {
+          "config": "client\ndev tun\nproto udp\nremote ovpn.example.com 1194\nremote-cert-tls server\n<ca>\n-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n</ca>",
+          "keyChainAlias": "corp-device-cert"
+        }
+      },
+      {
+        "id": "ovpn-inline-key",
+        "name": "OpenVPN (inline encrypted key)",
+        "protocol": "openvpn",
+        "openvpn": {
+          "config": "client\ndev tun\nremote ovpn.example.com 1194\nremote-cert-tls server\n<ca>\n-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n</ca>\n<cert>\n-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n</cert>\n<key>\n-----BEGIN ENCRYPTED PRIVATE KEY-----\n...\n-----END ENCRYPTED PRIVATE KEY-----\n</key>",
+          "keyPassword": "key-passphrase"
+        }
+      },
+      {
+        "id": "ikev2-eap",
+        "name": "IKEv2 (certificate + EAP, custom proposals)",
+        "protocol": "ikev2",
+        "ikev2": {
+          "server": "ikev2.example.com",
+          "port": 500,
+          "remoteId": "ikev2.example.com",
+          "localId": "jdoe@example.com",
+          "serverCa": { "type": "pem", "pem": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----" },
+          "auth": { "type": "certificate+eap", "keyChainAlias": "corp-device-cert", "username": "jdoe", "password": "secret" },
+          "ikeProposal": "aes256gcm16-prfsha384-ecp384",
+          "espProposal": "aes256gcm16-ecp384",
+          "mobike": true
+        }
+      },
+      {
+        "id": "ikev2-psk",
+        "name": "IKEv2 (pre-shared key, post-quantum)",
+        "protocol": "ikev2",
+        "ikev2": {
+          "server": "203.0.113.10",
+          "remoteId": "vpn.example.com",
+          "localId": "device@example.com",
+          "serverCa": { "type": "keychain", "keyChainAlias": "user:1a2b3c4d.0" },
+          "auth": { "type": "psk", "psk": "secret" },
+          "mobike": false,
+          "postQuantum": "prefer"
+        }
+      },
+      {
+        "id": "ssl-anyconnect",
+        "name": "SSL VPN (AnyConnect)",
+        "protocol": "sslvpn",
+        "sslvpn": {
+          "flavor": "anyconnect",
+          "server": "https://ssl.example.com/employees",
+          "group": "Employees",
+          "username": "jdoe",
+          "password": "secret",
+          "serverCertPin": "pin-sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        }
+      },
+      {
+        "id": "ssl-globalprotect",
+        "name": "SSL VPN (GlobalProtect)",
+        "protocol": "sslvpn",
+        "sslvpn": {
+          "flavor": "globalprotect",
+          "server": "gp.example.com",
+          "group": "Americas",
+          "username": "jdoe",
+          "password": "secret"
+        }
+      },
+      {
+        "id": "netbird",
+        "name": "NetBird (self-hosted)",
+        "protocol": "netbird",
+        "netbird": {
+          "managementUrl": "https://netbird.example.com",
+          "setupKey": "A1B2C3D4-E5F6-7890-ABCD-EF1234567890",
+          "deviceName": "field-phone"
+        }
+      },
+      {
+        "id": "tailscale",
+        "name": "Tailscale (Headscale)",
+        "protocol": "tailscale",
+        "tailscale": {
+          "controlUrl": "https://headscale.example.com",
+          "authKey": "0123456789abcdef0123456789abcdef0123456789abcdef",
+          "deviceName": "field-phone"
+        }
+      },
+      {
+        "id": "zerotier",
+        "name": "ZeroTier",
+        "protocol": "zerotier",
+        "zerotier": {
+          "networkId": "8056c2e21c000001",
+          "allowDefault": false,
+          "allowGlobal": false,
+          "allowDns": true,
+          "moons": ["deadbeef00", "deadbeef01:cafebabe00"]
+        }
+      }
+    ],
+    "failoverGroups": [
+      {
+        "id": "office",
+        "name": "Office",
+        "profiles": ["wg-conf", "ovpn-password", "ikev2-eap", "ssl-anyconnect"],
+        "locked": true,
+        "policy": {
+          "connectTimeoutSec": 15,
+          "healthCheck": { "type": "http", "url": "https://connectivity.example.com/204", "expectStatus": 204 },
+          "retriesPerProfile": 1,
+          "onRuntimeFailure": "next",
+          "failBack": true,
+          "failBackIntervalSec": 300,
+          "loop": true,
+          "checkIntervalSec": 30,
+          "failuresBeforeLost": 2
+        }
+      },
+      {
+        "id": "travel",
+        "name": "Travel",
+        "profiles": ["wg-fields", "ikev2-psk"],
+        "locked": false,
+        "policy": { "healthCheck": { "type": "ping", "hostname": "10.0.0.1" }, "onRuntimeFailure": "retry_same", "loop": false }
+      },
+      {
+        "id": "lab",
+        "name": "Lab",
+        "profiles": ["wg-conf"],
+        "policy": { "healthCheck": { "type": "dns", "hostname": "intranet.corp.example.com" }, "onRuntimeFailure": "stop" }
+      }
+    ],
+    "firewallDefault": "allow",
+    "firewallRules": [
+      { "id": "block-telemetry", "action": "block", "destination": "telemetry.example.com", "priority": 10 },
+      {
+        "id": "chrome-no-quic",
+        "enabled": true,
+        "action": "block",
+        "direction": "outbound",
+        "appPackage": "com.android.chrome",
+        "protocol": "udp",
+        "destination": "0.0.0.0/0",
+        "ports": "443",
+        "priority": 20
+      },
+      { "id": "allow-intranet", "action": "allow", "protocol": "tcp", "destination": "10.0.0.0/8", "ports": "80, 443, 8000-8100", "priority": 30 },
+      { "id": "no-inbound-ping", "action": "block", "direction": "inbound", "protocol": "icmp", "priority": 40 },
+      { "id": "old-rule", "enabled": false, "action": "block", "destination": "198.51.100.7" }
+    ],
+    "dnsFilter": {
+      "enabled": true,
+      "mode": "local_blocklist",
+      "upstream": ["https://dns.quad9.net/dns-query"],
+      "blocklistUrls": ["https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts"],
+      "allowlist": ["intranet.example.com"],
+      "denylist": ["ads.example.net"],
+      "blockDoh": true
+    },
+    "settings": {
+      "defaultConnectTarget": "group:office",
+      "killSwitch": true
+    }
+  }
+}

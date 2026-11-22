@@ -89,9 +89,10 @@ type Bridge struct {
 
 // Start checks that the server accepts a WebSocket for the target (so errors such as a wrong
 // prefix, a refused pin or an unreachable target show up before the engine starts), then
-// listens on 127.0.0.1 with a random port. With owners, only sockets of cfg.uid may use it
+// listens on 127.0.0.1 with a random port. certs answers a server that asks for a client
+// certificate (nil: none is sent). With owners, only sockets of cfg.uid may use it
 // (nil: anyone, for tests).
-func Start(configJSON string, protector Protector, owners Owners, logger Logger) (*Bridge, error) {
+func Start(configJSON string, protector Protector, owners Owners, certs ClientCerts, logger Logger) (*Bridge, error) {
 	var cfg config
 	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
 		return nil, fmt.Errorf("WebSocket settings: %w", err)
@@ -99,7 +100,7 @@ func Start(configJSON string, protector Protector, owners Owners, logger Logger)
 	if logger == nil {
 		logger = nopLogger{}
 	}
-	d, err := newDialer(&cfg, protector)
+	d, err := newDialer(&cfg, protector, certs, logger)
 	if err != nil {
 		return nil, err
 	}
