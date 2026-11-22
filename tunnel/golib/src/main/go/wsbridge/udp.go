@@ -28,12 +28,13 @@ type udpRelay struct {
 }
 
 type udpFlow struct {
-	relay  *udpRelay
-	src    netip.AddrPort
-	out    chan []byte
-	ctx    context.Context
-	cancel context.CancelFunc
-	last   atomic.Int64 // unix nanos of the last packet either way
+	relay    *udpRelay
+	src      netip.AddrPort
+	out      chan []byte
+	ctx      context.Context
+	cancel   context.CancelFunc
+	last     atomic.Int64 // unix nanos of the last packet either way
+	received atomic.Int64 // unix nanos of the last message from the server (or pong)
 }
 
 func newUDPRelay(b *Bridge, pc *net.UDPConn, idle time.Duration) *udpRelay {
@@ -142,12 +143,13 @@ func (f *udpFlow) run() {
 	f.relay.mu.Lock()
 	f.relay.backoff = 0
 	f.relay.mu.Unlock()
+	f.received.Store(time.Now().UnixNano())
 	b.log.Log(logDebug, fmt.Sprintf("WebSocket open for %s", f.src))
 
 	errs := make(chan error, 3)
 	go func() { errs <- f.toLocal(conn) }()
 	go func() { errs <- f.toServer(conn) }()
-	go func() { errs <- keepAlive(f.ctx, conn, b.dialer.ping) }()
+	go func() { errs <- keepAlive(f.ctx, conn, b.dialer.ping, &f.received) }()
 	err = <-errs
 	idle := isIdle(f)
 	f.cancel()
@@ -189,6 +191,7 @@ func (f *udpFlow) toLocal(conn *websocket.Conn) error {
 			continue
 		}
 		f.last.Store(time.Now().UnixNano())
+		f.received.Store(time.Now().UnixNano())
 		f.relay.b.rxBytes.Add(uint64(len(p)))
 		if _, err := f.relay.pc.WriteToUDPAddrPort(p, f.src); err != nil {
 			return err
@@ -196,15 +199,23 @@ func (f *udpFlow) toLocal(conn *websocket.Conn) error {
 	}
 }
 
-// keepAlive pings so that NATs, proxies and CDNs keep the connection (Cloudflare: 100 s idle).
-func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration) error {
-	tick := time.NewTicker(every)
-	defer tick.Stop()
+// keepAlive pings so that NATs, proxies and CDNs keep the connection (Cloudflare: 100 s idle),
+// and to notice a dead one. Only when nothing has come in for [every]: data from the server
+// already proves the connection works and keeps every NAT on the way open, so a tunnel that
+// carries traffic (or the server's own keepalives) sends no pings at all. received holds the
+// UnixNano of the last message from the server.
+func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration, received *atomic.Int64) error {
+	timer := time.NewTimer(every)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-tick.C:
+		case <-timer.C:
+		}
+		if quiet := time.Since(time.Unix(0, received.Load())); quiet < every {
+			timer.Reset(every - quiet)
+			continue
 		}
 		pingCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		err := conn.Ping(pingCtx)
@@ -212,5 +223,7 @@ func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration) e
 		if err != nil {
 			return fmt.Errorf("ping: %w", err)
 		}
+		received.Store(time.Now().UnixNano()) // the pong
+		timer.Reset(every)
 	}
 }

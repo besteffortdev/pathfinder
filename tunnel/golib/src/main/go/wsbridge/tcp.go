@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"sync/atomic"
+	"time"
 
 	"github.com/coder/websocket"
 )
@@ -49,16 +50,19 @@ func (b *Bridge) relayTCP(local net.Conn) {
 	defer remote.Close()
 
 	errs := make(chan error, 3)
-	go func() { errs <- copyCounting(remote, local, &b.txBytes) }()
-	go func() { errs <- copyCounting(local, remote, &b.rxBytes) }()
-	go func() { errs <- keepAlive(ctx, conn, b.dialer.ping) }()
+	var received atomic.Int64
+	received.Store(time.Now().UnixNano())
+	go func() { errs <- copyCounting(remote, local, &b.txBytes, nil) }()
+	go func() { errs <- copyCounting(local, remote, &b.rxBytes, &received) }()
+	go func() { errs <- keepAlive(ctx, conn, b.dialer.ping, &received) }()
 	err = <-errs
 	if err != nil && b.ctx.Err() == nil {
 		b.failed(fmt.Errorf("WebSocket to %s closed: %v", b.dialer.target, err))
 	}
 }
 
-func copyCounting(dst io.Writer, src io.Reader, counter *atomic.Uint64) error {
+// copyCounting copies and counts; seen (if set) gets the time of each read.
+func copyCounting(dst io.Writer, src io.Reader, counter *atomic.Uint64, seen *atomic.Int64) error {
 	buf := make([]byte, 32*1024)
 	for {
 		n, err := src.Read(buf)
@@ -67,6 +71,9 @@ func copyCounting(dst io.Writer, src io.Reader, counter *atomic.Uint64) error {
 				return werr
 			}
 			counter.Add(uint64(n))
+			if seen != nil {
+				seen.Store(time.Now().UnixNano())
+			}
 		}
 		if err == io.EOF {
 			return nil

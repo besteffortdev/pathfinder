@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.17.1 (2026-11-22)
+
+### Changed
+- **WebSocket relay pings only when the line is quiet.** The app used to send a WebSocket ping
+  every 30 s (`pingSec`) no matter what. Now it pings only after that long without anything
+  from the server, so a relay that carries traffic, or the VPN's own keepalives, sends no extra
+  pings and wakes the phone less. A dead connection is still noticed as quickly as before.
+- Docs: `pingSec` in [the provisioning file](docs/provisioning-file.md) and the
+  [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) say when pings are sent.
+
 ## 1.17.0 (2026-11-22)
 
 ### Added

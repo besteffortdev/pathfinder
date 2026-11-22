@@ -58,7 +58,7 @@ type config struct {
 	Pin string `json:"pin,omitempty"`
 	// Trusted CAs (PEM); empty = Go's system roots.
 	CAPEM string `json:"caPem,omitempty"`
-	// WebSocket ping interval in seconds; 0 = 30.
+	// Seconds without data from the server before a WebSocket ping; 0 = 30.
 	PingSec int `json:"pingSec,omitempty"`
 	// Offer a client certificate from the first connection (the profile names one). Otherwise a
 	// connection first goes without and offers one only if the server then refuses.

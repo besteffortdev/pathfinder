@@ -199,7 +199,8 @@ What the proxy must do:
 - Pass the WebSocket upgrade, including the `Sec-WebSocket-Protocol` header, which carries
   wstunnel's token. Caddy and nginx pass it by default; in Nginx Proxy Manager, turn on
   **Websockets Support**.
-- Keep idle connections open longer than the app's ping interval (30 s by default). nginx closes
+- Keep idle connections open longer than the app's ping interval (30 s by default; the app pings
+  only after that long without data from the server). nginx closes
   them after 60 s unless you raise it.
 
 ### Caddy
