@@ -114,8 +114,8 @@
     <string name="home_relay_disconnect_first">Disconnect to change the relay.</string>
     <string name="home_relay_not_allowed">Your organization doesn\'t allow changing profiles.</string>
     <string name="home_relay_cert">Client certificate</string>
-    <string name="home_relay_cert_auto">When the server asks for one, the app picks a certificate installed on this phone that it may use and that the server accepts. Choose one once to give the app access to it.</string>
-    <string name="home_relay_cert_preferred">Tried first: %1$s. If the server doesn\'t accept it, the app tries the other certificates it may use.</string>
+    <string name="home_relay_cert_auto">The app first connects without one. If the server then refuses, it tries a certificate installed on this phone that it may use and that the server accepts. Choose one once to give the app access to it.</string>
+    <string name="home_relay_cert_preferred">Sent from the first connection: %1$s. If the server doesn\'t accept it, the app tries the other certificates it may use.</string>
     <string name="home_relay_cert_choose">Choose certificate</string>
     <string name="home_relay_cert_auto_button">Automatic</string>
     <string name="home_relay_cert_granted">The app may now use %1$s and picks it when the server accepts it.</string>

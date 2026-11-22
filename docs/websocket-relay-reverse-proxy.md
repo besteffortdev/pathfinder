@@ -267,10 +267,37 @@ The path prefix alone also keeps others out, as long as it stays secret.
 ### Client certificates
 
 The certificate comes from the phone's credential store (Settings → Security → Encryption &
-credentials → Install a certificate → VPN & app user certificate, or pushed by the MDM). When the
-proxy asks for one, the app picks automatically: first the certificate chosen in the relay
-dialog, then any other certificate it may use, keeping only those issued by a CA the proxy lists.
-The key never leaves the phone's keystore.
+credentials → Install a certificate → VPN & app user certificate, or pushed by the MDM). The key
+never leaves the phone's keystore. When the proxy asks for one:
+
+- **No certificate chosen in the relay dialog:** the app first connects without one, which is
+  enough when the proxy makes it optional. If the proxy then refuses, the app retries with a
+  certificate it may use that was issued by a CA the proxy lists, and keeps sending it for the
+  rest of the session.
+- **Certificate chosen:** it is sent from the first connection; if the proxy doesn't accept it,
+  the app tries its other usable certificates.
+
+### Optional client certificates (HAProxy)
+
+Some proxies make the certificate optional for the whole server and enforce it per site, as in
+HAProxy with `verify optional`. A certificate that is sent must still verify, or HAProxy refuses
+the connection. Leave the relay's certificate on **Automatic** if the relay's site doesn't need
+one:
+
+```haproxy
+frontend https
+    bind :443 ssl crt /etc/haproxy/certs/ ca-file /etc/haproxy/clients-ca.pem verify optional
+    # Sites that need a certificate check it; the relay's doesn't:
+    http-request deny if { req.hdr(host) -i private.example.com } !{ ssl_c_used }
+    use_backend wstunnel if { req.hdr(host) -i vpn.example.com } { path_beg /3f9c0e…/ }
+
+backend wstunnel
+    timeout tunnel 1h
+    server wstunnel 127.0.0.1:8080
+```
+
+If the relay's site needs a certificate too, add `http-request deny if !{ ssl_c_used }` for it:
+the app then retries with one.
 
 Android lets an app use a certificate only after the user picks it once (**Choose certificate**
 in the relay dialog, which also works for managed profiles) or the device admin grants it to the
@@ -301,7 +328,9 @@ ssl_verify_client on;
 
 The proxy must ask during the handshake. A certificate asked for later, only for one path (TLS
 renegotiation or post-handshake authentication), isn't supported. If the proxy's CA list is
-empty, the app offers its first usable certificate.
+empty, the app offers its first usable certificate. The app retries with a certificate after any
+refusal once the proxy has asked for one; the error names a missing certificate only for a TLS
+refusal or an HTTP 400, 403, 495 or 496.
 
 With an MDM, set the relay's `clientCertAlias` in the provisioning file, install the certificate
 with the MDM and grant it to the app.

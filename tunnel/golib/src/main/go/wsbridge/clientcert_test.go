@@ -80,6 +80,11 @@ func (f *fakeCerts) Sign(alias, algorithm string, message []byte) ([]byte, error
 
 // mtlsServer requires a client certificate issued by its CA; returns the CA and the server.
 func mtlsServer(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey, *httptest.Server) {
+	return clientAuthServer(t, tls.RequireAndVerifyClientCert)
+}
+
+// clientAuthServer asks for a client certificate issued by its CA, required or optional.
+func clientAuthServer(t *testing.T, auth tls.ClientAuthType) (*x509.Certificate, *ecdsa.PrivateKey, *httptest.Server) {
 	t.Helper()
 	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	template := &x509.Certificate{
@@ -100,7 +105,7 @@ func mtlsServer(t *testing.T) (*x509.Certificate, *ecdsa.PrivateKey, *httptest.S
 	pool.AddCert(ca)
 	handler := &fakeServer{prefix: "secret"}
 	srv := httptest.NewUnstartedServer(handler)
-	srv.TLS = &tls.Config{ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool}
+	srv.TLS = &tls.Config{ClientAuth: auth, ClientCAs: pool}
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	return ca, caKey, srv
@@ -129,7 +134,11 @@ func pinOf(srv *httptest.Server) string {
 }
 
 func startWithCerts(srv *httptest.Server, certs ClientCerts) (*Bridge, error) {
-	raw, _ := json.Marshal(map[string]any{"url": wsURL(srv, "/secret"), "target": "h:1", "mode": "udp", "pin": pinOf(srv)})
+	return startCerts(srv, certs, false)
+}
+
+func startCerts(srv *httptest.Server, certs ClientCerts, first bool) (*Bridge, error) {
+	raw, _ := json.Marshal(map[string]any{"url": wsURL(srv, "/secret"), "target": "h:1", "mode": "udp", "pin": pinOf(srv), "clientCertFirst": first})
 	return Start(string(raw), nil, nil, certs, nil)
 }
 
@@ -183,5 +192,43 @@ func TestServerWithoutClientAuthNeverAsks(t *testing.T) {
 	b.Close()
 	if certs.issuers != "" || len(certs.algs) != 0 {
 		t.Fatal("a server that asks for nothing got asked")
+	}
+}
+
+// A certificate with the right issuer name but signed by another key: the server refuses it.
+func impostor(t *testing.T, ca *x509.Certificate) *fakeCerts {
+	t.Helper()
+	otherKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	fake := *ca
+	fake.PublicKey = otherKey.Public()
+	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	return &fakeCerts{alias: "stale", key: key, chain: [][]byte{clientCert(t, &fake, otherKey, key)}, accept: hex.EncodeToString(ca.RawSubject)}
+}
+
+// HAProxy "verify optional": asked for, not needed. Without a chosen certificate the relay
+// goes without and never offers one, not even one the server would refuse.
+func TestOptionalClientCertificateGoesWithout(t *testing.T) {
+	ca, _, srv := clientAuthServer(t, tls.VerifyClientCertIfGiven)
+	certs := impostor(t, ca)
+	b, err := startWithCerts(srv, certs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if got := udpRoundTrip(t, b.LocalPort(), "x"); got != "echo:x" {
+		t.Fatalf("got %q", got)
+	}
+	certs.mu.Lock()
+	defer certs.mu.Unlock()
+	if certs.issuers != "" || len(certs.algs) != 0 {
+		t.Fatal("a certificate was offered to a server that only asks")
+	}
+}
+
+// A chosen certificate is offered from the first connection (here refused by the server).
+func TestChosenClientCertificateIsOfferedFirst(t *testing.T) {
+	ca, _, srv := clientAuthServer(t, tls.VerifyClientCertIfGiven)
+	if _, err := startCerts(srv, impostor(t, ca), true); err == nil {
+		t.Fatal("the server accepted a certificate it can't verify: it was not offered")
 	}
 }

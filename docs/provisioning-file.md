@@ -204,7 +204,7 @@ wstunnel server forwards to the target.
 | `serverCertPin` | `pin-sha256:<base64>` or `sha256:<hex>` of the server's public key. It replaces the certificate check; without it the server needs a certificate Android trusts. |
 | `pingSec` | WebSocket ping interval, 5–600 (default 30; Cloudflare closes idle WebSockets after 100 s). |
 | `username`, `password` | HTTP basic auth on the upgrade request (wstunnel's `--http-upgrade-credentials`), both or neither; kept in secure storage like other passwords. The user name can't contain `:`. |
-| `clientCertAlias` | A client certificate in the Android credential store, tried first when the server asks for one (mutual TLS at a reverse proxy). Without it, the app picks a certificate it may use that the server's CA list accepts. The device admin must grant it to the app, or the user picks it once on the phone. |
+| `clientCertAlias` | A client certificate in the Android credential store, sent from the first connection when the server asks for one (mutual TLS at a reverse proxy). Without it, the app first connects without a certificate (enough when the proxy makes it optional) and, if refused, picks one it may use that the server's CA list accepts. The device admin must grant it to the app, or the user picks it once on the phone. |
 
 Server side, for example next to a WireGuard server (behind a reverse proxy: see [WebSocket relay behind a reverse proxy](websocket-relay-reverse-proxy.md)):
 

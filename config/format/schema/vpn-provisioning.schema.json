@@ -232,7 +232,7 @@
         "pingSec": { "type": "integer", "minimum": 5, "maximum": 600 },
         "username": { "type": "string", "pattern": "^[^:]*$", "description": "HTTP basic auth on the upgrade request (wstunnel --http-upgrade-credentials); with password." },
         "password": { "type": "string" },
-        "clientCertAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate in the Android credential store, tried first when the server asks for one (mutual TLS at a reverse proxy). Without it the app picks one it may use that the server accepts." }
+        "clientCertAlias": { "$ref": "#/$defs/nonEmpty", "description": "Client certificate in the Android credential store, sent from the first connection when the server asks for one (mutual TLS at a reverse proxy). Without it the app first connects without a certificate and, if refused, picks one it may use that the server accepts." }
       },
       "dependentRequired": { "username": ["password"], "password": ["username"] }
     },

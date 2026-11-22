@@ -60,6 +60,9 @@ type config struct {
 	CAPEM string `json:"caPem,omitempty"`
 	// WebSocket ping interval in seconds; 0 = 30.
 	PingSec int `json:"pingSec,omitempty"`
+	// Offer a client certificate from the first connection (the profile names one). Otherwise a
+	// connection first goes without and offers one only if the server then refuses.
+	ClientCertFirst bool `json:"clientCertFirst,omitempty"`
 	// Idle UDP flows are closed after this many seconds; 0 = 180.
 	IdleSec int `json:"idleSec,omitempty"`
 	// This app's uid: with Owners, only its sockets may use the relay.

@@ -115,6 +115,9 @@ class GoRelayFactory @Inject constructor(
             if (transport.headers.isNotEmpty()) putJsonObject("headers") { transport.headers.forEach { (k, v) -> put(k, v) } }
             transport.serverCertPin?.let { put("pin", it) }
             transport.pingSec?.let { put("pingSec", it) }
+            // A chosen certificate goes from the first connection; otherwise one is offered only
+            // after the server refuses without (client certificate optional at the proxy).
+            if (transport.clientCertAlias != null) put("clientCertFirst", true)
             credentials?.let { splitCredentials(it) }?.let { (user, password) ->
                 put("username", user)
                 put("password", password)

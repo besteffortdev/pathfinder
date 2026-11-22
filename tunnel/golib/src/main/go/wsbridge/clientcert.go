@@ -3,6 +3,7 @@
 package wsbridge
 
 import (
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/rsa"
@@ -29,12 +30,33 @@ type ClientCerts interface {
 	Sign(alias string, algorithm string, message []byte) ([]byte, error)
 }
 
-// clientCertificate answers the server's certificate request. With no usable certificate it
-// sends none and remembers that one was asked for, so the error can say so.
-func clientCertificate(certs ClientCerts, log Logger, missing *atomic.Bool) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+// attempt is one connection's certificate decision, carried in the handshake context: offer says
+// whether a certificate may be sent; asked and missing record what happened.
+type attempt struct {
+	offer   bool
+	asked   atomic.Bool // the server asked for a certificate
+	missing atomic.Bool // ... and none was sent
+}
+
+type attemptKey struct{}
+
+func withAttempt(ctx context.Context, a *attempt) context.Context {
+	return context.WithValue(ctx, attemptKey{}, a)
+}
+
+// clientCertificate answers the server's certificate request. Without a usable certificate, or
+// on an attempt that may not offer one, it sends none: a server that only asks (HAProxy's
+// verify optional, nginx's optional) then lets the connection through.
+func clientCertificate(certs ClientCerts, log Logger) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		a, _ := info.Context().Value(attemptKey{}).(*attempt)
+		if a == nil {
+			a = &attempt{offer: true}
+		}
+		a.asked.Store(true)
+		missing := &a.missing
 		none := &tls.Certificate{}
-		if certs == nil {
+		if certs == nil || !a.offer {
 			missing.Store(true)
 			return none, nil
 		}
@@ -69,7 +91,6 @@ func clientCertificate(certs ClientCerts, log Logger, missing *atomic.Bool) func
 			missing.Store(true)
 			return none, nil
 		}
-		missing.Store(false)
 		return cert, nil
 	}
 }

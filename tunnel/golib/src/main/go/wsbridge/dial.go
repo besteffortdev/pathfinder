@@ -48,8 +48,11 @@ type dialer struct {
 	header     http.Header
 	client     *http.Client
 	ping       time.Duration
-	// The server asked for a client certificate and none fitted (last handshake).
-	certMissing *atomic.Bool
+	certs      ClientCerts
+	log        Logger
+	// Offer a client certificate from the first attempt: set when the profile names one, or once
+	// a server refused a connection without one. Otherwise each connection first goes without.
+	certFirst atomic.Bool
 }
 
 func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) (*dialer, error) {
@@ -123,7 +126,6 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return netDialer.DialContext(ctx, "tcp", dialAddr)
 	}
-	missing := &atomic.Bool{}
 	transport := &http.Transport{
 		Proxy:               nil,
 		DialContext:         dial,
@@ -136,7 +138,7 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 		if err != nil {
 			return nil, err
 		}
-		tlsConfig.GetClientCertificate = clientCertificate(certs, log, missing)
+		tlsConfig.GetClientCertificate = clientCertificate(certs, log)
 		transport.TLSClientConfig = tlsConfig
 	}
 
@@ -144,37 +146,45 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 	if secure {
 		scheme = "wss"
 	}
-	return &dialer{
-		mode:        m,
-		target:      cfg.Target,
-		targetHost:  strings.Trim(host, "[]"),
-		targetPort:  uint16(port),
-		upgradeURL:  scheme + "://" + u.Host + "/" + prefix + "/events",
-		host:        hostHeader,
-		connect:     dialAddr,
-		header:      header,
-		client:      &http.Client{Transport: transport},
-		ping:        cfg.pingInterval(),
-		certMissing: missing,
-	}, nil
+	d := &dialer{
+		mode:       m,
+		target:     cfg.Target,
+		targetHost: strings.Trim(host, "[]"),
+		targetPort: uint16(port),
+		upgradeURL: scheme + "://" + u.Host + "/" + prefix + "/events",
+		host:       hostHeader,
+		connect:    dialAddr,
+		header:     header,
+		client:     &http.Client{Transport: transport},
+		ping:       cfg.pingInterval(),
+		certs:      certs,
+		log:        log,
+	}
+	d.certFirst.Store(cfg.ClientCertFirst)
+	return d, nil
 }
 
-// dial opens one WebSocket for one flow, its destination in wstunnel's JWT.
+// dial opens one WebSocket for one flow, its destination in wstunnel's JWT. Unless a certificate
+// is wanted from the start, it first connects without one: a proxy whose client certificate is
+// optional (HAProxy verify optional) lets that through. If the server asked for one and refused,
+// it tries again with one and keeps offering it for the next connections.
 func (d *dialer) dial(ctx context.Context) (*websocket.Conn, error) {
-	token, err := d.token()
-	if err != nil {
-		return nil, err
+	first := d.certFirst.Load()
+	conn, a, resp, err := d.attempt(ctx, first)
+	if err != nil && !first && a.asked.Load() && d.certs != nil {
+		d.log.Log(logInfo, "the server refused the connection without a client certificate; trying with one")
+		retryConn, retry, retryResp, retryErr := d.attempt(ctx, true)
+		switch {
+		case retryErr == nil:
+			d.certFirst.Store(true)
+			conn, err = retryConn, nil
+		case !retry.missing.Load():
+			// A certificate was sent and still refused: that is the answer to report.
+			a, resp, err = retry, retryResp, retryErr
+		}
 	}
-	conn, resp, err := websocket.Dial(ctx, d.upgradeURL, &websocket.DialOptions{
-		HTTPClient:      d.client,
-		HTTPHeader:      d.header,
-		Host:            d.host,
-		Subprotocols:    []string{"v1", "authorization.bearer." + token},
-		CompressionMode: websocket.CompressionDisabled,
-	})
 	if err != nil {
-		if d.certMissing.Load() {
-			// A proxy refuses without a certificate with an alert or a 400/403 page.
+		if a.missing.Load() && certRefusal(resp) {
 			return nil, fmt.Errorf("WebSocket server %s asks for a client certificate and none of the certificates this app may use fits: choose one in the profile's WebSocket relay settings", d.redactedURL())
 		}
 		if resp != nil {
@@ -184,6 +194,35 @@ func (d *dialer) dial(ctx context.Context) (*websocket.Conn, error) {
 	}
 	conn.SetReadLimit(maxMessage)
 	return conn, nil
+}
+
+func (d *dialer) attempt(ctx context.Context, offer bool) (*websocket.Conn, *attempt, *http.Response, error) {
+	a := &attempt{offer: offer}
+	token, err := d.token()
+	if err != nil {
+		return nil, a, nil, err
+	}
+	conn, resp, err := websocket.Dial(withAttempt(ctx, a), d.upgradeURL, &websocket.DialOptions{
+		HTTPClient:      d.client,
+		HTTPHeader:      d.header,
+		Host:            d.host,
+		Subprotocols:    []string{"v1", "authorization.bearer." + token},
+		CompressionMode: websocket.CompressionDisabled,
+	})
+	return conn, a, resp, err
+}
+
+// certRefusal: how proxies refuse a missing certificate. A TLS alert (no response), 400 (nginx
+// "No required SSL certificate was sent"), 403, or nginx's 495/496. A 404 or 401 is something else.
+func certRefusal(resp *http.Response) bool {
+	if resp == nil {
+		return true
+	}
+	switch resp.StatusCode {
+	case http.StatusBadRequest, http.StatusForbidden, 495, 496:
+		return true
+	}
+	return false
 }
 
 // redactedURL leaves out the path prefix, which may be the server's secret.

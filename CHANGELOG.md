@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.15.2 (2026-11-21)
+
+### Fixed
+- **WebSocket relay through a proxy where the client certificate is optional** (HAProxy
+  `verify optional`, nginx `ssl_verify_client optional`). With no certificate chosen in the relay
+  dialog, the app sent any certificate it could use, and the proxy refused one it couldn't
+  verify. It now connects without a certificate first. Only if the server refuses does it retry
+  with one, and it keeps sending it for the rest of the session. A certificate chosen with
+  **Choose certificate** is still sent from the first connection.
+- The "asks for a client certificate" error no longer hides other refusals: a wrong path (404) or
+  password (401) shows its HTTP code.
+
+### Changed
+- Docs: the [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) explains when a
+  certificate is sent and has an HAProxy example with optional client certificates.
+
 ## 1.15.1 (2026-11-21)
 
 ### Changed
