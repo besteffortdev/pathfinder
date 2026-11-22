@@ -56,6 +56,7 @@ class TransportingEngineTest {
             mode: TransportEndpoints.Mode,
             credentials: String?,
             protect: (Int) -> Boolean,
+            resolve: (String) -> List<java.net.InetAddress>,
         ): Relay {
             fail?.let { throw it }
             opened += Opened(target, mode, credentials)

@@ -56,6 +56,7 @@ class TransportingEngine(
                         secrets.get(it) ?: return Result.failure(IllegalStateException("The WebSocket relay's password is missing"))
                     },
                     protect = tun::protect,
+                    resolve = tun::resolve,
                 )
             }
         } catch (e: CancellationException) {

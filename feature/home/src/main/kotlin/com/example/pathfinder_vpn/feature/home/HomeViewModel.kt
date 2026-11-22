@@ -208,7 +208,7 @@ class HomeViewModel @Inject constructor(
         val target = transport.target ?: TransportEndpoints.target(profile.settings) ?: return TransportEndpoints.noTarget(profile.settings)
         val mode = TransportEndpoints.mode(profile.settings, transport.mode)
         return try {
-            relays.webSocket(transport, target, mode, credentials?.let { "${it.username}:${it.password}" }, protect = { true }).close()
+            relays.webSocket(transport, target, mode, credentials?.let { "${it.username}:${it.password}" }, protect = { true }, resolve = { java.net.InetAddress.getAllByName(it).toList() }).close()
             appString(if (mode == TransportEndpoints.Mode.TCP) R.string.home_relay_test_ok_tcp else R.string.home_relay_test_ok_udp, target)
         } catch (e: CancellationException) {
             throw e

@@ -30,7 +30,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * [protect] returns false when the socket can't be kept out of the tunnel (then nothing is timed).
  */
-internal class ServerTimer(private val protect: (Int) -> Boolean) {
+internal class ServerTimer(
+    private val protect: (Int) -> Boolean,
+    /** On the network under the VPN: the VPN's own DNS may answer with an inside address. */
+    private val lookup: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() },
+) {
     private val sequence = AtomicInteger()
     suspend fun time(profiles: List<Profile>): List<Duration?> = coroutineScope {
         profiles.map { profile ->
@@ -50,7 +54,7 @@ internal class ServerTimer(private val protect: (Int) -> Boolean) {
     /** Through Android's resolver; a lookup can't be interrupted, so it is only waited for. */
     private suspend fun resolve(host: String): InetAddress? = coroutineScope {
         withTimeoutOrNull(RESOLVE_TIMEOUT) {
-            async(Dispatchers.IO) { runCatching { InetAddress.getAllByName(host).firstOrNull() }.getOrNull() }.await()
+            async(Dispatchers.IO) { runCatching { lookup(host).firstOrNull() }.getOrNull() }.await()
         }
     }
 

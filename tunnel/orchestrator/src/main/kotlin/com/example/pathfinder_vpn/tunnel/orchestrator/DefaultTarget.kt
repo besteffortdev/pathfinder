@@ -60,4 +60,5 @@ internal class ProfileTun(
 ) : TunFdProvider {
     override fun establish(config: TunConfig) = delegate.establish(config.merge(network, policy))
     override fun protect(socketFd: Int) = delegate.protect(socketFd)
+    override fun resolve(host: String) = delegate.resolve(host)
 }

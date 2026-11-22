@@ -33,6 +33,13 @@ class SinkDnsGate(
         return Dns.question(p.buf, p.udpPayload, p.udpPayloadLength) != null
     }
 
+    /** Who sent [p], or -1; for logs. */
+    internal fun owner(p: PacketView): Int = try {
+        uids.uid(Proto.UDP, p.srcAddress(), p.srcPort, p.dstAddress(), p.dstPort)
+    } catch (_: RuntimeException) {
+        -1
+    }
+
     internal fun check(p: PacketView): Result {
         if (!isSinkQuery(p)) return Result.DROP
         val owner = try {
@@ -70,6 +77,7 @@ class BlockingTun(
         ThreadPoolExecutor(1, WORKERS, 30, TimeUnit.SECONDS, LinkedBlockingQueue(QUEUE), ThreadPoolExecutor.DiscardPolicy())
     private val answered = AtomicLong()
     private val dropped = AtomicLong()
+    private val described = java.util.concurrent.atomic.AtomicInteger()
 
     fun start() {
         thread = Thread(::pump, "blocking-tun").also { it.start() }
@@ -118,6 +126,7 @@ class BlockingTun(
                     val packet = buf.copyOf(n)
                     workers.execute { answer(packet) }
                 } else {
+                    describe(view, "not a lookup for the sink")
                     dropped.incrementAndGet()
                 }
             }
@@ -141,6 +150,7 @@ class BlockingTun(
             tries++
         }
         if (result != SinkDnsGate.Result.ANSWER) {
+            describe(view, if (result == SinkDnsGate.Result.ASK_AGAIN) "owner unknown after $tries tries" else "owner uid ${gate.owner(view)}")
             dropped.incrementAndGet()
             return
         }
@@ -160,6 +170,14 @@ class BlockingTun(
         }
     }
 
+    /** The first few drops, for diagnosis: what was sent where. */
+    private fun describe(p: PacketView, why: String) {
+        if (described.incrementAndGet() > MAX_DESCRIBED) return
+        val proto = when (p.protocol) { Proto.UDP -> "UDP"; Proto.TCP -> "TCP"; else -> "protocol ${p.protocol}" }
+        fun at(a: ByteArray, port: Int) = runCatching { java.net.InetAddress.getByAddress(a).hostAddress }.getOrDefault("?") + ":" + port
+        Log.i(TAG, "Dropped $proto ${at(p.srcAddress(), p.srcPort)} -> ${at(p.dstAddress(), p.dstPort)}: $why")
+    }
+
     private companion object {
         const val TAG = "BlockingTun"
         const val MAX_PACKET = 65_535
@@ -167,6 +185,7 @@ class BlockingTun(
         const val QUEUE = 64
         const val OWNER_TRIES = 4
         const val OWNER_RETRY_MS = 25L
+        const val MAX_DESCRIBED = 8
         const val STOP_TIMEOUT_MS = 2_000L
     }
 }

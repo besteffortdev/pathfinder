@@ -39,6 +39,8 @@ interface RelayFactory {
         mode: TransportEndpoints.Mode,
         credentials: String?,
         protect: (Int) -> Boolean,
+        /** Looks a name up on the network under the VPN (see [TunFdProvider.resolve]). */
+        resolve: (String) -> List<java.net.InetAddress>,
     ): Relay
 }
 

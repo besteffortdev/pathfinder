@@ -125,8 +125,24 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 			return nil
 		}
 	}
+	// The app resolved the server for "connect": look it up again before each dial (see Protector).
+	var lastAddr atomic.Pointer[string]
+	lastAddr.Store(&dialAddr)
+	resolveHost := u.Hostname()
+	_, connectPort, _ := net.SplitHostPort(cfg.Connect)
+	reresolve := protector != nil && cfg.Connect != "" && connectPort != "" && net.ParseIP(resolveHost) == nil
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return netDialer.DialContext(ctx, "tcp", dialAddr)
+		addr := *lastAddr.Load()
+		if reresolve {
+			if ip := protector.Resolve(resolveHost); ip != "" {
+				if fresh := net.JoinHostPort(ip, connectPort); fresh != addr {
+					log.Log(logInfo, fmt.Sprintf("%s is now %s", resolveHost, fresh))
+					addr = fresh
+					lastAddr.Store(&fresh)
+				}
+			}
+		}
+		return netDialer.DialContext(ctx, "tcp", addr)
 	}
 	transport := &http.Transport{
 		Proxy:               nil,

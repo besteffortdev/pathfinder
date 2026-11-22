@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.example.pathfinder_vpn.config.managed.ManagedPolicyRepository
@@ -73,11 +74,14 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     policyRepository: ManagedPolicyRepository,
-    systemVpn: SystemVpnStatus,
+    private val systemVpn: SystemVpnStatus,
 ) : ViewModel() {
     val policy: StateFlow<ManagedPolicy> = policyRepository.policy
     val problems: StateFlow<List<String>> = policyRepository.problems
     val system: StateFlow<SystemVpn?> = systemVpn.state
+
+    /** Always-on and lockdown change in the system settings without telling the app. */
+    fun refreshSystemVpn() = systemVpn.refresh()
 
     val settings: StateFlow<AppSettings> =
         repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
@@ -152,6 +156,10 @@ fun SettingsScreen(
     val policy by viewModel.policy.collectAsStateWithLifecycle()
     val problems by viewModel.problems.collectAsStateWithLifecycle()
     val system by viewModel.system.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshSystemVpn()
+        onPauseOrDispose { }
+    }
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = pageName?.let(SettingsPage::valueOf)
     BackHandler(enabled = page != null) { pageName = null }

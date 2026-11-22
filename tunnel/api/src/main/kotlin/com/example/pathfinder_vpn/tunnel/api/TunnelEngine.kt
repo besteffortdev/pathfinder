@@ -3,6 +3,7 @@ package com.example.pathfinder_vpn.tunnel.api
 import android.os.ParcelFileDescriptor
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.Protocol
+import java.net.InetAddress
 import java.time.Instant
 import kotlinx.coroutines.flow.StateFlow
 
@@ -87,4 +88,11 @@ interface TunFdProvider {
     /** The provider keeps ownership of the returned descriptor and closes it on teardown. */
     fun establish(config: TunConfig): ParcelFileDescriptor
     fun protect(socketFd: Int): Boolean
+
+    /**
+     * Looks [host] up on the network under the VPN, for servers reached through protected sockets.
+     * The VPN's own DNS may give an inside address (split horizon), a stale one, or nothing while
+     * traffic is blocked.
+     */
+    fun resolve(host: String): List<InetAddress> = InetAddress.getAllByName(host).toList()
 }

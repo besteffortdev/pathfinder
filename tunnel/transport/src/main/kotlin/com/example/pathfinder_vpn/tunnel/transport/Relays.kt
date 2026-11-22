@@ -69,12 +69,13 @@ class GoRelayFactory @Inject constructor(
         mode: TransportEndpoints.Mode,
         credentials: String?,
         protect: (Int) -> Boolean,
+        resolve: (String) -> List<InetAddress>,
     ): Relay {
-        val config = withContext(Dispatchers.IO) { config(transport, target, mode, credentials) }
+        val config = withContext(Dispatchers.IO) { config(transport, target, mode, credentials, resolve) }
         GoLibrary.load()
         GoLibrary.bind(context)
         val certs = RelayClientCerts(context, transport.clientCertAlias, knownAliases)
-        val bridge = startCancellable(config, protect, owners, certs)
+        val bridge = startCancellable(config, protect, resolve, owners, certs)
         return GoRelay(bridge, mode, serverOf(transport.url), target)
     }
 
@@ -97,14 +98,15 @@ class GoRelayFactory @Inject constructor(
     }
 
     /**
-     * The server's address is looked up here, like the engines do with their servers (outside the
-     * tunnel: the kill switch's tun answers this app's lookups), so Go's resolver is never used.
+     * The server's address is looked up here on the network under the VPN ([resolve]: the VPN's own DNS
+     * may answer with an inside address), and again by the bridge before each dial, so Go's resolver
+     * is never used.
      */
-    private fun config(transport: Transport.WebSocket, target: String, mode: TransportEndpoints.Mode, credentials: String?): String {
+    private fun config(transport: Transport.WebSocket, target: String, mode: TransportEndpoints.Mode, credentials: String?, resolve: (String) -> List<InetAddress>): String {
         val uri = URI(transport.url.trim())
         val host = uri.host ?: error("The WebSocket URL has no server name")
         val port = uri.port.takeIf { it > 0 } ?: if (uri.scheme.equals("wss", ignoreCase = true)) 443 else 80
-        val address = InetAddress.getAllByName(host).sortedBy { it is Inet6Address }.first()
+        val address = resolve(host).sortedBy { it is Inet6Address }.firstOrNull() ?: throw java.net.UnknownHostException("No address for $host")
         val connect = if (address is Inet6Address) "[${address.hostAddress}]:$port" else "${address.hostAddress}:$port"
         return buildJsonObject {
             put("url", transport.url.trim())
@@ -130,10 +132,10 @@ class GoRelayFactory @Inject constructor(
     }
 
     /** Wsbridge.start blocks for the server check; a cancelled caller closes the bridge when it comes. */
-    private suspend fun startCancellable(config: String, protect: (Int) -> Boolean, owners: Owners, certs: ClientCerts): Bridge =
+    private suspend fun startCancellable(config: String, protect: (Int) -> Boolean, resolve: (String) -> List<InetAddress>, owners: Owners, certs: ClientCerts): Bridge =
         suspendCancellableCoroutine { continuation ->
             Thread({
-                val result = runCatching { Wsbridge.start(config, Protector { protect(it) }, owners, certs, LOGGER) }
+                val result = runCatching { Wsbridge.start(config, protector(protect, resolve), owners, certs, LOGGER) }
                 result.onSuccess { bridge ->
                     continuation.resume(bridge) { _, value, _ -> value.close() }
                 }.onFailure { continuation.resumeWith(Result.failure(it)) }
@@ -142,6 +144,17 @@ class GoRelayFactory @Inject constructor(
 
     private companion object {
         const val TAG = "WebSocket"
+
+        /** IPv4 first, like the first lookup; "" lets the bridge keep its last address. */
+        fun protector(protect: (Int) -> Boolean, resolve: (String) -> List<InetAddress>) = object : Protector {
+            override fun protect(fd: Int): Boolean = protect(fd)
+            override fun resolve(host: String): String = try {
+                resolve(host).sortedBy { it is Inet6Address }.firstOrNull()?.hostAddress.orEmpty()
+            } catch (e: java.io.IOException) {
+                Log.w(TAG, "Lookup of $host outside the VPN failed: ${e.message}")
+                ""
+            }
+        }
         val LOOPBACK: InetAddress = Inet4Address.getByAddress(byteArrayOf(127, 0, 0, 1))
         val LOGGER = Logger { priority, message -> Log.println(priority, TAG, message) }
 

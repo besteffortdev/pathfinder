@@ -24,3 +24,4 @@ local.properties
 /third_party/zerotier/
 /third_party/go/
 /third_party/.gocache/
+tools/leaktest/out/

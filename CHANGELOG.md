@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.18.0 (2026-11-22)
+
+### Changed
+- **Fewer DNS leaks when switching or reconnecting.** Each time the VPN interface is replaced,
+  Android can let a DNS query out to the Wi-Fi or mobile network for a few milliseconds, even with
+  **Block connections without VPN** on. A switch used to replace it twice (to a blocking one, then
+  to the new tunnel). Now the running tunnel itself becomes the blocking one, so a switch or a
+  reconnect replaces it only once. Measured on a phone: no app traffic or DNS outside the VPN
+  across a series of switches, with and without Android's lockdown.
+- **A switch that fails stays blocked.** If the profile or group you switch to can't connect,
+  traffic stays blocked until you tap Disconnect, instead of going out unprotected.
+- **Lockdown now also blocks between reconnect attempts.** With Android's **Block connections
+  without VPN** on, the app keeps traffic blocked while reconnecting even with the kill switch
+  off. Android blocks apps then anyway, but still answered their DNS queries over mobile data.
+
+### Fixed
+- **WebSocket relay after a move to mobile data.** The relay looked its server up through the VPN
+  itself. With split-horizon DNS that gave a home address, which the relay kept dialing on mobile
+  data. Now the server is looked up on the Wi-Fi or mobile network, again before every
+  connection, so the relay follows network changes. Fastest server first times servers the same
+  way.
+- **Settings shows Android's Always-on and Block connections without VPN as they are now.** They
+  used to be read only when the VPN connected, so a change in Android's settings showed late.
+- The relay logs why a lookup of its server failed, and the blocking tunnel logs the first
+  packets it drops (logcat tags `WebSocket`, `BlockingTun`).
+- Docs: [kill switch](docs/settings.md#kill-switch) and the
+  [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) (server lookups). New
+  `tools/leaktest`: a kit that proves leaks on a phone without root.
+
 ## 1.17.2 (2026-11-22)
 
 ### Changed

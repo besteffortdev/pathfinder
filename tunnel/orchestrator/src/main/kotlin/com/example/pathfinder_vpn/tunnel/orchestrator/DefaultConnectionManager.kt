@@ -101,6 +101,7 @@ internal class DefaultConnectionManager @Inject constructor(
         val plan = target?.let { plan(it, policy) } ?: Result.failure(IllegalStateException("No connect target"))
         var lastProfileId = (target as? ConnectTarget.Single)?.profileId
         log.record(ConnectionEvent.Kind.STARTED, null, plan.getOrNull()?.label, null)
+        var link: SessionLink? = null
         val reason = plan.fold(
             onSuccess = {
                 val report = { state: TunnelState ->
@@ -111,15 +112,18 @@ internal class DefaultConnectionManager @Inject constructor(
                     log.record(kind, profile, it.groupName.takeIf { kind == ConnectionEvent.Kind.CONNECTED }, detail)
                 }
                 val failover = if (alwaysOn) it.policy.copy(loop = true) else it.policy
-                FailoverController(SessionLink(tun, policy, failover, wasProtected), report, events = events)
+                FailoverController(SessionLink(tun, policy, failover, wasProtected).also { l -> link = l }, report, events = events)
                     .run(it.profiles, it.groupId, failover, it.check, keepTryingOnceConnected = it.groupId == null)
             },
             onFailure = { it.message ?: "Cannot connect" },
         )
         stopEngine()
         val profiles = plan.getOrNull()?.profiles
-        if (policy.killSwitch && policy.blockOnStop && profiles != null) {
-            tun.block(blockingConfig(profiles.first().network, policy))
+        // Stay blocked with the kill switch's "stay blocked", and when a switch from a working tunnel
+        // never connected: the user asked for another tunnel, not for traffic to go out unprotected.
+        val switchFailed = wasProtected && link?.holdUntilConnected != false
+        val stayBlocked = (policy.killSwitch && policy.blockOnStop) || switchFailed || lockdown()
+        if (stayBlocked && (tun.hold() || profiles?.let { tun.block(blockingConfig(it.first().network, policy)); tun.hasTun } == true)) {
             _state.value = TunnelState.Blocking(reason)
             log.record(ConnectionEvent.Kind.BLOCKED, null, null, reason)
         } else {
@@ -185,6 +189,12 @@ internal class DefaultConnectionManager @Inject constructor(
         if (_state.value !is TunnelState.Error) _state.value = TunnelState.Disconnected
     }
 
+    /** The system's "Block connections without VPN", read again (it changes without notice). */
+    private fun lockdown(): Boolean {
+        systemVpn.refresh()
+        return systemVpn.state.value?.lockdown == true
+    }
+
     private suspend fun stopEngine() {
         engine?.stop()
         engine = null
@@ -200,14 +210,14 @@ internal class DefaultConnectionManager @Inject constructor(
          * from a working tunnel must not leak while the new one comes up. Afterwards reconnects
          * follow the kill switch setting; a final failure still releases the tun without it.
          */
-        private var holdUntilConnected: Boolean,
+        var holdUntilConnected: Boolean,
     ) : Link {
         override fun networkAvailable() = network.available.value
 
         override fun waitingForUser() = prompts.pending.value != null
 
         // Kept out of the tunnel: unprotected sockets would go through it whenever a tun is up.
-        override suspend fun latencies(profiles: List<Profile>) = ServerTimer { fd -> tun.protect(fd) || !tun.hasTun }.time(profiles)
+        override suspend fun latencies(profiles: List<Profile>) = ServerTimer({ fd -> tun.protect(fd) || !tun.hasTun }, tun::resolve).time(profiles)
 
         override suspend fun awaitNetwork() {
             network.available.first { it }
@@ -217,7 +227,14 @@ internal class DefaultConnectionManager @Inject constructor(
             stopEngine()
             // The old tun has no engine behind it any more. Either way, the next engine resolves
             // and reaches its server outside the tunnel.
-            if (policy.killSwitch || holdUntilConnected) tun.block(blockingConfig(profile.network, policy)) else tun.release()
+            // Holding the old tun in place saves one swap of tuns, each a moment that can leak DNS.
+            // Under lockdown a released tun lets nothing through but Android's resolver still answers
+            // apps over the underlying network (seen on the S23): hold there too.
+            if (policy.killSwitch || holdUntilConnected || lockdown()) {
+                if (!tun.hold()) tun.block(blockingConfig(profile.network, policy))
+            } else {
+                tun.release()
+            }
             val engine = engines[profile.protocol] ?: return Result.failure(IllegalStateException("No engine for ${profile.protocol.label()}"))
             this@DefaultConnectionManager.engine = engine
             engine.start(profile, ProfileTun(tun, profile.network, policy)).onFailure {

@@ -34,6 +34,14 @@ interface HostTun : TunFdProvider {
     /** Replaces the tun with one that routes traffic nowhere: the app kill switch (design 7.1). */
     fun block(config: TunConfig)
 
+    /**
+     * Turns the running tun into the blocking one in place: forwarding stops and only this app's
+     * lookups to its DNS servers are answered. Saves the swap to a new tun, a moment in which
+     * Android has been seen to send a DNS packet out of the underlying network, even in lockdown.
+     * False when this tun can't be held this way ([block] then).
+     */
+    fun hold(): Boolean = false
+
     /** Closes the tun, so traffic flows outside the VPN again. */
     fun release()
 
@@ -86,4 +94,11 @@ data class SystemVpn(val alwaysOn: Boolean, val lockdown: Boolean)
 @Singleton
 class SystemVpnStatus @Inject constructor() {
     val state = MutableStateFlow<SystemVpn?>(null)
+
+    /** Set by the running service: reads the system state again (Android tells nobody when it changes). */
+    @Volatile var refresher: (() -> Unit)? = null
+
+    fun refresh() {
+        refresher?.invoke()
+    }
 }

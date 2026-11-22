@@ -103,6 +103,8 @@ class DefaultConnectionManagerTest {
         override fun protect(socketFd: Int) = true
         override fun block(config: TunConfig) { events += "block"; hasTun = true }
         override fun release() { events += "release"; hasTun = false }
+        var canHold = false
+        override fun hold() = canHold.also { if (it) events += "hold" }
     }
 
     private val healthy = object : HealthMonitor {
@@ -289,16 +291,55 @@ class DefaultConnectionManagerTest {
     }
 
     @Test
-    fun `without the kill switch a failed switch ends released, not blocked`() = runTest {
+    fun `a failed switch stays blocked, even without the kill switch`() = runTest {
         val manager = manager(StubEngine(failing = setOf("p1")))
         tun.hasTun = true
 
         manager.connect(ConnectTarget.Single("p1"))
         manager.start(tun)
 
-        assertEquals(listOf("block"), tun.events)
+        assertEquals(listOf("block", "block"), tun.events)
+        assertEquals(TunnelState.Blocking("P1: handshake timed out"), manager.state.value)
+        assertEquals(0, host.stops) // traffic stays blocked until the user disconnects
+    }
+
+    @Test
+    fun `a switch holds the running tun in place instead of swapping it`() = runTest {
+        val manager = manager(StubEngine(failing = setOf("p1")))
+        tun.hasTun = true
+        tun.canHold = true
+
+        manager.connect(ConnectTarget.Single("p1"))
+        manager.start(tun)
+
+        assertEquals(listOf("hold", "hold"), tun.events)
+        assertEquals(TunnelState.Blocking("P1: handshake timed out"), manager.state.value)
+    }
+
+    @Test
+    fun `under lockdown attempts hold the tun even without the kill switch`() = runTest {
+        // alwaysOn off only so that the plan ends: lockdown alone decides.
+        systemVpn.state.value = SystemVpn(alwaysOn = false, lockdown = true)
+        val manager = manager(StubEngine(failing = setOf("p1")))
+
+        manager.connect(ConnectTarget.Single("p1"))
+        manager.start(tun)
+
+        assertEquals(listOf("block", "block"), tun.events)
+        assertEquals(TunnelState.Blocking("P1: handshake timed out"), manager.state.value)
+        assertEquals(0, host.stops)
+    }
+
+    @Test
+    fun `a fresh connect that fails still ends released without the kill switch`() = runTest {
+        val manager = manager(StubEngine(failing = setOf("p1")))
+
+        manager.connect(ConnectTarget.Single("p1"))
+        manager.start(tun)
+
+        assertEquals(listOf("release"), tun.events)
         assertEquals(TunnelState.Error("p1", "P1: handshake timed out"), manager.state.value)
-        assertEquals(1, host.stops) // the host closes the tun
+        assertEquals(1, host.stops)
     }
 
     @Test

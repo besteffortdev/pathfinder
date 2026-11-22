@@ -20,8 +20,12 @@ import (
 )
 
 // Protector keeps a socket out of the VPN (VpnService.protect). Called before connect.
+// Resolve looks a name up on the network under the VPN and returns one address, or "" (then the
+// last one is used): called before each dial, so a relay follows Wi-Fi/mobile changes and never
+// uses the VPN's own answer (split horizon: an inside address unreachable from outside).
 type Protector interface {
 	Protect(fd int32) bool
+	Resolve(host string) string
 }
 
 // Logger receives log lines with an android.util.Log priority (3 debug, 4 info, 5 warn, 6 error).

@@ -32,17 +32,22 @@ lists every rule in force and any setting the app ignored.
   blocking until you tap Disconnect. Your organization can lock it (`block_on_stop`).
 
 Switching to another profile or group while connected always blocks until the new one connects,
-even with the kill switch off. If it can't connect, traffic is released (or stays blocked, per the
-setting above). While traffic is blocked, DNS queries are blocked too: Android would otherwise send
-them to the Wi-Fi or mobile network's resolver, even with **Block connections without VPN** on.
-Only Pathfinder VPN's own lookups of VPN server names are answered, over the Wi-Fi or mobile
-network. Android keeps the same VPN connection from blocking to connected, so apps see one
-continuous VPN instead of a new one at every switch.
+even with the kill switch off. If it can't connect, traffic stays blocked until you tap Disconnect.
+With Android's **Block connections without VPN** on, traffic is also blocked while reconnecting,
+whatever the kill switch says: Android blocks apps then anyway, but would still answer their DNS
+queries over the Wi-Fi or mobile network. While traffic is blocked, DNS queries are blocked too:
+Android would otherwise send them to the Wi-Fi or mobile network's resolver, even with **Block
+connections without VPN** on. Only Pathfinder VPN's own lookups of VPN server names are answered,
+over the Wi-Fi or mobile network. Android keeps the same VPN connection from blocking to
+connected, so apps see one continuous VPN instead of a new one at every switch. The tunnel that was
+running becomes the blocking one, so a switch replaces the VPN interface once instead of twice:
+each replacement is a moment in which Android has been seen to let a DNS query out.
 
 The strongest protection is Android's own setting: **Settings → System VPN settings → Open Android
 VPN settings**, then on Pathfinder VPN turn on **Always-on VPN** and **Block connections without
 VPN**. It blocks traffic even when the app isn't running. An MDM can set both remotely. The
-Settings screen shows whether they are on (known only while the VPN is running).
+Settings screen shows whether they are on (read again each time it opens; known only while the VPN
+is running).
 
 Android doesn't restart an always-on VPN that was force stopped. Pathfinder VPN reconnects as soon
 as anything starts it again: opening the app, a widget or the Quick Settings tile. An MDM can

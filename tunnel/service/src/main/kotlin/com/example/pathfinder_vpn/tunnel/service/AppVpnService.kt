@@ -111,6 +111,7 @@ class AppVpnService : VpnService(), HostTun {
     override fun onCreate() {
         super.onCreate()
         host.service = this
+        systemVpn.refresher = ::reportSystemVpn
         notificationManager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.service_channel_status), NotificationManager.IMPORTANCE_LOW),
         )
@@ -346,8 +347,9 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
-    private fun sinkGate() = SinkDnsGate(
-        listOf(TunConfig.SINK_DNS_V4, TunConfig.SINK_DNS_V6).map { InetAddresses.parseNumericAddress(it).address },
+    private fun sinkGate(dns: List<String> = emptyList()) = SinkDnsGate(
+        (listOf(TunConfig.SINK_DNS_V4, TunConfig.SINK_DNS_V6) + dns).distinct()
+            .mapNotNull { runCatching { InetAddresses.parseNumericAddress(it).address }.getOrNull() },
         Process.myUid(),
         ConnectivityUidResolver(this),
     )
@@ -398,6 +400,24 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
+    override fun hold(): Boolean = synchronized(this) {
+        val fd = tun ?: return false
+        if (blocking != null) return true // already the blocking tun
+        // Without a pipeline the engine had the tun itself and may have closed it on stop.
+        val packets = pipeline ?: return false
+        packetSize.value = null
+        packets.stop()
+        pipeline = null
+        appliedFilter = null
+        // The engines' lookups now go to this tun's DNS servers (no sinks on it): answer those.
+        blocking = BlockingTun(fd, sinkGate(filterDns), ::resolveOutside).also { it.start() }
+        Log.i(TAG, "Holding the tun in place: traffic blocked until the next tunnel is up")
+        true
+    }
+
+    override fun resolve(host: String): List<InetAddress> =
+        networks.underlying()?.getAllByName(host)?.toList() ?: super.resolve(host)
+
     override val hasTun: Boolean
         get() = synchronized(this) { tun != null }
 
@@ -421,6 +441,7 @@ class AppVpnService : VpnService(), HostTun {
 
     override fun onDestroy() {
         scope.cancel()
+        systemVpn.refresher = null
         synchronized(this) {
             stopPipeline()
             tun?.close()
