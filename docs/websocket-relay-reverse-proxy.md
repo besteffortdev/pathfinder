@@ -200,7 +200,8 @@ What the proxy must do:
   wstunnel's token. Caddy and nginx pass it by default; in Nginx Proxy Manager, turn on
   **Websockets Support**.
 - Keep idle connections open longer than the app's ping interval (30 s by default; the app pings
-  only after that long without data from the server). nginx closes
+  only after that long without data or a ping from the server, and wstunnel pings every 30 s by
+  default, so the phone itself sends none). nginx closes
   them after 60 s unless you raise it.
 
 ### Caddy

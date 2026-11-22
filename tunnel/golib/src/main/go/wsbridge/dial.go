@@ -240,6 +240,7 @@ func (d *dialer) attempt(ctx context.Context, offer bool) (*websocket.Conn, *att
 		Host:            d.host,
 		Subprotocols:    []string{"v1", "authorization.bearer." + token},
 		CompressionMode: websocket.CompressionDisabled,
+		OnPingReceived:  pingHook(ctx),
 	})
 	return conn, a, resp, err
 }
@@ -370,4 +371,31 @@ func parsePin(pin string) ([]byte, error) {
 		}
 	}
 	return nil, fmt.Errorf("WebSocket server pin %q must be pin-sha256:<base64> or sha256:<hex> of the public key", pin)
+}
+
+type pingHookKey struct{}
+
+type pingSink struct {
+	seen  *atomic.Int64
+	count *atomic.Uint64
+}
+
+// withPingHook makes dial record (UnixNano) each ping the server sends in seen: wstunnel's
+// server pings every 30 s by default, which proves the connection works as well as our own.
+func withPingHook(ctx context.Context, seen *atomic.Int64, count *atomic.Uint64) context.Context {
+	return context.WithValue(ctx, pingHookKey{}, pingSink{seen, count})
+}
+
+func pingHook(ctx context.Context) func(context.Context, []byte) bool {
+	sink, ok := ctx.Value(pingHookKey{}).(pingSink)
+	if !ok {
+		return nil
+	}
+	return func(context.Context, []byte) bool {
+		sink.seen.Store(time.Now().UnixNano())
+		if sink.count != nil {
+			sink.count.Add(1)
+		}
+		return true // and answer it
+	}
 }

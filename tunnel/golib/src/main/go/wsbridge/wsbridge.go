@@ -85,12 +85,14 @@ type Bridge struct {
 	tcp       net.Listener
 	tcpActive atomic.Int32
 
-	wg        sync.WaitGroup
-	txBytes   atomic.Uint64
-	rxBytes   atomic.Uint64
-	connects  atomic.Uint64
-	failures  atomic.Uint64
-	lastError atomic.Pointer[string]
+	wg          sync.WaitGroup
+	txBytes     atomic.Uint64
+	rxBytes     atomic.Uint64
+	connects    atomic.Uint64
+	failures    atomic.Uint64
+	pings       atomic.Uint64 // keepalive pings we sent
+	serverPings atomic.Uint64
+	lastError   atomic.Pointer[string]
 }
 
 // Start checks that the server accepts a WebSocket for the target (so errors such as a wrong
@@ -163,6 +165,7 @@ func (b *Bridge) Close() {
 		b.tcp.Close()
 	}
 	b.wg.Wait()
+	b.log.Log(logDebug, fmt.Sprintf("keepalive: %d pings sent, %d received from the server", b.pings.Load(), b.serverPings.Load()))
 }
 
 // LastError is the most recent WebSocket failure, or "".

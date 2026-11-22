@@ -34,7 +34,7 @@ type udpFlow struct {
 	ctx      context.Context
 	cancel   context.CancelFunc
 	last     atomic.Int64 // unix nanos of the last packet either way
-	received atomic.Int64 // unix nanos of the last message from the server (or pong)
+	received atomic.Int64 // unix nanos of the last message, ping or pong from the server
 }
 
 func newUDPRelay(b *Bridge, pc *net.UDPConn, idle time.Duration) *udpRelay {
@@ -132,7 +132,7 @@ func (r *udpRelay) close() {
 
 func (f *udpFlow) run() {
 	b := f.relay.b
-	conn, err := b.dialer.dial(f.ctx)
+	conn, err := b.dialer.dial(withPingHook(f.ctx, &f.received, &b.serverPings))
 	if err != nil {
 		f.cancel()
 		f.relay.remove(f, true)
@@ -149,7 +149,7 @@ func (f *udpFlow) run() {
 	errs := make(chan error, 3)
 	go func() { errs <- f.toLocal(conn) }()
 	go func() { errs <- f.toServer(conn) }()
-	go func() { errs <- keepAlive(f.ctx, conn, b.dialer.ping, &f.received) }()
+	go func() { errs <- keepAlive(f.ctx, conn, b.dialer.ping, &f.received, &b.pings) }()
 	err = <-errs
 	idle := isIdle(f)
 	f.cancel()
@@ -200,12 +200,15 @@ func (f *udpFlow) toLocal(conn *websocket.Conn) error {
 }
 
 // keepAlive pings so that NATs, proxies and CDNs keep the connection (Cloudflare: 100 s idle),
-// and to notice a dead one. Only when nothing has come in for [every]: data from the server
-// already proves the connection works and keeps every NAT on the way open, so a tunnel that
-// carries traffic (or the server's own keepalives) sends no pings at all. received holds the
-// UnixNano of the last message from the server.
-func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration, received *atomic.Int64) error {
-	timer := time.NewTimer(every)
+// and to notice a dead one. Only when nothing has come in for [every] (plus a fifth): data from
+// the server already proves the connection works and keeps every NAT on the way open, so a
+// tunnel that carries traffic, or whose server pings (wstunnel does every 30 s), sends none.
+// received holds the UnixNano of the last message or ping from the server.
+func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration, received *atomic.Int64, sent *atomic.Uint64) error {
+	// The slack: a server that pings at the same interval would otherwise lose the race by a
+	// few milliseconds every time, and both sides would ping.
+	limit := every + every/5
+	timer := time.NewTimer(limit)
 	defer timer.Stop()
 	for {
 		select {
@@ -213,8 +216,8 @@ func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration, r
 			return ctx.Err()
 		case <-timer.C:
 		}
-		if quiet := time.Since(time.Unix(0, received.Load())); quiet < every {
-			timer.Reset(every - quiet)
+		if quiet := time.Since(time.Unix(0, received.Load())); quiet < limit {
+			timer.Reset(limit - quiet)
 			continue
 		}
 		pingCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -224,6 +227,9 @@ func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration, r
 			return fmt.Errorf("ping: %w", err)
 		}
 		received.Store(time.Now().UnixNano()) // the pong
-		timer.Reset(every)
+		if sent != nil {
+			sent.Add(1)
+		}
+		timer.Reset(limit)
 	}
 }

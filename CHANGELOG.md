@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.2 (2026-11-22)
+
+### Changed
+- **WebSocket relay: no more pings from the phone with wstunnel.** wstunnel's server pings the
+  phone every 30 s by default. The app now counts those pings as signs of life, so it sends its
+  own ping (`pingSec`) only when the server has sent nothing at all for that long. With a stock
+  wstunnel the phone sends no keepalive pings. A dead connection is still noticed as quickly as
+  before. To make the phone wake up less often, raise wstunnel's `--websocket-ping-frequency-sec`
+  on the server (under 100 s behind Cloudflare).
+- Docs: `pingSec` in [the provisioning file](docs/provisioning-file.md) and the
+  [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) explain the server's pings.
+
 ## 1.17.1 (2026-11-22)
 
 ### Changed

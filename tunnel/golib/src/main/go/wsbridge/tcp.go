@@ -40,7 +40,8 @@ func (b *Bridge) relayTCP(local net.Conn) {
 	defer cancel()
 	go func() { <-ctx.Done(); local.Close() }()
 
-	conn, err := b.dialer.dial(ctx)
+	var received atomic.Int64
+	conn, err := b.dialer.dial(withPingHook(ctx, &received, &b.serverPings))
 	if err != nil {
 		b.failed(err)
 		return
@@ -50,11 +51,10 @@ func (b *Bridge) relayTCP(local net.Conn) {
 	defer remote.Close()
 
 	errs := make(chan error, 3)
-	var received atomic.Int64
 	received.Store(time.Now().UnixNano())
 	go func() { errs <- copyCounting(remote, local, &b.txBytes, nil) }()
 	go func() { errs <- copyCounting(local, remote, &b.rxBytes, &received) }()
-	go func() { errs <- keepAlive(ctx, conn, b.dialer.ping, &received) }()
+	go func() { errs <- keepAlive(ctx, conn, b.dialer.ping, &received, &b.pings) }()
 	err = <-errs
 	if err != nil && b.ctx.Err() == nil {
 		b.failed(fmt.Errorf("WebSocket to %s closed: %v", b.dialer.target, err))

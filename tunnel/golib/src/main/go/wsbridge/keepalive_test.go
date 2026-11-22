@@ -12,8 +12,17 @@ import (
 	"github.com/coder/websocket"
 )
 
-// pingCounter is a WebSocket server that counts pings and optionally sends a message every 20 ms.
-func pingCounter(t *testing.T, chatty bool) (*atomic.Int32, *websocket.Conn) {
+type serverKind int
+
+const (
+	quiet   serverKind = iota
+	chatty             // a message every 20 ms
+	pinging            // a ping every 100 ms, like wstunnel's every 30 s
+)
+
+// runKeepAlive runs keepAlive at 100 ms for 700 ms against a server of that kind and returns
+// how many pings the server got.
+func runKeepAlive(t *testing.T, kind serverKind) int32 {
 	t.Helper()
 	var pings atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -25,30 +34,38 @@ func pingCounter(t *testing.T, chatty bool) (*atomic.Int32, *websocket.Conn) {
 		}
 		defer conn.CloseNow()
 		ctx := conn.CloseRead(r.Context()) // reads (and answers pings) in the background
-		for chatty {
-			if conn.Write(ctx, websocket.MessageBinary, []byte("x")) != nil {
+		for {
+			switch kind {
+			case chatty:
+				if conn.Write(ctx, websocket.MessageBinary, []byte("x")) != nil {
+					return
+				}
+				time.Sleep(20 * time.Millisecond)
+			case pinging:
+				time.Sleep(100 * time.Millisecond)
+				if conn.Ping(ctx) != nil {
+					return
+				}
+			default:
+				<-ctx.Done()
 				return
 			}
-			time.Sleep(20 * time.Millisecond)
 		}
-		<-ctx.Done()
 	}))
 	t.Cleanup(srv.Close)
-	conn, _, err := websocket.Dial(context.Background(), strings.Replace(srv.URL, "http", "ws", 1), nil)
+
+	var received atomic.Int64
+	ctx, cancel := context.WithTimeout(context.Background(), 700*time.Millisecond)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, strings.Replace(srv.URL, "http", "ws", 1), &websocket.DialOptions{
+		OnPingReceived: pingHook(withPingHook(ctx, &received, nil)),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.CloseNow() })
-	return &pings, conn
-}
-
-func runKeepAlive(t *testing.T, chatty bool) int32 {
-	pings, conn := pingCounter(t, chatty)
-	var received atomic.Int64
+	defer conn.CloseNow()
 	received.Store(time.Now().UnixNano())
-	ctx, cancel := context.WithTimeout(context.Background(), 700*time.Millisecond)
-	defer cancel()
-	go func() { // what toLocal/copyCounting do
+	go func() { // what toLocal and copyCounting do
 		for {
 			if _, _, err := conn.Read(ctx); err != nil {
 				return
@@ -56,18 +73,24 @@ func runKeepAlive(t *testing.T, chatty bool) int32 {
 			received.Store(time.Now().UnixNano())
 		}
 	}()
-	keepAlive(ctx, conn, 100*time.Millisecond, &received)
+	keepAlive(ctx, conn, 100*time.Millisecond, &received, nil)
 	return pings.Load()
 }
 
 func TestNoPingsWhileDataArrives(t *testing.T) {
-	if n := runKeepAlive(t, true); n != 0 {
+	if n := runKeepAlive(t, chatty); n != 0 {
 		t.Fatalf("%d pings while the server was sending", n)
 	}
 }
 
+func TestNoPingsWhenTheServerPings(t *testing.T) {
+	if n := runKeepAlive(t, pinging); n != 0 {
+		t.Fatalf("%d pings while the server was pinging at the same interval", n)
+	}
+}
+
 func TestPingsWhenQuiet(t *testing.T) {
-	if n := runKeepAlive(t, false); n < 4 {
+	if n := runKeepAlive(t, quiet); n < 4 {
 		t.Fatalf("only %d pings in 700 ms at 100 ms", n)
 	}
 }
