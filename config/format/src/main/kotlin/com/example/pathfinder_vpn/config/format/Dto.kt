@@ -100,6 +100,7 @@ internal class FailoverPolicyDto(
     val loop: Boolean = true,
     val checkIntervalSec: Int = 30,
     val failuresBeforeLost: Int = 2,
+    val order: MemberOrderDto = MemberOrderDto.PRIORITY,
 )
 
 @Serializable
@@ -110,6 +111,9 @@ internal enum class HealthTypeDto { @SerialName("handshake") HANDSHAKE, @SerialN
 
 @Serializable
 internal enum class RuntimeFailureDto { @SerialName("next") NEXT, @SerialName("retry_same") RETRY_SAME, @SerialName("stop") STOP }
+
+@Serializable
+internal enum class MemberOrderDto { @SerialName("priority") PRIORITY, @SerialName("fastest") FASTEST }
 
 @Serializable
 internal class SettingsDto(

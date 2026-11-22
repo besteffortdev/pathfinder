@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.17.0 (2026-11-22)
+
+### Added
+- **Fastest server first** for failover groups: in the group editor, stage 1, choose **In this
+  order** or **Fastest server first**. Provisioning file: `policy.order: "fastest"`. Before
+  connecting, the app times each profile's server from outside the VPN and tries the fastest
+  first. Profiles it can't time come last, in list order. The times are listed in the connection
+  history.
+  - How a server is timed: a TCP connect for TCP servers and WebSocket relays; a ping, or a TCP
+    connect to the port, for UDP servers. Mesh VPNs aren't timed.
+  - With **Move to a faster server** on (stage 5, the old "Return to a higher profile" switch),
+    the app times the servers again every 5 minutes while connected. It switches only to one
+    that answers at least 30 % and 20 ms faster.
+
+### Changed
+- Docs: [Creating profiles](docs/creating-profiles.md#fastest-server-first) explains how servers
+  are timed; [the provisioning file](docs/provisioning-file.md) lists `order`.
+
 ## 1.16.0 (2026-11-22)
 
 ### Added

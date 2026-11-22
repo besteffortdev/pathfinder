@@ -274,6 +274,7 @@ object ProvisioningWriter {
                 loop = p.loop,
                 checkIntervalSec = p.checkIntervalSec,
                 failuresBeforeLost = p.failuresBeforeLost,
+                order = MemberOrderDto.valueOf(p.order.name),
             ),
         )
     }

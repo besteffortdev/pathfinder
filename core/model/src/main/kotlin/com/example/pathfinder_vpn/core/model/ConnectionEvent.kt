@@ -24,6 +24,10 @@ data class ConnectionEvent(
         LOST,
         /** A lower-priority profile tries the group's first ones again. */
         FAIL_BACK,
+        /** A "fastest server first" group timed its members: [detail] lists them. */
+        RESPONSE_TIMES,
+        /** A clearly faster member was found while connected: [profileName] is tried first. */
+        FASTER,
         WAITING_FOR_NETWORK,
         /** Every attempt failed: the session ended. */
         GAVE_UP,
@@ -49,6 +53,8 @@ data class ConnectionEvent(
         Kind.HEALTH_CHECK_FAILED -> "$profileName: $detail"
         Kind.LOST -> "Lost $profileName: $detail"
         Kind.FAIL_BACK -> "Trying ${target ?: "the first profiles"} again (fail-back)"
+        Kind.RESPONSE_TIMES -> "Response times: ${detail.orEmpty()}"
+        Kind.FASTER -> "Switching to $profileName, which answers faster" + (detail?.let { " ($it)" } ?: "")
         Kind.WAITING_FOR_NETWORK -> "Waiting for a network"
         Kind.GAVE_UP -> "Stopped: $detail"
         Kind.BLOCKED -> "Traffic blocked after every attempt failed: $detail"

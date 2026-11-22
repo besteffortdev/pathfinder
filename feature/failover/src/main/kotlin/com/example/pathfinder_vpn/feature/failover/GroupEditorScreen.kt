@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
 import com.example.pathfinder_vpn.core.designsystem.PathfinderTopBar
 import com.example.pathfinder_vpn.core.designsystem.PathfinderSwitch
+import com.example.pathfinder_vpn.core.model.MemberOrder
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 
 /**
@@ -109,7 +110,14 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Stage(1, stringResource(R.string.failover_profiles), stringResource(R.string.failover_tried_from_the_top_the_first)) {
+            val fastest = state.order == MemberOrder.FASTEST
+            Stage(
+                1, stringResource(R.string.failover_profiles),
+                stringResource(if (fastest) R.string.failover_order_fastest_help else R.string.failover_tried_from_the_top_the_first),
+            ) {
+                Choice(stringResource(R.string.failover_order_priority), !fastest, editable) { viewModel.edit { it.copy(order = MemberOrder.PRIORITY) } }
+                Choice(stringResource(R.string.failover_order_fastest), fastest, editable) { viewModel.edit { it.copy(order = MemberOrder.FASTEST) } }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 if (state.members.isEmpty()) Note(stringResource(R.string.failover_no_profiles_yet_add_some_below))
                 state.members.forEachIndexed { index, id ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +187,11 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
                 }
             }
 
-            Stage(5, stringResource(R.string.failover_returning_to_a_higher_profile), stringResource(R.string.failover_when_a_lower_profile_is_in)) {
+            Stage(
+                5,
+                stringResource(if (fastest) R.string.failover_moving_to_a_faster_server else R.string.failover_returning_to_a_higher_profile),
+                stringResource(if (fastest) R.string.failover_moving_help else R.string.failover_when_a_lower_profile_is_in),
+            ) {
                 Row(
                     Modifier.fillMaxWidth()
                         .heightIn(min = 48.dp).toggleable(state.failBack, enabled = editable, role = Role.Switch) { v -> viewModel.edit { it.copy(failBack = v) } }
@@ -187,8 +199,8 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.failover_return_to_a_higher_profile))
-                        Note(stringResource(R.string.failover_every_5_minutes_try_the_profiles))
+                        Text(stringResource(if (fastest) R.string.failover_move_to_a_faster_server else R.string.failover_return_to_a_higher_profile))
+                        Note(stringResource(if (fastest) R.string.failover_every_5_minutes_time_the_servers else R.string.failover_every_5_minutes_try_the_profiles))
                     }
                     PathfinderSwitch(checked = state.failBack, onCheckedChange = null, enabled = editable)
                 }

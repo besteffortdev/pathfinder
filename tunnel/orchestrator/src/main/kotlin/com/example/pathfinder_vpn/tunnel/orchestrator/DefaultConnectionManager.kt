@@ -206,6 +206,9 @@ internal class DefaultConnectionManager @Inject constructor(
 
         override fun waitingForUser() = prompts.pending.value != null
 
+        // Kept out of the tunnel: unprotected sockets would go through it whenever a tun is up.
+        override suspend fun latencies(profiles: List<Profile>) = ServerTimer { fd -> tun.protect(fd) || !tun.hasTun }.time(profiles)
+
         override suspend fun awaitNetwork() {
             network.available.first { it }
         }

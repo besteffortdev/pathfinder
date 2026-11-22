@@ -3,6 +3,7 @@ package com.example.pathfinder_vpn.tunnel.orchestrator
 import com.example.pathfinder_vpn.core.model.ConnectionEvent
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.HealthCheck
+import com.example.pathfinder_vpn.core.model.MemberOrder
 import com.example.pathfinder_vpn.core.model.NetworkOptions
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
@@ -12,6 +13,7 @@ import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.TunnelState
 import java.time.Instant
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +41,14 @@ class FailoverControllerTest {
         val scripts = mutableMapOf<String, ArrayDeque<Result<Unit>?>>()
         val lostAfterMs = mutableMapOf<String, Long>()
         val attempts = mutableListOf<String>()
+        /** Response times in ms by profile id; missing = can't be timed. */
+        var times = mapOf<String, Long>()
+        var timings = 0
+
+        override suspend fun latencies(profiles: List<Profile>): List<kotlin.time.Duration?> {
+            timings++
+            return profiles.map { p -> times[p.id]?.milliseconds }
+        }
 
         fun script(id: String, results: List<Result<Unit>?>) {
             scripts[id] = ArrayDeque(results)
@@ -220,5 +230,58 @@ class FailoverControllerTest {
         advanceTimeBy(11_000)
         runCurrent()
         assertEquals(listOf("No working connection within 10 s"), reasons.map { it.substringAfter(": ") })
+    }
+
+    private val c = profile("c")
+    private val events = mutableListOf<String>()
+    private val recording = FailoverController(link, { states += it }, { Instant.EPOCH }) { kind, profile, detail ->
+        events += listOfNotNull(kind.name, profile, detail).joinToString(" ")
+    }
+
+    private fun TestScope.runFastest(policy: FailoverPolicy, vararg profiles: Profile) {
+        backgroundScope.launch { recording.run(profiles.toList(), "g", policy.copy(order = MemberOrder.FASTEST), HealthCheck.Handshake) }
+        runCurrent()
+    }
+
+    @Test
+    fun `fastest first tries the quickest server, the untimed last in list order`() = runTest {
+        link.times = mapOf("c" to 30, "b" to 80)
+        link.script("a", listOf(ok))
+        runFastest(FailoverPolicy(), a, b, c)
+        assertEquals(listOf("c", "b", "a"), link.attempts)
+        assertEquals("RESPONSE_TIMES A no answer, B 80 ms, C 30 ms", events.first())
+        assertEquals("a", (states.last() as TunnelState.Connected).profileId)
+    }
+
+    @Test
+    fun `while connected it moves to a clearly faster server`() = runTest {
+        link.times = mapOf("a" to 90, "b" to 20)
+        link.script("b", listOf(ok))
+        link.script("a", listOf(ok))
+        runFastest(FailoverPolicy(failBack = true, failBackIntervalSec = 300), a, b)
+        assertEquals(listOf("b"), link.attempts)
+
+        link.times = mapOf("a" to 15, "b" to 70)
+        advanceTimeBy(300_001)
+        assertEquals(listOf("b", "a"), link.attempts)
+        assertEquals("FASTER A 15 ms, against 70 ms for B", events.single { it.startsWith("FASTER") })
+    }
+
+    @Test
+    fun `a small difference doesn't make it reconnect`() = runTest {
+        link.times = mapOf("a" to 50, "b" to 40)
+        link.script("b", listOf(ok))
+        runFastest(FailoverPolicy(failBack = true, failBackIntervalSec = 300), a, b)
+        link.times = mapOf("a" to 35, "b" to 45)
+        advanceTimeBy(900_001)
+        assertEquals(listOf("b"), link.attempts)
+        assertEquals(4, link.timings) // at the start, then every 300 s
+    }
+
+    @Test
+    fun `list order groups never time their servers`() = runTest {
+        link.script("a", listOf(ok))
+        runInBackground(FailoverPolicy(), a, b)
+        assertEquals(0, link.timings)
     }
 }

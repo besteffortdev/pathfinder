@@ -203,7 +203,7 @@
         "name": "Travel",
         "profiles": ["wg-fields", "ikev2-psk"],
         "locked": false,
-        "policy": { "healthCheck": { "type": "ping", "hostname": "10.0.0.1" }, "onRuntimeFailure": "retry_same", "loop": false }
+        "policy": { "order": "fastest", "healthCheck": { "type": "ping", "hostname": "10.0.0.1" }, "onRuntimeFailure": "retry_same", "loop": false }
       },
       {
         "id": "lab",

@@ -38,6 +38,13 @@
     <string name="failover_when_a_lower_profile_is_in">When a lower profile is in use because a higher one failed.</string>
     <string name="failover_return_to_a_higher_profile">Return to a higher profile</string>
     <string name="failover_every_5_minutes_try_the_profiles">Every 5 minutes, try the profiles above the current one. Traffic pauses briefly.</string>
+    <string name="failover_order_priority">In this order</string>
+    <string name="failover_order_fastest">Fastest server first</string>
+    <string name="failover_order_fastest_help">Before connecting, the app times each profile\'s server from outside the VPN and tries the fastest first. Profiles it can\'t time (no answer, or a mesh VPN) come last, in this order.</string>
+    <string name="failover_moving_to_a_faster_server">Moving to a faster server</string>
+    <string name="failover_moving_help">While connected, another profile\'s server may start answering faster.</string>
+    <string name="failover_move_to_a_faster_server">Move to a faster server</string>
+    <string name="failover_every_5_minutes_time_the_servers" formatted="false">Every 5 minutes, time the servers again and move to one that answers at least 30 % and 20 ms faster. Traffic pauses briefly.</string>
     <string name="failover_a_server_that_goes_down_is">A server that goes down is noticed after about %1$s to %2$s.</string>
     <string name="failover_seconds">%1$s seconds</string>
     <string name="failover_minutes">%1$s minutes</string>

@@ -6,6 +6,7 @@ import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterSettings
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.MemberOrder
 import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.NetworkOptions
@@ -101,7 +102,7 @@ class ProvisioningWriterTest {
 
     private val group = FailoverGroup(
         "auto", "Auto", listOf("wg", "ovpn", "locked"),
-        FailoverPolicy(connectTimeoutSec = 20, healthCheck = HealthCheck.Ping("10.0.0.1"), onRuntimeFailure = RuntimeFailureAction.RETRY_SAME, failBack = true, checkIntervalSec = 60),
+        FailoverPolicy(connectTimeoutSec = 20, healthCheck = HealthCheck.Ping("10.0.0.1"), onRuntimeFailure = RuntimeFailureAction.RETRY_SAME, failBack = true, checkIntervalSec = 60, order = MemberOrder.FASTEST),
         ProfileSource.USER, locked = false,
     )
 

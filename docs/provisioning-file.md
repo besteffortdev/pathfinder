@@ -361,7 +361,8 @@ firewall rules and DNS filtering apply to ZeroTier connections.
 | `failuresBeforeLost` | 2 | While connected, failed checks in a row that count as a lost connection (1–10). |
 | `retriesPerProfile` | 1 | Attempts per profile before moving on (1–10). |
 | `onRuntimeFailure` | `next` | When a connected profile stops working: `next`, `retry_same` or `stop`. |
-| `failBack` | `false` | Periodically try higher profiles again (traffic pauses briefly). |
+| `order` | `priority` | `priority`: try the profiles in list order. `fastest`: before each round, time each profile's server from outside the VPN and try the fastest first ([how it is timed](creating-profiles.md#fastest-server-first)). |
+| `failBack` | `false` | Periodically try higher profiles again (traffic pauses briefly). With `order: fastest`: time the servers again and move to one that answers clearly faster. |
 | `failBackIntervalSec` | 300 | 30–86400. |
 | `loop` | `true` | Start over, with a growing pause, when every profile failed. |
 

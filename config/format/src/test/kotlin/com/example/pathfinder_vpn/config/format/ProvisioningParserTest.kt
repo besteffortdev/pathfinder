@@ -3,6 +3,7 @@ package com.example.pathfinder_vpn.config.format
 import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.DnsFilterSettings
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
+import com.example.pathfinder_vpn.core.model.MemberOrder
 import com.example.pathfinder_vpn.core.model.FirewallRule
 import com.example.pathfinder_vpn.core.model.HealthCheck
 import com.example.pathfinder_vpn.core.model.ProfileSource
@@ -375,14 +376,14 @@ class ProvisioningParserTest {
             """{"format":"vpn-provisioning","version":1,"encryption":{"alg":"none"},"payload":{"failoverGroups":[$json],"settings":{"defaultConnectTarget":"group:auto"}}}"""
         val parsed = parse(
             group(
-                """{"id":"auto","name":"Auto","profiles":["a","b"],"locked":false,"policy":{"healthCheck":{"type":"dns","hostname":"intranet.example.com"},"onRuntimeFailure":"retry_same","loop":false}},""" +
+                """{"id":"auto","name":"Auto","profiles":["a","b"],"locked":false,"policy":{"healthCheck":{"type":"dns","hostname":"intranet.example.com"},"onRuntimeFailure":"retry_same","loop":false,"order":"fastest"}},""" +
                     """{"id":"bad","name":"Bad","profiles":["a","a"]},{"id":"slow","name":"Slow","profiles":["a"],"policy":{"connectTimeoutSec":0}}""",
             ),
         ).getOrThrow()
         val auto = parsed.groups.single()
         assertEquals(listOf("a", "b"), auto.profileIds)
         assertEquals(false, auto.locked)
-        assertEquals(FailoverPolicy(healthCheck = HealthCheck.DnsProbe("intranet.example.com"), onRuntimeFailure = RuntimeFailureAction.RETRY_SAME, loop = false), auto.policy)
+        assertEquals(FailoverPolicy(healthCheck = HealthCheck.DnsProbe("intranet.example.com"), onRuntimeFailure = RuntimeFailureAction.RETRY_SAME, loop = false, order = MemberOrder.FASTEST), auto.policy)
         assertEquals(setOf("auto", "bad", "slow"), parsed.mentionedGroupIds)
         assertEquals(ConnectTarget.Group("auto"), parsed.defaultTarget)
         assertEquals(

@@ -185,8 +185,32 @@ order they happen.
 
 ### 1 · Profiles
 
-Add profiles and order them with **Up** and **Down**. They are tried from the top; the first one
-that connects is used.
+Add profiles and order them with **Up** and **Down**. Then choose how the group picks one:
+
+- **In this order**: they are tried from the top; the first one that connects is used.
+- **Fastest server first**: see below.
+
+#### Fastest server first
+
+Before connecting, and before each new round after every profile failed, the app times each
+profile's server and tries them fastest first. Profiles it can't time come last, in list order.
+The connection history lists the times ("Response times: Home 12 ms, Office 48 ms, Cloud no
+answer").
+
+How a server is timed, always from outside the VPN (even while one is connected), best of 3:
+
+| Profile | Timed with |
+|---|---|
+| Through a [WebSocket relay](websocket-relay-reverse-proxy.md) | A TCP connect to the relay's host and port (the hop the phone makes) |
+| OpenVPN over TCP, SSL VPN | A TCP connect to the server's port |
+| WireGuard, IKEv2, OpenVPN over UDP | A ping to the server; if it doesn't answer, a TCP connect to the server's port (a host that refuses it at once has answered) |
+| NetBird, Tailscale, ZeroTier | Not timed: they have no single server |
+
+A server behind a firewall that drops both pings and TCP on its port can't be timed. Timing takes
+up to 5 seconds, all servers at once. It measures how far away a server is, not how loaded it is
+or how fast the VPN will run. Logcat tag `ServerTimer` shows what each profile was timed with
+and the result. Firewalls such as OPNsense and pfSense drop pings and closed ports by default: to
+have a WireGuard or IKEv2 server timed, allow ICMP echo requests to it from where the phone is.
 
 ### 2 · Health check
 
@@ -234,6 +258,12 @@ more failures (and about how long) until the group switches.
 
 **Return to a higher profile**: while a lower profile is in use, try the profiles above it again
 every 5 minutes. Traffic pauses briefly while it does.
+
+With **Fastest server first** this card is **Moving to a faster server**: every 5 minutes the app
+times the servers again and moves to one that answers at least 30 % and 20 ms faster than the
+current one (the history says "Switching to Office, which answers faster (12 ms, against 48 ms
+for Home)"). Smaller differences don't make it reconnect. Off, it stays on the server it
+connected to until that one fails.
 
 When every profile has failed, the group starts over after a pause that grows each time. Without
 a network the app waits instead of failing over. Turn on the [kill switch](settings.md#kill-switch)

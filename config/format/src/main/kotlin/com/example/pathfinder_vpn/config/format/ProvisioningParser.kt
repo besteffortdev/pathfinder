@@ -18,6 +18,7 @@ import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.ProtocolSettings
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.Auth
 import com.example.pathfinder_vpn.core.model.ProtocolSettings.Ikev2.ServerCa
+import com.example.pathfinder_vpn.core.model.MemberOrder
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
 import com.example.pathfinder_vpn.core.model.SecretRef
 import com.example.pathfinder_vpn.core.model.SplitTunnel
@@ -253,6 +254,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
             loop = p.loop,
             checkIntervalSec = p.checkIntervalSec,
             failuresBeforeLost = p.failuresBeforeLost,
+            order = MemberOrder.valueOf(p.order.name),
         )
         return FailoverGroup(dto.id, dto.name.trim(), dto.profiles, policy, source, dto.locked)
     }

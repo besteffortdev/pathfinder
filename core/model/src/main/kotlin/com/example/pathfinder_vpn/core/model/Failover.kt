@@ -25,6 +25,8 @@ data class FailoverPolicy(
     val checkIntervalSec: Int = 30,
     /** While connected: failed checks in a row that count as a lost connection. */
     val failuresBeforeLost: Int = 2,
+    /** Which member to try first: the list order, or the server that answers fastest. */
+    val order: MemberOrder = MemberOrder.PRIORITY,
 )
 
 @Serializable
@@ -37,3 +39,12 @@ sealed interface HealthCheck {
 }
 
 enum class RuntimeFailureAction { NEXT, RETRY_SAME, STOP }
+
+/**
+ * [FASTEST]: before each round, each member's server is timed from outside the tunnel and the
+ * members are tried fastest first (those that can't be timed last, in list order). With
+ * [FailoverPolicy.failBack], it times them again every [FailoverPolicy.failBackIntervalSec] while
+ * connected and moves to one that is clearly faster.
+ */
+@Serializable
+enum class MemberOrder { PRIORITY, FASTEST }

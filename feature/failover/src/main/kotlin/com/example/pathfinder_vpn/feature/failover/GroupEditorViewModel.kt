@@ -11,6 +11,7 @@ import com.example.pathfinder_vpn.core.model.ConnectTarget
 import com.example.pathfinder_vpn.core.model.FailoverGroup
 import com.example.pathfinder_vpn.core.model.FailoverPolicy
 import com.example.pathfinder_vpn.core.model.HealthCheck
+import com.example.pathfinder_vpn.core.model.MemberOrder
 import com.example.pathfinder_vpn.core.model.Profile
 import com.example.pathfinder_vpn.core.model.ProfileSource
 import com.example.pathfinder_vpn.core.model.RuntimeFailureAction
@@ -47,6 +48,7 @@ data class GroupEditorUiState(
     val failuresBeforeLost: String = "2",
     val onRuntimeFailure: RuntimeFailureAction = RuntimeFailureAction.NEXT,
     val failBack: Boolean = false,
+    val order: MemberOrder = MemberOrder.PRIORITY,
     val error: String? = null,
     val saved: Boolean = false,
 ) {
@@ -98,6 +100,7 @@ class GroupEditorViewModel @Inject constructor(
                     failuresBeforeLost = group.policy.failuresBeforeLost.toString(),
                     onRuntimeFailure = group.policy.onRuntimeFailure,
                     failBack = group.policy.failBack,
+                    order = group.policy.order,
                 )
             }
         }
@@ -158,6 +161,7 @@ class GroupEditorViewModel @Inject constructor(
                 failuresBeforeLost = state.failuresBeforeLost.toInt(),
                 onRuntimeFailure = state.onRuntimeFailure,
                 failBack = state.failBack,
+                order = state.order,
             ),
             source = ProfileSource.USER,
             locked = false,
