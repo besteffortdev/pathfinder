@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.1 (2026-11-21)
+
+### Changed
+- Docs: [WebSocket relay behind a reverse proxy](docs/websocket-relay-reverse-proxy.md) now
+  explains the network flow step by step (what each hop does and sees), and adds a Docker
+  Compose deployment (WireGuard + wstunnel, or wstunnel alone in front of an existing VPN server
+  such as a router).
+
 ## 1.15.0 (2026-11-21)
 
 ### Added
