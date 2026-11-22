@@ -232,3 +232,14 @@ func TestChosenClientCertificateIsOfferedFirst(t *testing.T) {
 		t.Fatal("the server accepted a certificate it can't verify: it was not offered")
 	}
 }
+
+// HAProxy asks for a certificate, none fits, and wstunnel refuses the prefix: the error names the
+// server's answer first, the certificate only as a hint.
+func TestServerRefusalIsNotBlamedOnTheCertificate(t *testing.T) {
+	_, _, srv := clientAuthServer(t, tls.VerifyClientCertIfGiven)
+	raw, _ := json.Marshal(map[string]any{"url": wsURL(srv, "/wrong"), "target": "h:1", "mode": "udp", "pin": pinOf(srv)})
+	_, err := Start(string(raw), nil, nil, &fakeCerts{accept: "other"}, nil)
+	if err == nil || !strings.Contains(err.Error(), "HTTP 400, wrong path prefix") || !strings.Contains(err.Error(), "; it asks for a client certificate") {
+		t.Fatalf("err %v", err)
+	}
+}

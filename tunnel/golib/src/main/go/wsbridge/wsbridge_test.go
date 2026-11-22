@@ -34,7 +34,8 @@ type fakeServer struct {
 
 func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/"+s.prefix+"/events" {
-		http.NotFound(w, r)
+		// wstunnel answers every refusal (prefix, target) like this.
+		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
 	var token string
@@ -149,7 +150,8 @@ func TestUdpRoundTripAndClaims(t *testing.T) {
 		t.Fatalf("claims %v", claims)
 	}
 	p, _ := json.Marshal(claims["p"])
-	if string(p) != `{"Udp":{"timeout":null}}` {
+	// The server's idle timeout follows ours (180 s by default); without one wstunnel closes after 10 s.
+	if string(p) != `{"Udp":{"timeout":{"nanos":0,"secs":180}}}` {
 		t.Fatalf("protocol %s", p)
 	}
 }
@@ -168,7 +170,7 @@ func TestEachSourceGetsItsOwnWebSocket(t *testing.T) {
 func TestWrongPrefixFailsAtStart(t *testing.T) {
 	_, srv := startFake(t, false)
 	_, err := startJSON(map[string]any{"url": wsURL(srv, "/nope"), "target": "h:1", "mode": "udp"})
-	if err == nil || !strings.Contains(err.Error(), "HTTP 404") {
+	if err == nil || !strings.Contains(err.Error(), "HTTP 400") || !strings.Contains(err.Error(), "path prefix") {
 		t.Fatalf("err %v", err)
 	}
 	if strings.Contains(err.Error(), "nope") {

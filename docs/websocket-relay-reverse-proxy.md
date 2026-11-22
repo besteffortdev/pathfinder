@@ -329,8 +329,8 @@ ssl_verify_client on;
 The proxy must ask during the handshake. A certificate asked for later, only for one path (TLS
 renegotiation or post-handshake authentication), isn't supported. If the proxy's CA list is
 empty, the app offers its first usable certificate. The app retries with a certificate after any
-refusal once the proxy has asked for one; the error names a missing certificate only for a TLS
-refusal or an HTTP 400, 403, 495 or 496.
+refusal once the proxy has asked for one. The error blames the certificate only for a TLS refusal
+or nginx's 495/496; otherwise it shows the server's answer and adds the certificate as a hint.
 
 With an MDM, set the relay's `clientCertAlias` in the provisioning file, install the certificate
 with the MDM and grant it to the app.
@@ -339,12 +339,13 @@ with the MDM and grant it to the app.
 
 | Symptom | Cause |
 |---|---|
-| 404 | Wrong prefix, or the proxy strips or rewrites the path. |
-| 401 or 403 | Basic auth or a header check at the proxy. |
+| HTTP 400 | wstunnel's answer to every refusal: wrong prefix in the URL, the proxy strips or rewrites the path, or the target isn't in `--restrict-to`. `docker compose logs wstunnel` shows "Tunnel accepted" when both are right. |
+| 404 | Wrong path at the proxy. |
+| 401 or 403 | Basic auth, a header check or an access rule at the proxy. |
 | "asks for a client certificate and none … fits" | No certificate the app may use was issued by a CA the proxy accepts. Tap **Choose certificate**, or check `ssl_client_certificate` / `trust_pool`. |
 | 502 | wstunnel isn't running, or the proxy can't reach it (`127.0.0.1:8080`, or `wstunnel:8080` on a shared Docker network). |
 | Drops every 60 s | The proxy's read timeout (nginx default). Raise it. |
-| Test accepted, VPN never connects | Wrong target, or the target isn't in `--restrict-to` (it must match exactly, e.g. `wireguard:51820`). Check `docker compose logs wstunnel`. |
+| Test accepted, VPN never connects | wstunnel logs "Tunnel accepted", but the VPN server doesn't answer. The packets now come from the wstunnel host (with Docker, its address after NAT), not the phone: the firewall must let them reach the VPN server, and the server must accept clients from that address. For IKEv2 (target port 4500) check the IPsec connection's local and remote addresses and its log, and set the profile's server identity: through the relay the app sees the server as `127.0.0.1`. |
 | Connects, but no internet | WireGuard's NAT on the server: check `docker compose logs wireguard`. |
 
 To test from a computer:

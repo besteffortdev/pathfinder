@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.15.3 (2026-11-21)
+
+### Fixed
+- **WebSocket relay errors show what the server answered.** A proxy that only asks for a client
+  certificate (HAProxy `verify optional`) made every refusal read "asks for a client
+  certificate", even when wstunnel had refused the path prefix or the target. The error now gives
+  the HTTP answer and its usual cause, for example "HTTP 400, wrong path prefix in the URL, or
+  the server doesn't allow the target …". The certificate is blamed only when TLS refused the
+  connection; otherwise it is added as a hint.
+- **UDP through the relay no longer drops after 10 s of silence.** wstunnel closes a UDP tunnel
+  that has been quiet for 10 s unless the client says otherwise. VPN keepalives are slower than
+  that (IKEv2 NAT-T: 20 s), so the tunnel reopened from a new port. The relay now asks wstunnel
+  for its own idle timeout (3 minutes).
+
+### Changed
+- Docs: the [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) troubleshooting covers
+  wstunnel's 400 answer and a VPN server that doesn't answer through the relay (firewall, IPsec
+  addresses, server identity).
+
 ## 1.15.2 (2026-11-21)
 
 ### Fixed

@@ -53,6 +53,8 @@ type dialer struct {
 	// Offer a client certificate from the first attempt: set when the profile names one, or once
 	// a server refused a connection without one. Otherwise each connection first goes without.
 	certFirst atomic.Bool
+	// Idle UDP timeout in seconds, also asked of the server.
+	udpIdle int
 }
 
 func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) (*dialer, error) {
@@ -159,6 +161,7 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 		ping:       cfg.pingInterval(),
 		certs:      certs,
 		log:        log,
+		udpIdle:    cfg.idleSec(),
 	}
 	d.certFirst.Store(cfg.ClientCertFirst)
 	return d, nil
@@ -172,7 +175,7 @@ func (d *dialer) dial(ctx context.Context) (*websocket.Conn, error) {
 	first := d.certFirst.Load()
 	conn, a, resp, err := d.attempt(ctx, first)
 	if err != nil && !first && a.asked.Load() && d.certs != nil {
-		d.log.Log(logInfo, "the server refused the connection without a client certificate; trying with one")
+		d.log.Log(logInfo, fmt.Sprintf("without a client certificate: %s; trying with one", d.refusal(resp, err)))
 		retryConn, retry, retryResp, retryErr := d.attempt(ctx, true)
 		switch {
 		case retryErr == nil:
@@ -184,13 +187,17 @@ func (d *dialer) dial(ctx context.Context) (*websocket.Conn, error) {
 		}
 	}
 	if err != nil {
-		if a.missing.Load() && certRefusal(resp) {
-			return nil, fmt.Errorf("WebSocket server %s asks for a client certificate and none of the certificates this app may use fits: choose one in the profile's WebSocket relay settings", d.redactedURL())
+		// Asked for a certificate, sent none: the refusal is about it only when TLS failed or the
+		// proxy said so (nginx 495/496); otherwise the server's own answer comes first.
+		const none = "it asks for a client certificate and none of the certificates this app may use fits: choose one in the profile's WebSocket relay settings"
+		if a.missing.Load() && certRefusal(resp, err) {
+			return nil, fmt.Errorf("WebSocket server %s refused the connection: %s", d.redactedURL(), none)
 		}
-		if resp != nil {
-			return nil, fmt.Errorf("WebSocket server %s refused the tunnel to %s: HTTP %d", d.redactedURL(), d.target, resp.StatusCode)
+		msg := fmt.Sprintf("WebSocket server %s: %s", d.redactedURL(), d.refusal(resp, err))
+		if a.missing.Load() {
+			msg += "; " + none
 		}
-		return nil, fmt.Errorf("WebSocket server %s: %w", d.redactedURL(), err)
+		return nil, errors.New(msg)
 	}
 	conn.SetReadLimit(maxMessage)
 	return conn, nil
@@ -212,17 +219,34 @@ func (d *dialer) attempt(ctx context.Context, offer bool) (*websocket.Conn, *att
 	return conn, a, resp, err
 }
 
-// certRefusal: how proxies refuse a missing certificate. A TLS alert (no response), 400 (nginx
-// "No required SSL certificate was sent"), 403, or nginx's 495/496. A 404 or 401 is something else.
-func certRefusal(resp *http.Response) bool {
+// certRefusal: a refusal that can only be about the missing certificate. A TLS alert during the
+// handshake, or nginx's 495/496. A 400 or 403 may come from wstunnel or an access rule.
+func certRefusal(resp *http.Response, err error) bool {
 	if resp == nil {
-		return true
+		return err != nil && strings.Contains(err.Error(), "tls:")
 	}
-	switch resp.StatusCode {
-	case http.StatusBadRequest, http.StatusForbidden, 495, 496:
-		return true
+	return resp.StatusCode == 495 || resp.StatusCode == 496
+}
+
+// refusal says what the server answered, with the usual cause.
+func (d *dialer) refusal(resp *http.Response, err error) string {
+	if resp == nil {
+		return err.Error()
 	}
-	return false
+	why := map[int]string{
+		http.StatusBadRequest:         "wrong path prefix in the URL, or the server doesn't allow the target " + d.target + " (wstunnel --restrict-to)",
+		http.StatusUnauthorized:       "wrong user name or password",
+		http.StatusForbidden:          "refused by an access rule at the proxy",
+		http.StatusNotFound:           "wrong path in the URL",
+		http.StatusProxyAuthRequired:  "wrong user name or password",
+		http.StatusBadGateway:         "the proxy can't reach the wstunnel server",
+		http.StatusServiceUnavailable: "the proxy can't reach the wstunnel server",
+		http.StatusGatewayTimeout:     "the proxy can't reach the wstunnel server",
+	}[resp.StatusCode]
+	if why == "" {
+		return fmt.Sprintf("refused the tunnel to %s: HTTP %d", d.target, resp.StatusCode)
+	}
+	return fmt.Sprintf("refused the tunnel to %s: HTTP %d, %s", d.target, resp.StatusCode, why)
 }
 
 // redactedURL leaves out the path prefix, which may be the server's secret.
@@ -240,7 +264,9 @@ func (d *dialer) token() (string, error) {
 	var protocol any
 	switch d.mode {
 	case modeUDP:
-		protocol = map[string]any{"Udp": map[string]any{"timeout": nil}}
+		// wstunnel's server closes a UDP tunnel idle for this long (std::time::Duration);
+		// without it, after 10 s, sooner than VPN keepalives (IKEv2 NAT-T: 20 s).
+		protocol = map[string]any{"Udp": map[string]any{"timeout": map[string]any{"secs": d.udpIdle, "nanos": 0}}}
 	case modeTCP:
 		protocol = map[string]any{"Tcp": map[string]any{"proxy_protocol": false}}
 	}
