@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15.5 (2026-11-22)
+
+### Changed
+- Docs: the [WebSocket relay guide](docs/websocket-relay-reverse-proxy.md) now says it's tested
+  end to end. An IKEv2 profile through HAProxy on OPNsense and wstunnel in Docker connects,
+  answers the server's liveness checks and renews its keys. A new paragraph explains the MTU:
+  the phone-to-proxy leg is TCP, so nothing is fragmented there, and the default MTUs fit the
+  UDP hop from wstunnel to the VPN server.
+
 ## 1.15.4 (2026-11-22)
 
 ### Added

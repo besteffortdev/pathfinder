@@ -5,7 +5,7 @@ for networks that only let web traffic through. On the server side, a
 [wstunnel](https://github.com/erebe/wstunnel) server unwraps it. Your reverse proxy (Caddy,
 nginx, ...) handles HTTPS with its valid certificate, so the phone needs no certificate pin.
 
-Tested up to wstunnel forwarding the VPN traffic (HAProxy, wstunnel in Docker, IKEv2); a full VPN connection through the relay is not confirmed yet, see [Problems met in a real setup](#problems-met-in-a-real-setup). Use the relay as a fallback: put the direct profile first
+Tested end to end: IKEv2 through HAProxy on OPNsense to wstunnel in Docker connects, keeps its keepalives and rekeys; see [Problems met in a real setup](#problems-met-in-a-real-setup). Use the relay as a fallback: put the direct profile first
 in a failover group and the relayed one after it.
 
 ## How it works
@@ -63,6 +63,20 @@ What each party sees:
 
 Because the WebSocket runs over TCP, a TCP connection inside the VPN runs over TCP twice. On lossy
 networks that is slower than WireGuard's own UDP, which is why the relay is best as a fallback.
+
+**MTU.** The app sets the VPN interface's MTU: what the server pushes (OpenVPN), else the profile's
+`MTU` (`network.mtu` in a provisioning file), else the engine's default (IKEv2 1400, WireGuard
+1280). The relay needs no lower value:
+
+- Phone to proxy, the packets travel inside a TCP stream, which TCP cuts into segments of its own
+  size: nothing is fragmented there, and each VPN packet arrives whole as one WebSocket message
+  (up to 64 KiB).
+- Only the hop from wstunnel to the VPN server is UDP again. At IKEv2's 1400, an ESP packet with
+  AES-CBC and SHA-256 is about 1476 bytes with its UDP and IP headers, under the usual 1500 (and
+  PPPoE's 1492). WireGuard at 1280 is 1340.
+- Lower the profile's MTU only if that hop runs over a smaller link (another tunnel). A packet
+  from the server that is too big is fragmented on that hop and reassembled by wstunnel's host
+  before it enters the WebSocket.
 
 ## Option A: Docker Compose (WireGuard + wstunnel)
 
