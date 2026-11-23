@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.18.1 (2026-11-22)
+
+### Fixed
+- **WebSocket relay: faster move from Wi-Fi to mobile data.** Right after Wi-Fi drops, mobile
+  data's DNS may not answer yet. The relay then fell back to the server's last address (the
+  home one, with split-horizon DNS) and waited out a 10 s connection timeout: the first move
+  took about 16 s, later ones 2 s. Now it asks again every half second for up to 5 s before
+  falling back. While the VPN is up and no Wi-Fi or mobile network is ready yet, the server is
+  never looked up through the VPN itself.
+- The relay logs a failed lookup of its server once per reason instead of at every attempt
+  (logcat tag `WebSocket`).
+
 ## 1.18.0 (2026-11-22)
 
 ### Changed

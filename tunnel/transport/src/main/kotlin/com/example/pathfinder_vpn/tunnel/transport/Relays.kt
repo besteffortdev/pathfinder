@@ -147,11 +147,16 @@ class GoRelayFactory @Inject constructor(
 
         /** IPv4 first, like the first lookup; "" lets the bridge keep its last address. */
         fun protector(protect: (Int) -> Boolean, resolve: (String) -> List<InetAddress>) = object : Protector {
+            // The bridge asks again every 0.5 s after a failure: log each new reason once.
+            @Volatile private var lastFailure: String? = null
+
             override fun protect(fd: Int): Boolean = protect(fd)
             override fun resolve(host: String): String = try {
-                resolve(host).sortedBy { it is Inet6Address }.firstOrNull()?.hostAddress.orEmpty()
+                resolve(host).sortedBy { it is Inet6Address }.firstOrNull()?.hostAddress.orEmpty().also { lastFailure = null }
             } catch (e: java.io.IOException) {
-                Log.w(TAG, "Lookup of $host outside the VPN failed: ${e.message}")
+                val why = "Lookup of $host outside the VPN failed: ${e.message}"
+                if (why != lastFailure) Log.w(TAG, why)
+                lastFailure = why
                 ""
             }
         }

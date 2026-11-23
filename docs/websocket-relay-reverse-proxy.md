@@ -37,8 +37,8 @@ Step by step, for one packet from an app on the phone:
    target (`wireguard:51820`, UDP) in a token.
    It also looks `vpn.example.com` up on that network, again before every connection: what the
    VPN's own DNS says (an inside address, with split-horizon DNS) never matters, and after a move
-   from Wi-Fi to mobile data the relay dials the new answer. On mobile data the name needs a
-   public DNS record.
+   from Wi-Fi to mobile data the relay dials the new answer (it asks again for up to 5 s while
+   the new network's DNS isn't ready). On mobile data the name needs a public DNS record.
 3. **The network in between** sees one HTTPS connection to `vpn.example.com`. Its contents are
    encrypted twice: by TLS, and inside that by WireGuard.
 4. **Reverse proxy.** It ends TLS with its valid certificate, checks what you configured (path,

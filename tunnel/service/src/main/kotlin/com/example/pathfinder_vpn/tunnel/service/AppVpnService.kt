@@ -415,8 +415,12 @@ class AppVpnService : VpnService(), HostTun {
         true
     }
 
-    override fun resolve(host: String): List<InetAddress> =
-        networks.underlying()?.getAllByName(host)?.toList() ?: super.resolve(host)
+    override fun resolve(host: String): List<InetAddress> {
+        // With a tun up, the default network is the VPN: its DNS may give an inside address.
+        val network = networks.underlying()
+            ?: if (hasTun) throw java.net.UnknownHostException("No network outside the VPN yet") else return super.resolve(host)
+        return network.getAllByName(host).toList()
+    }
 
     override val hasTun: Boolean
         get() = synchronized(this) { tun != null }

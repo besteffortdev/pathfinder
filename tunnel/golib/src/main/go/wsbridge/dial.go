@@ -57,6 +57,12 @@ type dialer struct {
 	udpIdle int
 }
 
+// How long a dial keeps asking the app for the server's address before it uses the last one.
+const (
+	lookupRetryFor   = 5 * time.Second
+	lookupRetryEvery = 500 * time.Millisecond
+)
+
 func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) (*dialer, error) {
 	u, err := url.Parse(cfg.URL)
 	if err != nil || u.Host == "" {
@@ -134,7 +140,21 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
 		addr := *lastAddr.Load()
 		if reresolve {
-			if ip := protector.Resolve(resolveHost); ip != "" {
+			// Right after a network change the new network's DNS may not answer yet: the last address
+			// (often the old network's, e.g. a LAN address) would only time out, so ask again first.
+			ip := protector.Resolve(resolveHost)
+			for waited := time.Duration(0); ip == "" && waited < lookupRetryFor; waited += lookupRetryEvery {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(lookupRetryEvery):
+				}
+				ip = protector.Resolve(resolveHost)
+			}
+			if ip == "" {
+				log.Log(logWarn, fmt.Sprintf("%s did not resolve for %s: trying %s", resolveHost, lookupRetryFor, addr))
+			}
+			if ip != "" {
 				if fresh := net.JoinHostPort(ip, connectPort); fresh != addr {
 					log.Log(logInfo, fmt.Sprintf("%s is now %s", resolveHost, fresh))
 					addr = fresh
