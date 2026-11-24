@@ -17,7 +17,7 @@ finish() {
   for f in s s.polls l dns; do "$A" pull /data/local/tmp/$RUN.$f "$T/$RUN.$f" >/dev/null; done
   sh_ logcat -d -v epoch -s ConnectionLog:* WebSocket:I charon:E > "$T/$RUN.log"
 }
-home() { local i; for i in 1 2 3 4; do ui > "$T/ui.txt"; grep -q "^text=\"Import\"" "$T/ui.txt" && grep -q "^text=\"Settings\"" "$T/ui.txt" && return 0; [ $i -gt 1 ] && ! grep -q "^text=" "$T/ui.txt" && { sh_ monkey -p com.example.pathfinder_vpn -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; continue; }; sh_ input keyevent KEYCODE_BACK; sleep 1; done; return 1; }
+home() { local i; for i in 1 2 3 4; do ui > "$T/ui.txt"; grep -q "^text=\"Import\"" "$T/ui.txt" && grep -q "^text=\"Settings\"" "$T/ui.txt" && return 0; [ $i -gt 1 ] && ! grep -q "^text=" "$T/ui.txt" && { sh_ monkey -p com.pathfinder.vpn -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; continue; }; sh_ input keyevent KEYCODE_BACK; sleep 1; done; return 1; }
 top() { sh_ input swipe 540 700 540 2000 200; sh_ input swipe 540 700 540 2000 200; sleep 1; }
 # sw NAME: make NAME the target and connect (Connect on the row while a tunnel runs, else the big button)
 sw() {

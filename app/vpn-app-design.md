@@ -89,7 +89,7 @@ vpn-app/
 └── tools/test-servers/           # docker-compose: WireGuard, OpenVPN, strongSwan, ocserv
 ```
 
-Package root: `com.example.vpn` (rename). Each module uses `com.example.vpn.<module path>`.
+Package root: `com.pathfinder.vpn` (also the application ID). Each module uses `com.pathfinder.vpn.<module path>`.
 
 Dependency direction: `feature/*`, `widget` -> `tunnel/api`, `tunnel/orchestrator` (via interfaces), `config/*`, `core/*`. Engines -> `tunnel/api`, `core/model`, `core/certs`, `core/secrets` only. Nothing depends on `app`.
 
@@ -413,7 +413,7 @@ Because the code goes on GitHub and is distributed as an APK, the GPL applies. i
 
 ### 6.6 Mesh VPNs (NetBird, Tailscale, ZeroTier)
 
-- **One Go library.** Two Go c-shared libraries in one process are not supported (each has its own runtime and signal handlers), so `tunnel/golib` builds a single `libgojni.so`: our wireguard-go JNI glue plus the gobind bindings of each mesh client. gobind (from `golang.org/x/mobile`, pinned in its go.mod) generates the Java classes (`go.Seq`, `com.example.pathfinder_vpn.tunnel.golib.android.*`) at build time; `go.Seq.setContext` is called once before use. NetBird's Android exec workaround links to an `os` internal with `go:linkname`; Go 1.27 already handles that case, so the library links with `-checklinkname=0`. Size: about 42 MB uncompressed per ABI (WireGuard alone: 3 MB).
+- **One Go library.** Two Go c-shared libraries in one process are not supported (each has its own runtime and signal handlers), so `tunnel/golib` builds a single `libgojni.so`: our wireguard-go JNI glue plus the gobind bindings of each mesh client. gobind (from `golang.org/x/mobile`, pinned in its go.mod) generates the Java classes (`go.Seq`, `com.pathfinder.vpn.tunnel.golib.android.*`) at build time; `go.Seq.setContext` is called once before use. NetBird's Android exec workaround links to an `os` internal with `go:linkname`; Go 1.27 already handles that case, so the library links with `-checklinkname=0`. Size: about 42 MB uncompressed per ABI (WireGuard alone: 3 MB).
 - **Engine.** `tunnel/netbird`: `NetbirdEngine` implements `TunAdapter.ConfigureInterface` by calling `establish()` (the service merges split tunnel, policy and sink DNS as for any engine) and `ProtectSocket` with `protect()`. Route and DNS changes from the netmap call `establish()` again; the service already replaces the tun in place. State and config files live under `noBackupFilesDir/netbird/<profileId>/`; the WireGuard private key in them stays on the device (excluded from backup).
 - **Sign-in.** A setup key (profile secret, provisioning file `netbird.setupKey`, never logged) registers without a browser: the MDM path. Otherwise SSO through `URLOpener` opens the IdP page in `SignInActivity`'s web view or the browser, as SSL VPN SAML does. `management_url` defaults to NetBird's cloud; self-hosted servers set it.
 - **Health.** A mesh has no single server: Connected means management and signal are connected (NetBird's `ConnectionListener`); the handshake check does not apply. Failover groups may mix a mesh profile with classic ones (for example NetBird first, WireGuard to the office as a fallback).

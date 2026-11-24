@@ -6,13 +6,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.pathfinder_vpn"
+    namespace = "com.pathfinder.vpn"
 
     defaultConfig {
-        applicationId = "com.example.pathfinder_vpn"
+        applicationId = "com.pathfinder.vpn"
         // major * 10000 + minor * 100 + patch
-        versionCode = 11801
-        versionName = "1.18.1"
+        versionCode = 11900
+        versionName = "1.19.0"
         // The VPN engines are built for these only; libraries' other ABIs would install but not connect.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

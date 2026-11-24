@@ -95,7 +95,7 @@ Open **Home → Import** to set up access to that folder once:
 
 - **Allow all files access** (recommended). The app watches the folder and picks up new files a few
   seconds after they appear. An MDM can grant this permission in advance (SOTI:
-  `appops set com.example.pathfinder_vpn MANAGE_EXTERNAL_STORAGE allow`).
+  `appops set com.pathfinder.vpn MANAGE_EXTERNAL_STORAGE allow`).
 - **Pick the folder** (no special permission). The app checks it every 15 minutes, at app start,
   and when you open the Import screen or tap **Scan now**.
 

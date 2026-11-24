@@ -4,9 +4,9 @@ plugins {
 }
 
 android {
-    namespace = "com.example.pathfinder_vpn.testdpc"
+    namespace = "com.pathfinder.vpn.testdpc"
     defaultConfig {
-        applicationId = "com.example.pathfinder_vpn.testdpc"
+        applicationId = "com.pathfinder.vpn.testdpc"
         versionCode = 1
         versionName = "1"
     }

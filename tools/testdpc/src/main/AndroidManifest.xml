@@ -21,7 +21,7 @@
             android:exported="true"
             android:permission="android.permission.DUMP">
             <intent-filter>
-                <action android:name="com.example.pathfinder_vpn.testdpc.SET" />
+                <action android:name="com.pathfinder.vpn.testdpc.SET" />
             </intent-filter>
         </receiver>
     </application>

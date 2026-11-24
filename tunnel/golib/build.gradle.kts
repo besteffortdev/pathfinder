@@ -43,7 +43,7 @@ val generateGoBindings = tasks.register<GoBindings>("generateGoBindings") {
         // The WebSocket relay that carries other engines (app/websocket-chaining-plan.md).
         "pathfinder/golib/wsbridge",
     )
-    javaPackage = "com.example.pathfinder_vpn.tunnel.golib"
+    javaPackage = "com.pathfinder.vpn.tunnel.golib"
     javaDir = layout.buildDirectory.dir("generated/gobind/java")
     goDir = layout.buildDirectory.dir("generated/gobind/go")
 }

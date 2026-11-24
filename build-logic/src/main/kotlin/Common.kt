@@ -12,7 +12,7 @@ object Sdk {
     const val MIN = 30
 }
 
-const val ROOT_PACKAGE = "com.example.pathfinder_vpn"
+const val ROOT_PACKAGE = "com.pathfinder.vpn"
 
 val Project.catalog: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")

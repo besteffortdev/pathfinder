@@ -26,7 +26,7 @@ Goal: understand what restarts Cisco AnyConnect after a force stop and whether P
 ## Open questions
 
 1. Nothing documented says Knox rebinds or restarts a force-stopped client. First confirm on a device what restarts AnyConnect: logcat `ActivityManager` "Start proc ... caller=" right after a force stop.
-2. Spike: give `tools/testdpc` the `knoxsdk.jar` and a DEVELOPMENT license key. Call `getGenericVpnPolicy("com.example.pathfinder_vpn", 0)` with a Knox profile. Check that `VPN_BIND_RESULT` is true for us, then force stop and watch for a rebind.
+2. Spike: give `tools/testdpc` the `knoxsdk.jar` and a DEVELOPMENT license key. Call `getGenericVpnPolicy("com.pathfinder.vpn", 0)` with a Knox profile. Check that `VPN_BIND_RESULT` is true for us, then force stop and watch for a rebind.
 3. Does the KSP dropdown ever accept other vendors, or would Samsung add one on request (Knox Partner Program)?
 
 ## Sources

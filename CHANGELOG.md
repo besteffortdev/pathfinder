@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.19.0 (2026-11-23)
+
+### Changed
+- **New application ID: `com.pathfinder.vpn`** (was `com.example.pathfinder_vpn`). Android treats
+  it as a different app: it does not install over 1.18.1 and starts without profiles or settings.
+  Administrators: push the new app, point always-on, managed configuration and any allow lists
+  at `com.pathfinder.vpn`, provision it again, then remove the old app. See
+  [managed configuration](docs/managed-configuration.md). The test DPC is now
+  `com.pathfinder.vpn.testdpc`.
+
+### Fixed
+- **A dead tunnel could be reported as connected.** Right after a new tunnel was set up, the
+  first health check could leave over Wi-Fi or mobile data before Android had applied the new
+  routes, and pass. Seen once: WireGuard showed Connected on mobile data although its server was
+  unreachable, for 28 s. The app now waits until Android reports the new routes (a few tens of
+  milliseconds) before checking, as Mullvad does.
+- Docs: the `firewall_default` managed key was missing from the keys table.
+
+### Added
+- [Known limitations](docs/known-limitations.md): where traffic or DNS can still leave the VPN,
+  measured on a phone, and what has not been tested.
+
 ## 1.18.1 (2026-11-22)
 
 ### Fixed

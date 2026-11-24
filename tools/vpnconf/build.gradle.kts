@@ -10,7 +10,7 @@ dependencies {
 
 tasks.named<Jar>("jar") {
     archiveFileName.set("vpnconf.jar")
-    manifest { attributes["Main-Class"] = "com.example.pathfinder_vpn.tools.vpnconf.MainKt" }
+    manifest { attributes["Main-Class"] = "com.pathfinder.vpn.tools.vpnconf.MainKt" }
     // One self-contained jar: the format code, Kotlin and kotlinx.serialization.
     dependsOn(configurations.runtimeClasspath)
     from({ configurations.runtimeClasspath.get().filter { it.name.endsWith(".jar") }.map { zipTree(it) } })

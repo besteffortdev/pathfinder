@@ -27,7 +27,7 @@ static jstring take_string(JNIEnv *env, char *value)
 	return result;
 }
 
-JNIEXPORT jint JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgTurnOn(JNIEnv *env, jclass c, jint fd, jint mtu, jstring settings)
+JNIEXPORT jint JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgTurnOn(JNIEnv *env, jclass c, jint fd, jint mtu, jstring settings)
 {
 	const char *chars = (*env)->GetStringUTFChars(env, settings, 0);
 	size_t length = (size_t)(*env)->GetStringUTFLength(env, settings);
@@ -36,32 +36,32 @@ JNIEXPORT jint JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNativ
 	return handle;
 }
 
-JNIEXPORT void JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgTurnOff(JNIEnv *env, jclass c, jint handle)
+JNIEXPORT void JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgTurnOff(JNIEnv *env, jclass c, jint handle)
 {
 	wgTurnOff(handle);
 }
 
-JNIEXPORT jint JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgGetSocketV4(JNIEnv *env, jclass c, jint handle)
+JNIEXPORT jint JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgGetSocketV4(JNIEnv *env, jclass c, jint handle)
 {
 	return wgGetSocketV4(handle);
 }
 
-JNIEXPORT jint JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgGetSocketV6(JNIEnv *env, jclass c, jint handle)
+JNIEXPORT jint JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgGetSocketV6(JNIEnv *env, jclass c, jint handle)
 {
 	return wgGetSocketV6(handle);
 }
 
-JNIEXPORT jstring JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgGetConfig(JNIEnv *env, jclass c, jint handle)
+JNIEXPORT jstring JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgGetConfig(JNIEnv *env, jclass c, jint handle)
 {
 	return take_string(env, wgGetConfig(handle));
 }
 
-JNIEXPORT jstring JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgGeneratePrivateKey(JNIEnv *env, jclass c)
+JNIEXPORT jstring JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgGeneratePrivateKey(JNIEnv *env, jclass c)
 {
 	return take_string(env, wgGeneratePrivateKey());
 }
 
-JNIEXPORT jstring JNICALL Java_com_example_pathfinder_1vpn_tunnel_wireguard_WgNative_wgPublicKey(JNIEnv *env, jclass c, jstring private_key)
+JNIEXPORT jstring JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgPublicKey(JNIEnv *env, jclass c, jstring private_key)
 {
 	const char *chars = (*env)->GetStringUTFChars(env, private_key, 0);
 	size_t length = (size_t)(*env)->GetStringUTFLength(env, private_key);

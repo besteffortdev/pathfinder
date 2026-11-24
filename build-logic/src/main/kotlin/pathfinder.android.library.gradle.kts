@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    // :core:database -> com.example.pathfinder_vpn.core.database
+    // :core:database -> com.pathfinder.vpn.core.database
     namespace = ROOT_PACKAGE + path.replace(':', '.')
     compileSdk { version = release(Sdk.COMPILE) }
     defaultConfig {

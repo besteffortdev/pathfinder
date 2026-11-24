@@ -258,7 +258,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_create(JNIEnv* env, jclass, jobject target, jlong now) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_create(JNIEnv* env, jclass, jobject target, jlong now) {
     auto* handle = new Handle();
     Callbacks& cb = handle->callbacks;
     jclass type = env->GetObjectClass(target);
@@ -297,7 +297,7 @@ Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_create(JNIEnv* e
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_delete(JNIEnv* env, jclass, jlong h) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_delete(JNIEnv* env, jclass, jlong h) {
     Handle* handle = handleOf(h);
     if (!handle) return;
     ZT_Node_delete(handle->node);
@@ -306,27 +306,27 @@ Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_delete(JNIEnv* e
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_address(JNIEnv*, jclass, jlong h) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_address(JNIEnv*, jclass, jlong h) {
     return static_cast<jlong>(ZT_Node_address(handleOf(h)->node));
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_join(JNIEnv* env, jclass, jlong h, jlong nwid) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_join(JNIEnv* env, jclass, jlong h, jlong nwid) {
     return ZT_Node_join(handleOf(h)->node, static_cast<uint64_t>(nwid), nullptr, env);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_leave(JNIEnv* env, jclass, jlong h, jlong nwid) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_leave(JNIEnv* env, jclass, jlong h, jlong nwid) {
     return ZT_Node_leave(handleOf(h)->node, static_cast<uint64_t>(nwid), nullptr, env);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_orbit(JNIEnv* env, jclass, jlong h, jlong worldId, jlong seed) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_orbit(JNIEnv* env, jclass, jlong h, jlong worldId, jlong seed) {
     return ZT_Node_orbit(handleOf(h)->node, env, static_cast<uint64_t>(worldId), static_cast<uint64_t>(seed));
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_processWirePacket(
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_processWirePacket(
         JNIEnv* env, jclass, jlong h, jlong now, jbyteArray address, jint port, jbyteArray data, jint length) {
     sockaddr_storage from;
     if (!toSockaddr(env, address, port, &from)) return 0;
@@ -338,7 +338,7 @@ Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_processWirePacke
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_processFrame(
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_processFrame(
         JNIEnv* env, jclass, jlong h, jlong now, jlong nwid, jlong sourceMac, jlong destMac, jint etherType,
         jbyteArray data, jint offset, jint length) {
     jbyte* frame = env->GetByteArrayElements(data, nullptr);
@@ -351,42 +351,42 @@ Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_processFrame(
 }
 
 JNIEXPORT jlong JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_backgroundTasks(JNIEnv* env, jclass, jlong h, jlong now) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_backgroundTasks(JNIEnv* env, jclass, jlong h, jlong now) {
     volatile int64_t deadline = 0;
     ZT_ResultCode rc = ZT_Node_processBackgroundTasks(handleOf(h)->node, env, now, &deadline);
     return deadlineOr(rc, deadline);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_subscribe(JNIEnv* env, jclass, jlong h, jlong nwid, jlong mac, jlong adi) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_subscribe(JNIEnv* env, jclass, jlong h, jlong nwid, jlong mac, jlong adi) {
     return ZT_Node_multicastSubscribe(handleOf(h)->node, env, static_cast<uint64_t>(nwid), static_cast<uint64_t>(mac), static_cast<unsigned long>(adi));
 }
 
 JNIEXPORT jint JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_unsubscribe(JNIEnv*, jclass, jlong h, jlong nwid, jlong mac, jlong adi) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_unsubscribe(JNIEnv*, jclass, jlong h, jlong nwid, jlong mac, jlong adi) {
     return ZT_Node_multicastUnsubscribe(handleOf(h)->node, static_cast<uint64_t>(nwid), static_cast<uint64_t>(mac), static_cast<unsigned long>(adi));
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_addLocalAddress(JNIEnv* env, jclass, jlong h, jbyteArray address, jint port) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_addLocalAddress(JNIEnv* env, jclass, jlong h, jbyteArray address, jint port) {
     sockaddr_storage local;
     if (toSockaddr(env, address, port, &local)) ZT_Node_addLocalInterfaceAddress(handleOf(h)->node, &local);
 }
 
 JNIEXPORT void JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_clearLocalAddresses(JNIEnv*, jclass, jlong h) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_clearLocalAddresses(JNIEnv*, jclass, jlong h) {
     ZT_Node_clearLocalInterfaceAddresses(handleOf(h)->node);
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_online(JNIEnv*, jclass, jlong h) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_online(JNIEnv*, jclass, jlong h) {
     ZT_NodeStatus status = {};
     ZT_Node_status(handleOf(h)->node, &status);
     return status.online ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_example_pathfinder_1vpn_tunnel_zerotier_ZerotierNative_version(JNIEnv* env, jclass) {
+Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_version(JNIEnv* env, jclass) {
     int major = 0, minor = 0, revision = 0;
     ZT_version(&major, &minor, &revision);
     std::string text = std::to_string(major) + "." + std::to_string(minor) + "." + std::to_string(revision);

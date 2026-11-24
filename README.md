@@ -32,6 +32,7 @@ Android 11 (API 30) or later. The app is sideloaded or pushed by an MDM; it is n
 | [WebSocket relay behind a reverse proxy](docs/websocket-relay-reverse-proxy.md) | Server setup for the relay with Caddy or nginx terminating TLS |
 | [Building from source](docs/building.md) | Toolchain, native builds, tests |
 | [Security notes](docs/security.md) | Known VPN client weaknesses, Android limits, bundled library versions |
+| [Known limitations](docs/known-limitations.md) | Where traffic or DNS can still leave the VPN, measured on a phone, and what is untested |
 
 ## Quick start
 

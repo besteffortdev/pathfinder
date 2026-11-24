@@ -4,4 +4,4 @@
 -keepclassmembers class * extends org.infradead.libopenconnect.LibOpenConnect {
     int onOpenWebview(java.lang.String, boolean);
 }
--keep class com.example.pathfinder_vpn.tunnel.openconnect.SsoBridge { native <methods>; }
+-keep class com.pathfinder.vpn.tunnel.openconnect.SsoBridge { native <methods>; }

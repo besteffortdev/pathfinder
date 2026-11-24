@@ -1,10 +1,14 @@
-| `firewall_default` | choice | `user` (default), `block`, `allow` | What happens to traffic no rule matches. `block`: only what an *Allow* rule matches gets through (DNS lookups to the VPN's DNS servers and the app's own connections excepted). `block` and `allow` lock the user's switch. |
 # Managed configuration (MDM)
 
 Pathfinder VPN reads Android **managed configurations** (app restrictions). Any EMM that
 supports them can configure it remotely: SOTI MobiControl, Samsung Knox Manage / Knox Service
 Plugin, Microsoft Intune, VMware Workspace ONE, and others. Changes apply live, without
 restarting the app.
+
+Application ID (package name): `com.pathfinder.vpn`. Versions up to 1.18.1 were
+`com.example.pathfinder_vpn`, which Android treats as a different app: install the new one, point
+always-on, managed configuration and any allow lists at the new ID, provision it again, then remove
+the old app.
 
 Precedence: **managed configuration > provisioning file > user setting**.
 
@@ -47,6 +51,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `dns_blocklist_urls` | string | `https://` URLs, comma or space separated | Blocklists for `local`. |
 | `dns_block_doh` | choice | `user`, `on`, `off` | Locks "Block DNS-over-HTTPS servers": with ad blocking on, well-known DoH servers are blocked by name and by address (HTTPS to them is refused) so apps fall back to DNS the filter sees. |
 | `firewall_rules` | string | JSON array of [firewall rules](provisioning-file.md#firewall-rules) | Evaluated before all other rules; the user can't change them. |
+| `firewall_default` | choice | `user` (default), `block`, `allow` | What happens to traffic no rule matches. `block`: only what an *Allow* rule matches gets through (DNS lookups to the VPN's DNS servers and the app's own connections excepted). `block` and `allow` lock the user's switch. |
 
 The user sees what is in force in **Settings → Managed by your organization**. Values the app
 couldn't use (a bad CIDR, invalid JSON…) are listed there as *Ignored*.
@@ -85,10 +90,10 @@ keys. In that case, use the provisioning folder with a file-sync policy.
 
 ```sh
 adb install tools/testdpc/build/outputs/apk/debug/testdpc-debug.apk
-adb shell dpm set-device-owner com.example.pathfinder_vpn.testdpc/.AdminReceiver
+adb shell dpm set-device-owner com.pathfinder.vpn.testdpc/.AdminReceiver
 # The JSON object replaces the whole configuration; {} clears it.
-adb shell am broadcast -a com.example.pathfinder_vpn.testdpc.SET \
-  -n com.example.pathfinder_vpn.testdpc/.SetRestrictionsReceiver \
+adb shell am broadcast -a com.pathfinder.vpn.testdpc.SET \
+  -n com.pathfinder.vpn.testdpc/.SetRestrictionsReceiver \
   --es json "$(printf '%s' '{"allow_user_disconnect":false,"theme":"dark"}' | base64 -w0)"
 ```
 

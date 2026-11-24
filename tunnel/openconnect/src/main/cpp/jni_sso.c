@@ -11,8 +11,8 @@
  */
 #include "jni.c"
 
-/* Java_<class>_<method> for com.example.pathfinder_vpn.tunnel.openconnect.SsoBridge */
-#define SSO_JNI(name) Java_com_example_pathfinder_1vpn_tunnel_openconnect_SsoBridge_##name
+/* Java_<class>_<method> for com.pathfinder.vpn.tunnel.openconnect.SsoBridge */
+#define SSO_JNI(name) Java_com_pathfinder_vpn_tunnel_openconnect_SsoBridge_##name
 
 /* Calls Client.onOpenWebview(uri, external) on the object that owns the context. */
 static int open_page_cb(struct openconnect_info *vpninfo, const char *uri, void *privdata, jboolean external)
