@@ -89,6 +89,46 @@ fails its first check and the group moves on. Mullvad uses the same wait (Graphe
 After an interface is replaced in place, `dumpsys` (and some system screens) can keep the old
 session name, such as "Reconnecting (traffic blocked)".
 
+## Android-level leaks the app can't fix
+
+These are flaws in Android itself. Pathfinder VPN can't prevent them; they are listed so the risk
+is known. Both were checked on the S23 (Android 17, patch 2026-10-05).
+
+### 9. Private DNS (DNS-over-TLS) leaks to its provider under lockdown
+
+With Android's **Private DNS** set to a provider hostname (**Settings → Network → Private DNS**),
+the system resolver speaks DNS-over-TLS (port 853) to that fixed provider for every app's lookups.
+Measured with Private DNS set to Cloudflare (`one.one.one.one`):
+
+- **Healthy tunnel: no leak.** Every app lookup and the DoT itself went through the tunnel; only
+  the app's own encrypted WireGuard packets and a small system connectivity check were on Wi-Fi.
+- **Reconnect, kill switch and lockdown both off:** the resolver's DoT leaked to the underlying
+  network like all other traffic — this is flaw 2, not specific to Private DNS.
+- **Reconnect, under lockdown: the resolver still leaks.** Ordinary apps were blocked (no app
+  traffic escaped), but the resolver (a system uid, which lockdown exempts) re-opened its DoT
+  connection to the configured provider on Wi-Fi and mobile data while the tunnel was rebuilding:
+  about 42 KB over one Wi-Fi↔mobile cycle. This is flaw 3 amplified: a persistent TLS connection
+  to a fixed external resolver, larger and more revealing than the stray UDP/53 packets plain DNS
+  leaks, and it tells that provider your real IP and the names you resolve.
+
+No app can stop it: the resolver runs as a system uid outside the VPN's per-app rules. To avoid
+it, set **Private DNS** to **Off** (the tunnel's own DNS is then used), or to the VPN resolver's
+own DoT hostname if it has one.
+
+### 10. QUIC connection-close VPN bypass (CVE-2026-45182)
+
+A system-process code path ("close QUIC connection", the "Tiny UDP Cannon") lets an ordinary app
+have `system_server` send a small UDP payload to an address of its choosing on the physical
+network, outside the VPN, even with **Block connections without VPN** on — because system uids are
+exempt from the VPN's routing rules. It reveals the device's real IP to a chosen server. Reported
+on Android 16, [closed by Google as won't-fix](https://cyberinsider.com/grapheneos-fixes-android-vpn-leak-google-refused-to-patch/),
+patched in GrapheneOS.
+
+On the S23, `adb shell dumpsys connectivity | grep "Close QUIC"` reads `Close QUIC connection:
+true`, so the code path is active and the device is exposed. (We confirmed the flag state only; we
+did not run the proof-of-concept.) No app-side mitigation exists. A user can pin the flag off with
+`adb shell device_config put tethering close_quic_connection -1` then reboot, or run GrapheneOS.
+
 ## What has not been tested
 
 Untested on a real phone or server so far:

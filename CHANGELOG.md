@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.19.1 (2026-11-23)
+
+### Changed
+- **[Known limitations](docs/known-limitations.md): two Android-level leaks the app can't fix,**
+  measured on a phone.
+  - **Private DNS (DNS-over-TLS) under lockdown.** When Android's Private DNS points at a provider
+    hostname, the system resolver keeps a DoT connection to that fixed provider. With a healthy
+    tunnel it stays inside the VPN, but while the tunnel rebuilds under lockdown the resolver
+    re-opens it on Wi-Fi or mobile data (a system uid, which lockdown exempts), telling that
+    provider your real IP and the names you look up. Set Private DNS to Off, or to the VPN
+    resolver's own hostname, to avoid it.
+  - **QUIC connection-close VPN bypass (CVE-2026-45182).** A system-process path lets an app send
+    a packet outside the VPN even under lockdown; Google closed it as won't-fix, GrapheneOS
+    patched it. The page explains how to check and mitigate it.
+
 ## 1.19.0 (2026-11-23)
 
 ### Changed
