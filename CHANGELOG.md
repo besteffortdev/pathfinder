@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.1 (2026-11-24)
+
+### Changed
+- **Provider logos.** In Add profile → WireGuard, the **Get servers from a Mullvad account** and
+  **Get servers from a Proton VPN account** buttons show the Mullvad and Proton VPN logos.
+
 ## 1.21.0 (2026-11-24)
 
 ### Added

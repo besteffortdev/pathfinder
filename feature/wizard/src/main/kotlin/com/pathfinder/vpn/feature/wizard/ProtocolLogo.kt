@@ -43,3 +43,15 @@ internal fun ProtocolLogo(protocol: Protocol, enabled: Boolean = true) {
         if (logo != null) Image(painterResource(logo), contentDescription = null, modifier = Modifier.padding(4.dp).size(24.dp))
     }
 }
+
+/** The provider's logo on the same white disc, sized for a button's start. */
+@Composable
+internal fun ProviderLogo(provider: ServerProvider) {
+    val logo = when (provider) {
+        ServerProvider.MULLVAD -> R.drawable.logo_mullvad
+        ServerProvider.PROTON -> R.drawable.logo_proton_vpn
+    }
+    Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+        Image(painterResource(logo), contentDescription = null, modifier = Modifier.size(20.dp))
+    }
+}

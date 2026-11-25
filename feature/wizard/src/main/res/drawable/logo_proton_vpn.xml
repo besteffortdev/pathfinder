@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Proton VPN badge from proton.me (static/logos/vpn/vpn-badge.svg) without its white tile; the
+     elliptical radial gradient is approximated by a circle. Proton VPN is a trademark of Proton AG;
+     brand assets per proton.me/media/kit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="-6" android:translateY="-6">
+        <path
+            android:fillType="evenOdd"
+            android:pathData="M15.837,26.746c0.836,1.503 2.983,1.585 3.932,0.15l8.852,-13.385c0.938,-1.42 0.04,-3.322 -1.66,-3.516L9.565,8.015c-1.855,-0.21 -3.176,1.745 -2.273,3.367l0.07,0.127 7.763,5.32 -0.094,8.461 0.807,1.456Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="26.894" android:startY="26.745"
+                    android:endX="12.738" android:endY="2.333">
+                    <item android:offset="0.066" android:color="#FF8EFFEE" />
+                    <item android:offset="0.45" android:color="#FFC9C7FF" />
+                    <item android:offset="1" android:color="#FF7341FF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:pathData="M16.335,25.344l0.786,-1.171 5.967,-9.014a1.265,1.265 0,0 0,-0.92 -1.953l-14.809,-1.7 7.671,13.79a0.769,0.769 0,0 0,1.305 0.048Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial"
+                    android:centerX="16.356" android:centerY="5.192"
+                    android:gradientRadius="25">
+                    <item android:offset="0.403" android:color="#FF6D4AFF" />
+                    <item android:offset="0.994" android:color="#FF00F0C3" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

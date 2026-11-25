@@ -286,10 +286,19 @@ private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> U
     Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_import_a_conf_file)) }
     Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_scan_a_qr_code)) }
     onProvider?.let { open ->
-        OutlinedButton(onClick = { open(ServerProvider.MULLVAD) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_mullvad_source)) }
-        OutlinedButton(onClick = { open(ServerProvider.PROTON) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_proton_source)) }
+        ProviderButton(ServerProvider.MULLVAD, R.string.wizard_mullvad_source, open)
+        ProviderButton(ServerProvider.PROTON, R.string.wizard_proton_source, open)
     }
     OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_enter_it_manually)) }
+}
+
+@Composable
+private fun ProviderButton(provider: ServerProvider, @androidx.annotation.StringRes label: Int, open: (ServerProvider) -> Unit) {
+    OutlinedButton(onClick = { open(provider) }, modifier = Modifier.fillMaxWidth()) {
+        ProviderLogo(provider)
+        Spacer(Modifier.width(12.dp))
+        Text(stringResource(label))
+    }
 }
 
 @Composable
