@@ -25,6 +25,17 @@ is running and your organization allows switching; otherwise tap it on Home to s
   - Address(es) of this device in the tunnel, e.g. `10.8.0.2/32`, and optional DNS servers.
   - *Server*: its public key, endpoint (`host:port`), allowed IPs (`0.0.0.0/0, ::/0` to send
     everything through the VPN), optional pre-shared key and keepalive (25 s helps behind NAT).
+- **Get servers from a Mullvad account**: Mullvad's server list loads at once. Enter your
+  16-digit account number, then tick servers: a country's or a city's box ticks all its servers,
+  tapping the rest of the row opens it, and the search field finds a country, city or server name
+  (e.g. `se-got`). **Import selected** makes one WireGuard key for this phone, adds it to your
+  account as a device (Mullvad allows five) and creates one profile per server, named like
+  "Gothenburg (se-got-wg-001)", with Mullvad's DNS (10.64.0.1) and everything through the VPN.
+  Up to 100 servers per import. Importing again reuses the key of the Mullvad profiles already on
+  the phone, so the phone stays one device on your account. The account number is not stored. If
+  Mullvad refuses (for example because the account already has five devices), its answer is shown;
+  remove a device at mullvad.net and try again. Put several of them in a failover group with
+  *Fastest server first* to connect to the quickest one.
 
 ### OpenVPN
 
@@ -163,8 +174,10 @@ Each row on Home has a **⋮** menu. Options depend on the profile:
 Profiles set by your organization show **managed** and can't be edited, cloned, disabled or
 deleted. Profiles from a provisioning file show **provisioned**.
 
-Editing a WireGuard profile with several peers lets you rename it or import a new file, but
-not use the manual form, which holds one peer.
+When editing, **Back** returns to Home without saving. To load a new file or QR code into a
+WireGuard, OpenVPN or IKEv2 profile instead, tap **Replace the configuration**. Editing a
+WireGuard profile with several peers lets you rename it or replace its configuration, but not
+use the manual form, which holds one peer.
 
 ### Several profiles at once
 

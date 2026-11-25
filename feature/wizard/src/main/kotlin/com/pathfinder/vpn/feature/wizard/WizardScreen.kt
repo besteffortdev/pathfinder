@@ -121,7 +121,16 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
             )
         },
     ) { padding ->
-        Column(
+        if (state.step == WizardStep.MULLVAD) {
+            MullvadStep(
+                picker = state.mullvad,
+                error = state.error,
+                onChange = viewModel::updateMullvad,
+                onRetry = viewModel::loadMullvadRelays,
+                onImport = viewModel::importMullvad,
+                modifier = Modifier.padding(padding),
+            )
+        } else Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
@@ -148,6 +157,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                         onFile = { filePicker.launch(arrayOf("*/*")) },
                         onScan = { scanner.launch(scanOptions()) },
                         onManual = viewModel::openManual,
+                        // It adds profiles; an edit replaces one.
+                        onMullvad = (viewModel::openMullvad).takeIf { state.editing == null },
                     )
                 }
                 WizardStep.MANUAL -> if (state.mesh.mesh.protocol == state.protocol) {
@@ -193,6 +204,13 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                     }
                     NameStep(state, canConnectNow, viewModel)
                 }
+                WizardStep.MULLVAD -> Unit
+            }
+            // Back leaves an edit, so the file choice has its own way in.
+            if (state.ready && state.editing != null && state.step == state.editStart && !state.protocol.formOnly) {
+                TextButton(onClick = viewModel::replaceConfiguration, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.wizard_replace_configuration))
+                }
             }
         }
     }
@@ -209,6 +227,7 @@ private fun WizardStep.title(protocol: Protocol) = when (this) {
     WizardStep.SOURCE -> protocol.label()
     WizardStep.MANUAL -> appString(R.string.wizard_settings, protocol.label())
     WizardStep.NAME -> appString(R.string.wizard_name_the_profile)
+    WizardStep.MULLVAD -> "Mullvad"
 }
 
 @Composable
@@ -266,10 +285,11 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> Unit) {
+private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> Unit, onMullvad: (() -> Unit)?) {
     Text(stringResource(R.string.wizard_where_is_the_configuration))
     Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_import_a_conf_file)) }
     Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_scan_a_qr_code)) }
+    onMullvad?.let { OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_mullvad_source)) } }
     OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_enter_it_manually)) }
 }
 

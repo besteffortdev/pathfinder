@@ -172,4 +172,29 @@
     <string name="wizard_zt_network_id_format">The network ID must be 16 hex digits, e.g. 8056c2e21c000001</string>
     <string name="wizard_zt_planet_format">The planet must be a Base64 planet file</string>
     <string name="wizard_zt_moon_format">A moon must be a world ID (10 or 16 hex digits), optionally followed by :seed</string>
+    <string name="wizard_replace_configuration">Replace the configuration</string>
+    <string name="wizard_mullvad_source">Get servers from a Mullvad account</string>
+    <string name="wizard_mullvad_intro">Enter your Mullvad account number and tick servers: by country, by city or one by one. The app makes one key for this phone, adds it to your account as a device and creates a profile for each server. The account number is not kept.</string>
+    <string name="wizard_mullvad_account_number">Account number</string>
+    <string name="wizard_mullvad_loading">Loading Mullvad\'s servers…</string>
+    <string name="wizard_mullvad_load_failed">Could not load Mullvad\'s servers: %1$s</string>
+    <string name="wizard_mullvad_retry">Try again</string>
+    <string name="wizard_mullvad_search">Search a country, city or server</string>
+    <string name="wizard_mullvad_no_match">No server matches.</string>
+    <plurals name="wizard_mullvad_servers">
+        <item quantity="one">%1$d server</item>
+        <item quantity="other">%1$d servers</item>
+    </plurals>
+    <string name="wizard_mullvad_count">%1$d of %2$d</string>
+    <string name="wizard_mullvad_select">Select all of %1$s</string>
+    <string name="wizard_mullvad_expanded">Expanded</string>
+    <string name="wizard_mullvad_collapsed">Collapsed</string>
+    <string name="wizard_mullvad_clear">Clear</string>
+    <string name="wizard_mullvad_import">Import selected (%1$d)</string>
+    <string name="wizard_mullvad_bad_account">A Mullvad account number has 16 digits</string>
+    <string name="wizard_mullvad_none_selected">Tick at least one server</string>
+    <string name="wizard_mullvad_too_many">Too many servers: the limit per import is %1$d</string>
+    <string name="wizard_mullvad_refused">Mullvad refused: %1$s</string>
+    <string name="wizard_mullvad_failed">Could not import from Mullvad: %1$s</string>
+    <string name="wizard_mullvad_empty_answer">empty answer</string>
 </resources>

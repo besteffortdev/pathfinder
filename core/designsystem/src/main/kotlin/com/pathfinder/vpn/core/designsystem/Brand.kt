@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -151,6 +152,20 @@ object PathfinderIcons {
                     arcTo(2f, 2f, 0f, isMoreThanHalf = true, isPositiveArc = true, x1 = 12f, y1 = y - 2f)
                     close()
                 }
+            }
+        }.build()
+    }
+
+    /** A chevron pointing down: a row that opens; rotate it 180° while open. */
+    val ExpandMore: ImageVector by lazy {
+        ImageVector.Builder("ExpandMore", 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f)
             }
         }.build()
     }

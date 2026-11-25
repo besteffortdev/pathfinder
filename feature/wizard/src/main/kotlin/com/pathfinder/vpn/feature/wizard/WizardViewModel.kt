@@ -23,6 +23,7 @@ import com.pathfinder.vpn.core.database.ProfileRepository
 import com.pathfinder.vpn.core.datastore.SettingsRepository
 import com.pathfinder.vpn.core.model.ConnectTarget
 import com.pathfinder.vpn.core.model.joinKeyRef
+import com.pathfinder.vpn.core.model.nameKey
 import com.pathfinder.vpn.core.model.nameOwner
 import com.pathfinder.vpn.core.model.ManagedPolicy
 import com.pathfinder.vpn.core.model.NetworkOptions
@@ -57,7 +58,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class WizardStep { PROTOCOL, SOURCE, MANUAL, NAME }
+enum class WizardStep { PROTOCOL, SOURCE, MANUAL, NAME, MULLVAD }
 
 /** The manual form is one interface and one peer; files and QR codes may carry more peers. */
 data class ManualForm(
@@ -100,6 +101,7 @@ data class WizardUiState(
     val sslVpn: SslVpnForm = SslVpnForm(),
     val zerotier: ZerotierForm = ZerotierForm(),
     val mesh: MeshForm = MeshForm(),
+    val mullvad: MullvadPicker = MullvadPicker(),
     val meshSignIn: MeshSignInState = MeshSignInState.Idle,
     val name: String = "",
     val connectAfterSave: Boolean = false,
@@ -108,6 +110,8 @@ data class WizardUiState(
     val saved: Saved? = null,
     /** The profile being edited; null when adding one. */
     val editing: Profile? = null,
+    /** The step an edit opens on: Back there leaves the wizard. */
+    val editStart: WizardStep? = null,
     /** False while the edited profile loads, and for good if it cannot be (see [error]). */
     val ready: Boolean = true,
 ) {
@@ -160,7 +164,7 @@ class WizardViewModel @Inject constructor(
                 when {
                     profile == null -> uiState.copy(error = appString(R.string.wizard_this_profile_no_longer_exists))
                     profile.locked -> uiState.copy(error = appString(R.string.wizard_your_organization_manages_this_profile_so))
-                    else -> editState(profile)
+                    else -> editState(profile).let { it.copy(editStart = it.step) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -253,7 +257,7 @@ class WizardViewModel @Inject constructor(
 
     /** False when already on the first step: the caller leaves the wizard. */
     fun back(): Boolean {
-        if (uiState.saving) return true
+        if (uiState.saving || uiState.mullvad.importing) return true
         if (uiState.step == WizardStep.MANUAL && Mesh.of(uiState.protocol) != null) {
             if (uiState.meshSignIn is MeshSignInState.Waiting) {
                 cancelMeshSignIn()
@@ -264,21 +268,36 @@ class WizardViewModel @Inject constructor(
                 return true
             }
         }
-        // Editing never goes back to choosing the protocol.
-        if (uiState.editing != null && (uiState.step == WizardStep.SOURCE || !uiState.ready)) return false
-        if (uiState.editing != null && uiState.step == WizardStep.MANUAL && uiState.protocol.formOnly) return false
+        // Editing: Back on the step the edit opened on returns to Home; the file choice
+        // ("Replace the configuration") goes back to that step.
+        if (uiState.editing != null) {
+            val start = uiState.editStart
+            if (!uiState.ready || start == null || uiState.step == start) return false
+            if (uiState.step == WizardStep.SOURCE) {
+                uiState = uiState.copy(step = start, error = null)
+                return true
+            }
+        }
         val previous = when (uiState.step) {
             WizardStep.PROTOCOL -> return false
             WizardStep.SOURCE -> WizardStep.PROTOCOL
             WizardStep.MANUAL -> if (uiState.protocol.formOnly) WizardStep.PROTOCOL else WizardStep.SOURCE
+            WizardStep.MULLVAD -> WizardStep.SOURCE
             WizardStep.NAME -> when {
                 uiState.protocol == Protocol.IKEV2 || uiState.protocol.formOnly -> WizardStep.MANUAL
                 confFromManual && uiState.protocol == Protocol.WIREGUARD -> WizardStep.MANUAL
                 else -> WizardStep.SOURCE
             }
         }
+        // Editing never goes back to choosing the protocol.
+        if (uiState.editing != null && previous == WizardStep.PROTOCOL) return false
         uiState = uiState.copy(step = previous, error = null)
         return true
+    }
+
+    /** Editing: a new file, QR code or form instead of the loaded configuration. */
+    fun replaceConfiguration() {
+        if (uiState.editing != null && !uiState.protocol.formOnly) uiState = uiState.copy(step = WizardStep.SOURCE, error = null)
     }
 
     fun pickProtocol(protocol: Protocol) {
@@ -413,6 +432,101 @@ class WizardViewModel @Inject constructor(
             return
         }
         uiState = uiState.copy(step = WizardStep.NAME, name = uiState.name.ifBlank { form.suggestedName }, error = null)
+    }
+
+    /** Mullvad account: the relay list loads right away, the account number is only needed to import. */
+    fun openMullvad() {
+        uiState = uiState.copy(step = WizardStep.MULLVAD, error = null)
+        if (uiState.mullvad.countries.isEmpty() && !uiState.mullvad.loading) loadMullvadRelays()
+    }
+
+    fun loadMullvadRelays() {
+        uiState = uiState.copy(mullvad = uiState.mullvad.copy(loading = true, loadError = null))
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { Mullvad.fetchRelays() } }
+            val picker = uiState.mullvad
+            uiState = uiState.copy(
+                mullvad = result.fold(
+                    onSuccess = { picker.copy(loading = false, countries = it) },
+                    onFailure = { picker.copy(loading = false, loadError = appString(R.string.wizard_mullvad_load_failed, it.message ?: it.javaClass.simpleName)) },
+                ),
+            )
+        }
+    }
+
+    fun updateMullvad(transform: (MullvadPicker) -> MullvadPicker) {
+        uiState = uiState.copy(mullvad = transform(uiState.mullvad))
+    }
+
+    /**
+     * One key for all the chosen servers (Mullvad counts devices, not servers), registered with
+     * the account, then a profile per server. The key of servers imported before is used again, so
+     * a phone takes one device slot however often it imports. The account number is not kept.
+     */
+    fun importMullvad() {
+        val picker = uiState.mullvad
+        if (picker.importing) return
+        val account = Mullvad.accountNumber(picker.account)
+        val chosen = picker.chosen
+        val problem = when {
+            account == null -> appString(R.string.wizard_mullvad_bad_account)
+            chosen.isEmpty() -> appString(R.string.wizard_mullvad_none_selected)
+            chosen.size > Mullvad.MAX_IMPORT -> appString(R.string.wizard_mullvad_too_many, Mullvad.MAX_IMPORT)
+            !policy.value.allowUserProfiles || !policy.value.allows(Protocol.WIREGUARD) -> appString(R.string.wizard_org_no_adding)
+            else -> null
+        }
+        if (problem != null || account == null) {
+            uiState = uiState.copy(error = problem)
+            return
+        }
+        uiState = uiState.copy(mullvad = picker.copy(importing = true), error = null)
+        viewModelScope.launch {
+            try {
+                val reused = reusableMullvadKey(picker.countries)
+                val (privateKey, addresses) = withContext(Dispatchers.IO) { registerMullvad(account, reused) }
+                val taken = (profiles.observeAll().first().map { it.name } + groups.observeAll().first().map { it.name })
+                    .mapTo(HashSet(), ::nameKey)
+                val created = chosen.map { (city, relay) ->
+                    val conf = WireGuardConfParser.parse(Mullvad.conf(relay, privateKey, addresses)).getOrThrow()
+                    conf.toProfile(Mullvad.profileName(city, relay, taken))
+                }
+                created.forEach { profiles.upsert(it) }
+                // As for a single new profile: the default only while nothing runs and switching is allowed.
+                if (connectionManager.state.value.isIdle() && policy.value.allowProfileSwitch) {
+                    settings.setDefaultTarget(ConnectTarget.Single(created.first().id))
+                }
+                uiState = uiState.copy(saved = WizardUiState.Saved(created.first().id, connect = false))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = if (e is MullvadRefused) appString(R.string.wizard_mullvad_refused, e.message)
+                else appString(R.string.wizard_mullvad_failed, e.message ?: e.javaClass.simpleName)
+                uiState = uiState.copy(mullvad = uiState.mullvad.copy(importing = false), error = message)
+            }
+        }
+    }
+
+    /** The private key of a user profile for one of Mullvad's servers, if there is one. */
+    private suspend fun reusableMullvadKey(countries: List<MullvadCountry>): String? {
+        val relayKeys = countries.flatMapTo(HashSet()) { country -> country.relays.map { it.publicKey } }
+        return profiles.observeAll().first().asSequence()
+            .filter { it.source == ProfileSource.USER }
+            .mapNotNull { it.settings as? ProtocolSettings.WireGuard }
+            .filter { s -> s.peers.any { it.publicKey in relayKeys } }
+            .firstNotNullOfOrNull { secrets.get(it.privateKeyRef) }
+    }
+
+    /** Blocking. The reused key may be another account's: then a new one. */
+    private fun registerMullvad(account: String, reused: String?): Pair<String, List<String>> {
+        reused?.let(keys::publicKey)?.let { publicKey ->
+            try {
+                return reused to Mullvad.register(account, publicKey)
+            } catch (_: MullvadRefused) {
+            }
+        }
+        val privateKey = keys.generatePrivateKey()
+        val publicKey = keys.publicKey(privateKey) ?: error("no public key")
+        return privateKey to Mullvad.register(account, publicKey)
     }
 
     fun openManual() {
@@ -689,7 +803,7 @@ private fun TunnelState.isIdle() = this is TunnelState.Disconnected || this is T
 private val SUPPORTED = setOf(Protocol.WIREGUARD, Protocol.OPENVPN, Protocol.IKEV2, Protocol.SSL_VPN, Protocol.NETBIRD, Protocol.TAILSCALE, Protocol.ZEROTIER)
 
 /** No profile file to import: the wizard goes straight to the form. */
-private val Protocol.formOnly get() = this == Protocol.SSL_VPN || this == Protocol.ZEROTIER || Mesh.of(this) != null
+internal val Protocol.formOnly get() = this == Protocol.SSL_VPN || this == Protocol.ZEROTIER || Mesh.of(this) != null
 
 /** PEM text and subject of the first certificate in a PEM or DER file. */
 private fun toPem(bytes: ByteArray): Pair<String, String> {

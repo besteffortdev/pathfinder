@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.20.0 (2026-11-24)
+
+### Added
+- **Mullvad servers from your account.** Add profile → WireGuard → **Get servers from a Mullvad
+  account**: Mullvad's server list loads, you enter your account number and tick servers by
+  country, by city or one by one (a search finds a country, city or server name). **Import
+  selected** creates one WireGuard profile per server, named like "Gothenburg (se-got-wg-001)",
+  with Mullvad's DNS. The phone uses one key, registered as one device on your account; importing
+  again reuses it, so the phone never takes more than one device slot. Up to 100 servers per
+  import; the account number is not stored. If Mullvad refuses (for example five devices
+  already), its answer is shown. See [creating profiles](docs/creating-profiles.md#wireguard).
+
+### Changed
+- **Back leaves the profile editor.** While editing a profile, Back now returns to Home instead of
+  the "Where is the configuration?" page. To load a new file or QR code into a WireGuard, OpenVPN
+  or IKEv2 profile, tap **Replace the configuration** at the bottom of the editor.
+
 ## 1.19.1 (2026-11-23)
 
 ### Changed
