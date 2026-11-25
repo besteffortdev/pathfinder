@@ -13,4 +13,6 @@ dependencies {
     implementation(project(":tunnel:orchestrator"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.zxing.embedded)
+    implementation(libs.tink) // Ed25519 (Proton); the APK gets tink-android
+    implementation(libs.jbcrypt) // Proton SRP password hash
 }

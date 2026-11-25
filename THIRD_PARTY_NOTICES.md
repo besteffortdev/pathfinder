@@ -39,7 +39,8 @@ contains GPLv2-only code (OpenVPN). Bundled third-party code:
 | Space Grotesk (variable) | Display and title font (`core/designsystem/src/main/res/font/space_grotesk.ttf`) | OFL-1.1 | https://github.com/floriankarsten/space-grotesk via google/fonts; license in `core/designsystem/licenses/OFL-SpaceGrotesk.txt` |
 | Inter (variable) | Body and label font (`core/designsystem/src/main/res/font/inter.ttf`) | OFL-1.1 | https://github.com/rsms/inter via google/fonts; license in `core/designsystem/licenses/OFL-Inter.txt` |
 | ZXing Android Embedded | QR code scanning | Apache-2.0 | `com.journeyapps:zxing-android-embedded` (Maven) |
-| Tink (`com.google.crypto.tink:tink-android`; `tink` in `tools/vpnconf`) | HPKE for files encrypted for an organization key | Apache-2.0 | Maven |
+| Tink (`com.google.crypto.tink:tink-android`; `tink` in `tools/vpnconf`) | HPKE for files encrypted for an organization key; Ed25519 for Proton VPN sign-in and WireGuard keys | Apache-2.0 | Maven |
+| jBCrypt (`org.mindrot:jbcrypt`) | bcrypt for the Proton VPN sign-in (SRP password hash) | ISC | Maven |
 | AndroidX, Kotlin, kotlinx, Dagger/Hilt | App framework | Apache-2.0 | Maven |
 
 Not used: ics-openvpn's OpenVPN 3 core (AGPL-3.0, not compatible with GPLv2-only code), its

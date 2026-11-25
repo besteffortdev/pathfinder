@@ -40,7 +40,7 @@ class MullvadTest {
     fun `the relay list keeps countries and cities with servers`() {
         assertEquals(listOf("al", "se"), countries.map { it.code })
         assertEquals(listOf("Gothenburg", "Malmö"), countries[1].cities.map { it.name })
-        assertEquals(MullvadRelay("al-tia-wg-001", "45.142.26.2", key), countries[0].cities[0].relays[0])
+        assertEquals(ServerRelay("al-tia-wg-001", "45.142.26.2", key), countries[0].cities[0].relays[0])
     }
 
     @Test
@@ -73,42 +73,42 @@ class MullvadTest {
     fun `profile names avoid taken ones`() {
         val city = countries[1].cities[0]
         val taken = mutableSetOf("gothenburg (se-got-wg-001)")
-        assertEquals("Gothenburg (se-got-wg-001) 2", Mullvad.profileName(city, city.relays[0], taken))
-        assertEquals("Gothenburg (se-got-wg-001) 3", Mullvad.profileName(city, city.relays[0], taken))
+        assertEquals("Gothenburg (se-got-wg-001) 2", ServerPicker.profileName(city, city.relays[0], taken))
+        assertEquals("Gothenburg (se-got-wg-001) 3", ServerPicker.profileName(city, city.relays[0], taken))
     }
 
     @Test
     fun `a country box ticks all its servers, then unticks them`() {
-        var picker = MullvadPicker(countries = countries)
+        var picker = ServerPicker(countries = countries)
         val sweden = countries[1]
         picker = picker.toggle(sweden.cities[0].relays)
         val rows = picker.toggleExpanded("se").rows()
-        val country = rows.filterIsInstance<MullvadPicker.Row.Country>().single { it.country.code == "se" }
+        val country = rows.filterIsInstance<ServerPicker.Row.Country>().single { it.country.code == "se" }
         assertEquals(Selection.SOME, country.selection)
         assertEquals(2, country.chosen)
-        assertEquals(Selection.ALL, rows.filterIsInstance<MullvadPicker.Row.City>().first().selection)
+        assertEquals(Selection.ALL, rows.filterIsInstance<ServerPicker.Row.City>().first().selection)
         // Cities show only once the country is open; servers only once the city is.
-        assertTrue(rows.none { it is MullvadPicker.Row.Relay })
+        assertTrue(rows.none { it is ServerPicker.Row.Relay })
 
         picker = picker.toggle(sweden.relays)
-        assertEquals(listOf("se-got-wg-001", "se-got-wg-002", "se-mma-wg-001"), picker.chosen.map { it.second.hostname })
+        assertEquals(listOf("se-got-wg-001", "se-got-wg-002", "se-mma-wg-001"), picker.chosen.map { it.second.name })
         assertEquals(listOf("Gothenburg", "Gothenburg", "Malmö"), picker.chosen.map { it.first.name })
         assertEquals(emptySet<String>(), picker.toggle(sweden.relays).selected)
     }
 
     @Test
     fun `a search cuts the tree to its matches and opens it`() {
-        val byCity = MullvadPicker(countries = countries, query = "malm").rows()
+        val byCity = ServerPicker(countries = countries, query = "malm").rows()
         assertEquals(listOf("c:se", "t:se-mma", "r:se-mma-wg-001"), byCity.map { it.tag() })
-        val byHost = MullvadPicker(countries = countries, query = "got-wg-002").rows()
+        val byHost = ServerPicker(countries = countries, query = "got-wg-002").rows()
         assertEquals(listOf("c:se", "t:se-got", "r:se-got-wg-002"), byHost.map { it.tag() })
-        val byCountry = MullvadPicker(countries = countries, query = "alban").rows()
+        val byCountry = ServerPicker(countries = countries, query = "alban").rows()
         assertEquals(3, byCountry.size)
     }
 
-    private fun MullvadPicker.Row.tag() = when (this) {
-        is MullvadPicker.Row.Country -> "c:$key"
-        is MullvadPicker.Row.City -> "t:$key"
-        is MullvadPicker.Row.Relay -> "r:$key"
+    private fun ServerPicker.Row.tag() = when (this) {
+        is ServerPicker.Row.Country -> "c:$key"
+        is ServerPicker.Row.City -> "t:$key"
+        is ServerPicker.Row.Relay -> "r:$key"
     }
 }

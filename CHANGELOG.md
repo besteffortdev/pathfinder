@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.21.0 (2026-11-24)
+
+### Added
+- **Proton VPN servers from your account.** Add profile → WireGuard → **Get servers from a Proton
+  VPN account**: sign in with your Proton email or username and password (then your authenticator
+  code if two-factor authentication is on; Proton's CAPTCHA page appears if it asks for one),
+  choose NetShield (off, malware, or malware, ads and trackers) and tick servers by country, city
+  or one by one, as for Mullvad. Only online servers your plan includes are listed, with Secure
+  Core, P2P, Tor, Streaming and Free servers marked. **Import selected** asks Proton for one
+  WireGuard certificate for this phone ("Pathfinder VPN" and the date at account.protonvpn.com,
+  where you can revoke it) and creates one profile per server, named like "Montreal (CA#42)".
+  The certificate is valid for a year; import again after that. The password is never stored and
+  the app signs out after the import. If signing in fails, "Connection failed" shows with
+  Proton's message in a card you swipe away. The app identifies itself to Proton as an unofficial
+  third-party app, as Proton asks. See [creating profiles](docs/creating-profiles.md#wireguard).
+
 ## 1.20.0 (2026-11-24)
 
 ### Added

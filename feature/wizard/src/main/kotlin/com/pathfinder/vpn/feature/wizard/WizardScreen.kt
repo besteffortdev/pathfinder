@@ -116,20 +116,13 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
     Scaffold(
         topBar = {
             PathfinderTopBar(
-                title = { Text(if (state.editing != null) stringResource(R.string.wizard_edit, state.editing.name) else state.step.title(state.protocol), maxLines = 1) },
+                title = { Text(if (state.editing != null) stringResource(R.string.wizard_edit, state.editing.name) else state.step.title(state.protocol, state.provider), maxLines = 1) },
                 navigationIcon = { TextButton(onClick = goBack) { Text(stringResource(R.string.wizard_back)) } },
             )
         },
     ) { padding ->
-        if (state.step == WizardStep.MULLVAD) {
-            MullvadStep(
-                picker = state.mullvad,
-                error = state.error,
-                onChange = viewModel::updateMullvad,
-                onRetry = viewModel::loadMullvadRelays,
-                onImport = viewModel::importMullvad,
-                modifier = Modifier.padding(padding),
-            )
+        if (state.step == WizardStep.PROVIDER) {
+            ServerImportStep(state, viewModel, Modifier.padding(padding))
         } else Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -157,8 +150,8 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                         onFile = { filePicker.launch(arrayOf("*/*")) },
                         onScan = { scanner.launch(scanOptions()) },
                         onManual = viewModel::openManual,
-                        // It adds profiles; an edit replaces one.
-                        onMullvad = (viewModel::openMullvad).takeIf { state.editing == null },
+                        // They add profiles; an edit replaces one.
+                        onProvider = (viewModel::openProvider).takeIf { state.editing == null },
                     )
                 }
                 WizardStep.MANUAL -> if (state.mesh.mesh.protocol == state.protocol) {
@@ -204,7 +197,7 @@ fun WizardScreen(onDone: () -> Unit, viewModel: WizardViewModel = hiltViewModel(
                     }
                     NameStep(state, canConnectNow, viewModel)
                 }
-                WizardStep.MULLVAD -> Unit
+                WizardStep.PROVIDER -> Unit
             }
             // Back leaves an edit, so the file choice has its own way in.
             if (state.ready && state.editing != null && state.step == state.editStart && !state.protocol.formOnly) {
@@ -222,12 +215,15 @@ private fun scanOptions() = ScanOptions()
     .setBeepEnabled(false)
     .setOrientationLocked(false)
 
-private fun WizardStep.title(protocol: Protocol) = when (this) {
+private fun WizardStep.title(protocol: Protocol, provider: ServerProvider) = when (this) {
     WizardStep.PROTOCOL -> appString(R.string.wizard_new_profile)
     WizardStep.SOURCE -> protocol.label()
     WizardStep.MANUAL -> appString(R.string.wizard_settings, protocol.label())
     WizardStep.NAME -> appString(R.string.wizard_name_the_profile)
-    WizardStep.MULLVAD -> "Mullvad"
+    WizardStep.PROVIDER -> when (provider) {
+        ServerProvider.MULLVAD -> "Mullvad"
+        ServerProvider.PROTON -> "Proton VPN"
+    }
 }
 
 @Composable
@@ -285,11 +281,14 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> Unit, onMullvad: (() -> Unit)?) {
+private fun SourceStep(onFile: () -> Unit, onScan: () -> Unit, onManual: () -> Unit, onProvider: ((ServerProvider) -> Unit)?) {
     Text(stringResource(R.string.wizard_where_is_the_configuration))
     Button(onClick = onFile, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_import_a_conf_file)) }
     Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_scan_a_qr_code)) }
-    onMullvad?.let { OutlinedButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_mullvad_source)) } }
+    onProvider?.let { open ->
+        OutlinedButton(onClick = { open(ServerProvider.MULLVAD) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_mullvad_source)) }
+        OutlinedButton(onClick = { open(ServerProvider.PROTON) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_proton_source)) }
+    }
     OutlinedButton(onClick = onManual, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wizard_enter_it_manually)) }
 }
 

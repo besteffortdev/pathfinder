@@ -58,7 +58,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class WizardStep { PROTOCOL, SOURCE, MANUAL, NAME, MULLVAD }
+enum class WizardStep { PROTOCOL, SOURCE, MANUAL, NAME, PROVIDER }
 
 /** The manual form is one interface and one peer; files and QR codes may carry more peers. */
 data class ManualForm(
@@ -101,7 +101,10 @@ data class WizardUiState(
     val sslVpn: SslVpnForm = SslVpnForm(),
     val zerotier: ZerotierForm = ZerotierForm(),
     val mesh: MeshForm = MeshForm(),
-    val mullvad: MullvadPicker = MullvadPicker(),
+    val provider: ServerProvider = ServerProvider.MULLVAD,
+    val servers: ServerPicker = ServerPicker(),
+    val mullvadAccount: String = "",
+    val proton: ProtonForm = ProtonForm(),
     val meshSignIn: MeshSignInState = MeshSignInState.Idle,
     val name: String = "",
     val connectAfterSave: Boolean = false,
@@ -144,6 +147,10 @@ class WizardViewModel @Inject constructor(
     /** The mesh identity from [signInMesh], kept by [save] or discarded with the wizard. */
     private var pendingIdentity: Pair<String, String>? = null
 
+    /** Proton's signed-in session, held only while the wizard is open; ended after the import. */
+    private var protonSession: Proton.Session? = null
+    private var protonJob: Job? = null
+
     /** Switching tunnels in place is not supported yet, so "connect now" needs an idle tunnel. */
     val canConnectNow: StateFlow<Boolean> = connectionManager.state
         .map { it.isIdle() }
@@ -152,6 +159,9 @@ class WizardViewModel @Inject constructor(
     private var confFromManual = false
 
     init {
+        Proton.appVersion = Proton.appVersion(
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull(),
+        )
         // The "edit/{profileId}" route.
         savedStateHandle.get<String>("profileId")?.let(::loadForEdit)
     }
@@ -257,7 +267,11 @@ class WizardViewModel @Inject constructor(
 
     /** False when already on the first step: the caller leaves the wizard. */
     fun back(): Boolean {
-        if (uiState.saving || uiState.mullvad.importing) return true
+        if (uiState.saving || uiState.servers.importing) return true
+        if (uiState.proton.captchaUrl != null) {
+            protonCaptchaSolved(null)
+            return true
+        }
         if (uiState.step == WizardStep.MANUAL && Mesh.of(uiState.protocol) != null) {
             if (uiState.meshSignIn is MeshSignInState.Waiting) {
                 cancelMeshSignIn()
@@ -282,7 +296,7 @@ class WizardViewModel @Inject constructor(
             WizardStep.PROTOCOL -> return false
             WizardStep.SOURCE -> WizardStep.PROTOCOL
             WizardStep.MANUAL -> if (uiState.protocol.formOnly) WizardStep.PROTOCOL else WizardStep.SOURCE
-            WizardStep.MULLVAD -> WizardStep.SOURCE
+            WizardStep.PROVIDER -> WizardStep.SOURCE
             WizardStep.NAME -> when {
                 uiState.protocol == Protocol.IKEV2 || uiState.protocol.formOnly -> WizardStep.MANUAL
                 confFromManual && uiState.protocol == Protocol.WIREGUARD -> WizardStep.MANUAL
@@ -410,6 +424,7 @@ class WizardViewModel @Inject constructor(
 
     override fun onCleared() {
         pendingIdentity?.let { (engine, token) -> EngineFiles.discard(context, engine, token) }
+        endProtonSession()
     }
 
     fun updateZerotier(transform: (ZerotierForm) -> ZerotierForm) {
@@ -434,80 +449,200 @@ class WizardViewModel @Inject constructor(
         uiState = uiState.copy(step = WizardStep.NAME, name = uiState.name.ifBlank { form.suggestedName }, error = null)
     }
 
-    /** Mullvad account: the relay list loads right away, the account number is only needed to import. */
-    fun openMullvad() {
-        uiState = uiState.copy(step = WizardStep.MULLVAD, error = null)
-        if (uiState.mullvad.countries.isEmpty() && !uiState.mullvad.loading) loadMullvadRelays()
+    /** Servers from a provider account: Mullvad's list loads at once, Proton's after the sign-in. */
+    fun openProvider(provider: ServerProvider) {
+        val fresh = provider != uiState.provider
+        uiState = uiState.copy(
+            step = WizardStep.PROVIDER,
+            provider = provider,
+            servers = if (fresh) ServerPicker() else uiState.servers,
+            error = null,
+        )
+        val servers = uiState.servers
+        val ready = provider == ServerProvider.MULLVAD || protonSession != null
+        if (ready && servers.countries.isEmpty() && !servers.loading) loadServers()
     }
 
-    fun loadMullvadRelays() {
-        uiState = uiState.copy(mullvad = uiState.mullvad.copy(loading = true, loadError = null))
+    fun loadServers() {
+        val provider = uiState.provider
+        val session = protonSession
+        if (provider == ServerProvider.PROTON && session == null) return
+        uiState = uiState.copy(servers = uiState.servers.copy(loading = true, loadError = null))
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { Mullvad.fetchRelays() } }
-            val picker = uiState.mullvad
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    when (provider) {
+                        ServerProvider.MULLVAD -> Mullvad.fetchRelays()
+                        ServerProvider.PROTON -> Proton.servers(session!!, Proton.maxTier(session))
+                    }
+                }
+            }
+            if (uiState.provider != provider) return@launch
+            val picker = uiState.servers
             uiState = uiState.copy(
-                mullvad = result.fold(
+                servers = result.fold(
                     onSuccess = { picker.copy(loading = false, countries = it) },
-                    onFailure = { picker.copy(loading = false, loadError = appString(R.string.wizard_mullvad_load_failed, it.message ?: it.javaClass.simpleName)) },
+                    onFailure = { picker.copy(loading = false, loadError = appString(R.string.wizard_servers_load_failed, it.message ?: it.javaClass.simpleName)) },
                 ),
             )
         }
     }
 
-    fun updateMullvad(transform: (MullvadPicker) -> MullvadPicker) {
-        uiState = uiState.copy(mullvad = transform(uiState.mullvad))
+    fun updateServers(transform: (ServerPicker) -> ServerPicker) {
+        uiState = uiState.copy(servers = transform(uiState.servers))
     }
 
-    /**
-     * One key for all the chosen servers (Mullvad counts devices, not servers), registered with
-     * the account, then a profile per server. The key of servers imported before is used again, so
-     * a phone takes one device slot however often it imports. The account number is not kept.
-     */
-    fun importMullvad() {
-        val picker = uiState.mullvad
+    fun setMullvadAccount(account: String) {
+        uiState = uiState.copy(mullvadAccount = account)
+    }
+
+    fun updateProton(transform: (ProtonForm) -> ProtonForm) {
+        uiState = uiState.copy(proton = transform(uiState.proton))
+    }
+
+    /** SRP sign-in; Proton may ask for a CAPTCHA ([protonCaptchaSolved]) or a 2FA code ([submitProtonCode]). */
+    fun signInProton(humanToken: String? = null) {
+        val form = uiState.proton
+        if (form.busy) return
+        if (form.username.isBlank() || form.password.isEmpty()) {
+            uiState = uiState.copy(error = appString(R.string.wizard_proton_enter_credentials))
+            return
+        }
+        uiState = uiState.copy(proton = form.copy(busy = true, captchaUrl = null, failure = null), error = null)
+        protonJob = viewModelScope.launch {
+            try {
+                when (val login = withContext(Dispatchers.IO) { Proton.login(form.username.trim(), form.password, humanToken) }) {
+                    is Proton.Login.Captcha -> uiState = uiState.copy(proton = uiState.proton.copy(busy = false, captchaUrl = login.url))
+                    is Proton.Login.TwoFactor -> {
+                        protonSession = login.session
+                        uiState = uiState.copy(proton = uiState.proton.copy(busy = false, password = "", phase = ProtonForm.Phase.CODE))
+                    }
+                    is Proton.Login.Done -> protonSignedIn(login.session)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                uiState = uiState.copy(proton = uiState.proton.copy(busy = false, failure = protonMessage(e)), error = appString(R.string.wizard_proton_connection_failed))
+            }
+        }
+    }
+
+    /** What the CAPTCHA page gave; null when the user closed it. */
+    fun protonCaptchaSolved(token: String?) {
+        uiState = uiState.copy(proton = uiState.proton.copy(captchaUrl = null))
+        if (token != null) signInProton(token)
+    }
+
+    fun submitProtonCode() {
+        val form = uiState.proton
+        val session = protonSession ?: return
+        if (form.busy) return
+        if (form.code.isBlank()) {
+            uiState = uiState.copy(error = appString(R.string.wizard_proton_enter_code))
+            return
+        }
+        uiState = uiState.copy(proton = form.copy(busy = true, failure = null), error = null)
+        protonJob = viewModelScope.launch {
+            try {
+                protonSignedIn(withContext(Dispatchers.IO) { Proton.twoFactor(session, form.code) })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                uiState = uiState.copy(proton = uiState.proton.copy(busy = false, code = "", failure = protonMessage(e)), error = appString(R.string.wizard_proton_connection_failed))
+            }
+        }
+    }
+
+    /** Starts over with another account; the old session ends. */
+    fun signOutProton() {
+        protonJob?.cancel()
+        endProtonSession()
+        uiState = uiState.copy(proton = ProtonForm(netShield = uiState.proton.netShield), servers = ServerPicker(), error = null)
+    }
+
+    private fun protonSignedIn(session: Proton.Session) {
+        protonSession = session
+        // The password is not needed any more: the session token stands for it until the import.
+        uiState = uiState.copy(proton = uiState.proton.copy(busy = false, password = "", code = "", phase = ProtonForm.Phase.SIGNED_IN))
+        loadServers()
+    }
+
+    private fun protonMessage(e: Exception) = if (e is ProtonError) appString(R.string.wizard_proton_refused, e.message)
+    else appString(R.string.wizard_proton_failed, e.message ?: e.javaClass.simpleName)
+
+    private fun endProtonSession() {
+        protonSession?.let { session -> Thread { Proton.logout(session) }.start() }
+        protonSession = null
+    }
+
+    /** Each ticked server becomes a WireGuard profile; the provider's import chooses the key. */
+    fun importServers() {
+        val state = uiState
+        val picker = state.servers
         if (picker.importing) return
-        val account = Mullvad.accountNumber(picker.account)
         val chosen = picker.chosen
+        val account = Mullvad.accountNumber(state.mullvadAccount)
         val problem = when {
-            account == null -> appString(R.string.wizard_mullvad_bad_account)
+            state.provider == ServerProvider.MULLVAD && account == null -> appString(R.string.wizard_mullvad_bad_account)
+            state.provider == ServerProvider.PROTON && protonSession == null -> appString(R.string.wizard_proton_enter_credentials)
             chosen.isEmpty() -> appString(R.string.wizard_mullvad_none_selected)
-            chosen.size > Mullvad.MAX_IMPORT -> appString(R.string.wizard_mullvad_too_many, Mullvad.MAX_IMPORT)
+            chosen.size > ServerPicker.MAX_IMPORT -> appString(R.string.wizard_mullvad_too_many, ServerPicker.MAX_IMPORT)
             !policy.value.allowUserProfiles || !policy.value.allows(Protocol.WIREGUARD) -> appString(R.string.wizard_org_no_adding)
             else -> null
         }
-        if (problem != null || account == null) {
+        if (problem != null) {
             uiState = uiState.copy(error = problem)
             return
         }
-        uiState = uiState.copy(mullvad = picker.copy(importing = true), error = null)
+        uiState = uiState.copy(servers = picker.copy(importing = true), error = null)
         viewModelScope.launch {
             try {
-                val reused = reusableMullvadKey(picker.countries)
-                val (privateKey, addresses) = withContext(Dispatchers.IO) { registerMullvad(account, reused) }
+                val confs: List<String> = when (state.provider) {
+                    ServerProvider.MULLVAD -> {
+                        val reused = reusableKey(picker.countries)
+                        val (privateKey, addresses) = withContext(Dispatchers.IO) { registerMullvad(account!!, reused) }
+                        chosen.map { (_, relay) -> Mullvad.conf(relay, privateKey, addresses) }
+                    }
+                    ServerProvider.PROTON -> {
+                        val keys = ProtonKeys.generate()
+                        withContext(Dispatchers.IO) {
+                            Proton.certify(protonSession!!, keys, protonDeviceName(), state.proton.netShield)
+                        }
+                        chosen.map { (_, relay) -> Proton.conf(relay, keys.wireGuardPrivateKey) }
+                    }
+                }
                 val taken = (profiles.observeAll().first().map { it.name } + groups.observeAll().first().map { it.name })
                     .mapTo(HashSet(), ::nameKey)
-                val created = chosen.map { (city, relay) ->
-                    val conf = WireGuardConfParser.parse(Mullvad.conf(relay, privateKey, addresses)).getOrThrow()
-                    conf.toProfile(Mullvad.profileName(city, relay, taken))
+                val created = chosen.zip(confs).map { (pair, text) ->
+                    val conf = WireGuardConfParser.parse(text).getOrThrow()
+                    conf.toProfile(ServerPicker.profileName(pair.first, pair.second, taken))
                 }
                 created.forEach { profiles.upsert(it) }
                 // As for a single new profile: the default only while nothing runs and switching is allowed.
                 if (connectionManager.state.value.isIdle() && policy.value.allowProfileSwitch) {
                     settings.setDefaultTarget(ConnectTarget.Single(created.first().id))
                 }
+                if (state.provider == ServerProvider.PROTON) endProtonSession()
                 uiState = uiState.copy(saved = WizardUiState.Saved(created.first().id, connect = false))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = if (e is MullvadRefused) appString(R.string.wizard_mullvad_refused, e.message)
-                else appString(R.string.wizard_mullvad_failed, e.message ?: e.javaClass.simpleName)
-                uiState = uiState.copy(mullvad = uiState.mullvad.copy(importing = false), error = message)
+                val message = when {
+                    e is MullvadRefused -> appString(R.string.wizard_mullvad_refused, e.message)
+                    state.provider == ServerProvider.PROTON -> protonMessage(e)
+                    else -> appString(R.string.wizard_mullvad_failed, e.message ?: e.javaClass.simpleName)
+                }
+                uiState = uiState.copy(servers = uiState.servers.copy(importing = false), error = message)
             }
         }
     }
 
-    /** The private key of a user profile for one of Mullvad's servers, if there is one. */
-    private suspend fun reusableMullvadKey(countries: List<MullvadCountry>): String? {
+    /** Proton lists it under its WireGuard configurations, where it can be revoked. */
+    private fun protonDeviceName() =
+        "Pathfinder VPN ${java.time.LocalDate.now()}"
+
+    /** The private key of a user profile for one of these servers (Mullvad), if there is one. */
+    private suspend fun reusableKey(countries: List<ServerCountry>): String? {
         val relayKeys = countries.flatMapTo(HashSet()) { country -> country.relays.map { it.publicKey } }
         return profiles.observeAll().first().asSequence()
             .filter { it.source == ProfileSource.USER }

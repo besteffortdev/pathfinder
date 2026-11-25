@@ -36,6 +36,20 @@ is running and your organization allows switching; otherwise tap it on Home to s
   Mullvad refuses (for example because the account already has five devices), its answer is shown;
   remove a device at mullvad.net and try again. Put several of them in a failover group with
   *Fastest server first* to connect to the quickest one.
+- **Get servers from a Proton VPN account**: sign in with your Proton email (or username) and
+  password, then the code from your authenticator app if the account has two-factor
+  authentication (security keys alone aren't supported). If Proton asks you to prove you're
+  human, it shows its CAPTCHA page. If signing in fails, the page says "Connection failed" and
+  Proton's own message appears in a card at the bottom; swipe it away (or tap it) to close it.
+  After signing in you choose **NetShield** (Proton's DNS filter:
+  off, malware, or malware, ads and trackers) and tick servers as for Mullvad; the list holds the
+  servers your plan includes that are online, with Secure Core, P2P, Tor, Streaming and Free
+  servers marked. **Import selected** asks Proton for one WireGuard certificate for this phone
+  (named "Pathfinder VPN" and the date in your WireGuard configurations at account.protonvpn.com,
+  where you can revoke it) and creates one profile per server, named like "Montreal (CA#42)",
+  with Proton's DNS (10.2.0.1). The certificate is valid for a year: after that the profiles stop
+  connecting, so import again (or extend it on the website). The password is only used to sign
+  in and is never stored; the app signs out after the import or when you leave the wizard.
 
 ### OpenVPN
 
