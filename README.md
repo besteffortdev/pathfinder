@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" alt="Pathfinder VPN logo" width="160"></p>
+
 # Pathfinder VPN
 
 An Android VPN client for WireGuard, OpenVPN, IPsec/IKEv2, SSL VPN (AnyConnect, Fortinet,
@@ -19,6 +21,18 @@ GlobalProtect, Pulse, F5, Array) and NetBird, Tailscale (or Headscale) and ZeroT
 - **Widgets and Quick Settings tile** for one-tap connect, reconnect and profile switching.
 
 Android 11 (API 30) or later. The app is sideloaded or pushed by an MDM; it is not on the Play Store.
+
+## Screenshots
+
+Taken on a Galaxy S23 (Android 17) with demo profiles.
+
+| Home | Profiles | Provisioning file |
+|:---:|:---:|:---:|
+| <img src="docs/images/screenshot-home.png" alt="Home screen with the connect button and the Work failover group as default" width="240"> | <img src="docs/images/screenshot-profiles.png" alt="Profile list with one profile per protocol" width="240"> | <img src="docs/images/screenshot-import.png" alt="Import screen asking to apply a provisioning file" width="240"> |
+
+| Settings | Ad blocking |
+|:---:|:---:|
+| <img src="docs/images/screenshot-settings.png" alt="Settings menu" width="240"> | <img src="docs/images/screenshot-adblock.png" alt="Ad blocking settings" width="240"> |
 
 ## Documentation
 
