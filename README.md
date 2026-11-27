@@ -60,7 +60,7 @@ Taken on a Galaxy S23 (Android 17) with demo profiles.
 | [WebSocket relay behind a reverse proxy](docs/websocket-relay-reverse-proxy.md) | Server setup for the relay with Caddy or nginx terminating TLS |
 | [Building from source](docs/building.md) | Toolchain, native builds, tests |
 | [Security notes](docs/security.md) | How the app protects traffic and keys, Android limits, bundled library versions |
-| [Known limitations](docs/known-limitations.md) | Where traffic or DNS can still leave the VPN, measured on a phone, and what is untested |
+| [Known limitations](docs/known-limitations.md) | Where traffic or DNS can still leave the VPN, Android limits, and what is untested |
 
 ## Quick start
 
