@@ -84,10 +84,7 @@ data class ProtonForm(
     enum class Phase { SIGN_IN, CODE, SIGNED_IN }
 }
 
-/**
- * A provider's account, then countries ▸ cities ▸ servers to tick; each ticked server becomes a
- * profile. Hundreds of servers: a lazy list, so not inside the wizard's scrolling column.
- */
+/** A provider's account, then countries ▸ cities ▸ servers to tick (one profile each), in a lazy list outside the wizard's column. */
 @Composable
 internal fun ServerImportStep(state: WizardUiState, viewModel: WizardViewModel, modifier: Modifier = Modifier) {
     val picker = state.servers
@@ -303,10 +300,7 @@ private fun BusyButton(label: String, busy: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Proton's CAPTCHA page. It reports the solved token with a window message
- * ({type: "pm_captcha", token}); a listener hands it to the app.
- */
+/** Proton's CAPTCHA page; a listener hands the token of its window message ({type: "pm_captcha", token}) to the app. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun CaptchaDialog(url: String, onResult: (String?) -> Unit) {

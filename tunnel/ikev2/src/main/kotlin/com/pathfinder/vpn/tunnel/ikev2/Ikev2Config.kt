@@ -49,10 +49,7 @@ internal object Ikev2Config {
     private const val AEAD = "aes256gcm16-aes128gcm16-chacha20poly1305-prfsha384-prfsha256"
     private const val CBC = "aes256-aes128-sha384-sha256"
 
-    /**
-     * The IKE proposals for [mode], comma separated for our android_service.c, where "default"
-     * adds strongSwan's own. `ke1_none` makes the ML-KEM exchange optional.
-     */
+    /** The IKE proposals for [mode], comma separated for our android_service.c ("default" adds strongSwan's, `ke1_none` makes ML-KEM optional). */
     fun postQuantumProposals(mode: Ikev2.PostQuantum): String? = when (mode) {
         Ikev2.PostQuantum.OFF -> null
         Ikev2.PostQuantum.PREFER -> "$AEAD-$CLASSIC_KE-$ML_KEM-ke1_none,$CBC-$CLASSIC_KE-$ML_KEM-ke1_none,default"

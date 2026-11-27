@@ -21,8 +21,10 @@ import com.pathfinder.vpn.core.model.ImportRecord
 import com.pathfinder.vpn.core.model.ImportStatus
 import com.pathfinder.vpn.core.model.ProfileSource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -113,10 +115,7 @@ class ProvisioningFolder @Inject internal constructor(
         return scan()
     }
 
-    /**
-     * Decrypts a password-protected [file]. Null when it worked: it then shows what it changes
-     * (or applies, when signed by the organization). Otherwise the reason it did not.
-     */
+    /** Decrypts a password-protected [file]; null on success (it then shows or applies), else the reason. */
     suspend fun unlock(file: PendingFile, password: CharArray): String? {
         val error = mutex.withLock {
             withContext(Dispatchers.Default) {
@@ -271,7 +270,6 @@ class ProvisioningFolder @Inject internal constructor(
 
     private companion object {
         const val STABLE_MS = 1_000L
-        const val MAX_BYTES = 1L shl 20
         const val PROCESSED_DIR = "processed"
         const val FAILED_DIR = "failed"
         val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -291,7 +289,7 @@ private interface Entry {
 private class FileEntry(private val file: File) : Entry {
     override val name: String = file.name
     override fun size() = file.length()
-    override fun read() = file.readBytes()
+    override fun read() = file.inputStream().use { it.readAtMost(name) }
     override fun delete() = file.delete()
     override fun moveTo(subfolder: String, newName: String) = file.renameTo(File(dir(subfolder), newName))
     override fun writeNote(subfolder: String, fileName: String, text: String) = File(dir(subfolder), fileName).writeText(text)
@@ -302,7 +300,7 @@ private class DocEntry(private val context: Context, private val tree: DocumentF
     private val resolver get() = context.contentResolver
     override val name: String = doc.name.orEmpty()
     override fun size() = doc.length()
-    override fun read() = resolver.openInputStream(doc.uri)?.use { it.readBytes() } ?: throw IOException("cannot open $name")
+    override fun read() = resolver.openInputStream(doc.uri)?.use { it.readAtMost(name) } ?: throw IOException("cannot open $name")
     override fun delete() = doc.delete()
 
     override fun moveTo(subfolder: String, newName: String): Boolean {
@@ -314,7 +312,8 @@ private class DocEntry(private val context: Context, private val tree: DocumentF
         }
         // Not every provider can move: copy, then delete the original.
         val copy = dir.createFile("application/octet-stream", newName) ?: return false
-        resolver.openOutputStream(copy.uri)?.use { it.write(read()) } ?: return false
+        val input = resolver.openInputStream(doc.uri) ?: return false
+        input.use { from -> resolver.openOutputStream(copy.uri)?.use { from.copyTo(it) } } ?: return false
         return doc.delete()
     }
 
@@ -325,4 +324,18 @@ private class DocEntry(private val context: Context, private val tree: DocumentF
 
     private fun dir(subfolder: String) =
         tree.findFile(subfolder)?.takeIf { it.isDirectory } ?: tree.createDirectory(subfolder)
+}
+
+private const val MAX_BYTES = 1L shl 20
+
+/** Reads at most [MAX_BYTES]: any app can write to the folder, so a file may be huge or still growing. */
+private fun InputStream.readAtMost(name: String): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(64 * 1024)
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) return out.toByteArray()
+        out.write(buffer, 0, read)
+        if (out.size() > MAX_BYTES) throw IOException("$name is larger than 1 MB")
+    }
 }

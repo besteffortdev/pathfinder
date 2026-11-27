@@ -3,10 +3,7 @@ package com.pathfinder.vpn.core.model
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/**
- * Launcher icon and label (design section 10.2): one activity-alias each in app/, only one enabled.
- * Anything but [DEFAULT] is discreet: the notification then hides that this is a VPN.
- */
+/** Launcher icon and label, one activity-alias each (design 10.2); anything but [DEFAULT] is discreet. */
 enum class AppIcon(val label: String) {
     DEFAULT("Pathfinder VPN"),
     CALCULATOR("Calculator"),

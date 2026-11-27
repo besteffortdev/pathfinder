@@ -34,19 +34,10 @@ interface HostTun : TunFdProvider {
     /** Replaces the tun with one that routes traffic nowhere: the app kill switch (design 7.1). */
     fun block(config: TunConfig)
 
-    /**
-     * Turns the running tun into the blocking one in place: forwarding stops and only this app's
-     * lookups to its DNS servers are answered. Saves the swap to a new tun, a moment in which
-     * Android has been seen to send a DNS packet out of the underlying network, even in lockdown.
-     * False when this tun can't be held this way ([block] then).
-     */
+    /** Turns the running tun into the blocking one in place (a swap can leak DNS); false when it can't, then [block]. */
     fun hold(): Boolean = false
 
-    /**
-     * Waits until Android reports the routes of the tun the engine just established (false after a
-     * timeout). Traffic sent before that can leave outside the VPN, so a health check could pass
-     * over the open network and report a dead tunnel as connected.
-     */
+    /** Waits until Android reports the new tun's routes (false on timeout), so a health check can't pass over the open network. */
     suspend fun awaitRoutes(): Boolean = true
 
     /** Closes the tun, so traffic flows outside the VPN again. */

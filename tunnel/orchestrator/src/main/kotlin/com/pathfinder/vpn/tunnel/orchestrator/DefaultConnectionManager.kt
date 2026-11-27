@@ -133,11 +133,7 @@ internal class DefaultConnectionManager @Inject constructor(
         }
     }
 
-    /**
-     * No default yet: right after an MDM installs the app and makes it the always-on VPN, Android
-     * starts the service before the managed payload has been imported. Always-on waits as long as
-     * it takes; the tile or a boot start waits [TARGET_WAIT] (the import at app start).
-     */
+    /** Waits for a default target (an MDM's always-on start comes before the import): forever under always-on, else [TARGET_WAIT]. */
     private suspend fun awaitDefault(alwaysOn: Boolean): ConnectTarget? {
         log.record(ConnectionEvent.Kind.STARTED, null, null, "Nothing to connect to yet: waiting for a profile")
         return withTimeoutOrNull(if (alwaysOn) Duration.INFINITE else TARGET_WAIT) {

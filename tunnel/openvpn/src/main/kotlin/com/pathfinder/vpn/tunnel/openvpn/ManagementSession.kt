@@ -19,11 +19,7 @@ internal interface ManagementHost {
 
 internal data class Credentials(val username: String, val password: String)
 
-/**
- * The OpenVPN side of the management interface (doc/management-notes.txt), including the
- * Android extensions: OpenVPN cannot open a tun or protect a socket itself, so it asks with
- * NEED-OK and the app answers with file descriptors over the unix socket.
- */
+/** OpenVPN's management interface (doc/management-notes.txt) plus the Android extensions: tun and protect by fd passing. */
 internal class ManagementSession(
     private val sessionName: String,
     private val credentials: Credentials?,
@@ -197,11 +193,7 @@ internal class ManagementSession(
         if (parts.getOrNull(3) == "p2p" && second != null) pending.routes += "$second/32"
     }
 
-    /**
-     * ROUTE: "network netmask gateway dev android-gw". Android's OpenVPN tags every route with the
-     * pseudo interface android-gw, so the device says nothing; routes to net_gateway (outside the
-     * tunnel) have the pseudo gateway 127.100.103.119 ("127.d.g.w", route.c get_default_gateway).
-     */
+    /** ROUTE "net mask gw dev android-gw": only the pseudo gateway 127.100.103.119 (net_gateway) marks a route outside the tunnel. */
     private fun route(arg: String) {
         val parts = arg.split(' ')
         val network = parts.getOrNull(0) ?: return

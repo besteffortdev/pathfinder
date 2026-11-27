@@ -8,10 +8,7 @@ internal object Proto {
     const val ICMPV6 = 58
 }
 
-/**
- * One IP packet, parsed in place: no copy, reused for every packet of a thread.
- * Only what the filter needs: addresses, protocol, ports, TCP flags.
- */
+/** One IP packet parsed in place (no copy, reused per thread): addresses, protocol, ports, TCP flags. */
 internal class PacketView {
     var buf: ByteArray = EMPTY; private set
     var length = 0; private set
@@ -82,6 +79,8 @@ internal class PacketView {
                 Proto.UDP -> if (l4 + 8 <= length) {
                     srcPort = u16(l4); dstPort = u16(l4 + 2)
                 } else l4 = -1
+                // Type, code and checksum at least: the filter reads the type.
+                Proto.ICMP, Proto.ICMPV6 -> if (l4 + 4 > length) l4 = -1
             }
         }
         return true

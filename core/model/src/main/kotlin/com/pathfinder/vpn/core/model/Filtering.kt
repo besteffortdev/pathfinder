@@ -149,11 +149,7 @@ object Domains {
     }
 }
 
-/**
- * Design section 7.3. Mode A uses a filtering resolver: plain addresses become the tun's DNS, an
- * https:// URL is reached over DoH by the packet filter. Mode B also blocks the domains of the
- * downloaded lists in the packet filter. The deny and allow lists apply in both modes.
- */
+/** DNS filtering (design 7.3): Mode A a filtering resolver (plain or DoH), Mode B also the blocklists; deny/allow lists in both. */
 @Serializable
 data class DnsFilterSettings(
     val enabled: Boolean = false,

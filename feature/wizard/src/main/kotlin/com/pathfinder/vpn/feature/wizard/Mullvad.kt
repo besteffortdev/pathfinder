@@ -13,11 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Mullvad refused the request; [message] is its answer. */
 class MullvadRefused(message: String) : Exception(message)
 
-/**
- * The two calls of Mullvad's own mullvad-wg.sh: the public WireGuard relay list, and `POST /wg`,
- * which registers a public key as one of the account's devices (again for a key it already has)
- * and answers with its tunnel addresses, "10.x.y.z/32,fc00:…/128".
- */
+/** Mullvad's two calls from mullvad-wg.sh: the WireGuard relay list, and `POST /wg` (registers a key, returns its addresses). */
 object Mullvad {
     private const val RELAYS_URL = "https://api.mullvad.net/public/relays/wireguard/v1/"
     private const val REGISTER_URL = "https://api.mullvad.net/wg"

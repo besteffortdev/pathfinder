@@ -144,7 +144,7 @@ Common fields:
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters. Importing again with the same id updates the profile. |
+| `id` | yes | `A-Z a-z 0-9 . _ -`, up to 64 characters, not only dots. Importing again with the same id updates the profile. |
 | `name` | yes | Shown in the app, up to 100 characters. Unique among profiles and failover groups, ignoring case: a later profile or group in the file with a name already used is left out, and so is one whose name a profile or group already on the device has (each reported, with a notification). |
 | `protocol` | yes | `wireguard`, `openvpn`, `ikev2`, `sslvpn`, `netbird`, `tailscale` or `zerotier`. |
 | `locked` | no, default `true` | The user can't delete the profile. |

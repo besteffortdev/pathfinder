@@ -22,10 +22,7 @@ fun nameOwner(
     return null
 }
 
-/**
- * A default connection as an admin writes it: "profile:<id or name>", "group:<id or name>", or
- * a bare id or name. Ids win over names; a bare value tries profiles before groups.
- */
+/** Resolves an admin's "profile:<id|name>", "group:<id|name>" or bare value; ids before names, profiles before groups. */
 fun resolveTarget(ref: String, profiles: List<Profile>, groups: List<FailoverGroup>): ConnectTarget? {
     val parsed = ConnectTarget.parse(ref.trim())
     val value = when (parsed) {

@@ -97,11 +97,7 @@ class GoRelayFactory @Inject constructor(
         override fun close() = bridge.close()
     }
 
-    /**
-     * The server's address is looked up here on the network under the VPN ([resolve]: the VPN's own DNS
-     * may answer with an inside address), and again by the bridge before each dial, so Go's resolver
-     * is never used.
-     */
+    /** The bridge config; the server is looked up on the underlying network here and again before each dial, never by Go's resolver. */
     private fun config(transport: Transport.WebSocket, target: String, mode: TransportEndpoints.Mode, credentials: String?, resolve: (String) -> List<InetAddress>): String {
         val uri = URI(transport.url.trim())
         val host = uri.host ?: error("The WebSocket URL has no server name")

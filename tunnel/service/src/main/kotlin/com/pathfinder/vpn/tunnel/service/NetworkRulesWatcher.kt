@@ -1,3 +1,13 @@
+/*
+ * Wi-Fi rules (connect on untrusted Wi-Fi or mobile data, disconnect on trusted Wi-Fi), acting on
+ * network changes, with PendingIntent network callbacks to wake a process that isn't running.
+ *
+ * A PendingIntent callback fires at once for a network that already matches, and Android drops it a
+ * few seconds after it fires, so only the kind of network not in front is armed, as a one-shot
+ * trigger that the next process start re-arms. FOREGROUND leaves out mobile data kept up behind
+ * Wi-Fi. Limit: moving straight from one Wi-Fi network to another, with no mobile data in between,
+ * wakes nothing; the rules act the next time the app runs.
+ */
 package com.pathfinder.vpn.tunnel.service
 
 import android.app.PendingIntent
@@ -159,14 +169,7 @@ class NetworkRulesWatcher @Inject constructor(
         connectivity.registerNetworkCallback(internet().build(), registered)
     }
 
-    /**
-     * Wakes the process when the device moves to the other kind of network. A PendingIntent
-     * callback fires at once for a network that already matches, and Android drops it a few
-     * seconds after it fires, so only the kind not in front is armed, as a one-shot trigger that
-     * the next process start re-arms. FOREGROUND leaves out mobile data kept up behind Wi-Fi.
-     * Limit: moving straight from one Wi-Fi network to another, with no mobile data in between,
-     * wakes nothing; the rules act the next time the app runs.
-     */
+    /** Arms a one-shot wake for the other kind of network than [kind] (why only that kind: see the file header). */
     private fun armWakes(kind: Class<out UnderlyingNetwork>) {
         val wanted = when (kind) {
             UnderlyingNetwork.Wifi::class.java -> listOf(NetworkCapabilities.TRANSPORT_CELLULAR)
@@ -197,10 +200,7 @@ class NetworkRulesWatcher @Inject constructor(
 
     private fun internet() = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 
-    /**
-     * Mutable: the system adds the network to the intent. Connectivity matches registrations by
-     * Intent alone (not the request code) and replaces a match, so each transport has its own action.
-     */
+    /** Mutable (the system adds the network); one action per transport, as Connectivity matches registrations by Intent alone. */
     private fun wakeIntent(index: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
         index,
@@ -220,11 +220,7 @@ class NetworkRulesWatcher @Inject constructor(
     }
 }
 
-/**
- * Started by the PendingIntent callbacks when a Wi-Fi or mobile network comes up. Starting the
- * process is the point: the app starts [NetworkRulesWatcher], which decides. The receiver keeps
- * the process alive meanwhile.
- */
+/** Started by the network callbacks just to start the process, whose [NetworkRulesWatcher] decides; keeps it alive meanwhile. */
 class NetworkRulesReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pending = goAsync()

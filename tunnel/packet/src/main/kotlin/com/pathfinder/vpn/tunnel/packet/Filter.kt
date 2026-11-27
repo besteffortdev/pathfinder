@@ -144,10 +144,7 @@ sealed interface Verdict {
     class Resolve(val packet: ByteArray, val length: Int) : Verdict
 }
 
-/**
- * The per-packet decisions (design 7.3 and 7.4), free of Android so it can be unit-tested and
- * benchmarked. One instance per session; [outbound] and [inbound] each run on their own thread.
- */
+/** The per-packet decisions (design 7.3, 7.4), free of Android for tests; [outbound] and [inbound] each run on their own thread. */
 class PacketFilter(
     @Volatile var policy: CompiledPolicy,
     private val uids: UidResolver,

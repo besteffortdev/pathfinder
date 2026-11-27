@@ -10,6 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import java.util.UUID
 import javax.crypto.Cipher
@@ -31,10 +32,7 @@ interface SecretStore {
     suspend fun delete(ref: SecretRef)
 }
 
-/**
- * One file per secret (12-byte IV + AES-256-GCM ciphertext) under noBackupFilesDir, encrypted with
- * a key that never leaves the Android Keystore.
- */
+/** One file per secret (12-byte IV + AES-256-GCM) under noBackupFilesDir, with a key that never leaves the Keystore. */
 @Singleton
 internal class KeystoreSecretStore @Inject constructor(@ApplicationContext context: Context) : SecretStore {
     private val dir = File(context.noBackupFilesDir, "secrets")
@@ -43,7 +41,13 @@ internal class KeystoreSecretStore @Inject constructor(@ApplicationContext conte
         val file = requireNotNull(file(ref)) { "Invalid secret reference" }
         val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
         dir.mkdirs()
-        file.writeBytes(cipher.iv + cipher.doFinal(value.toByteArray()))
+        // Written aside and renamed, so a crash never leaves a truncated secret.
+        val tmp = File(dir, "${file.name}.tmp")
+        tmp.writeBytes(cipher.iv + cipher.doFinal(value.toByteArray()))
+        if (!tmp.renameTo(file)) {
+            tmp.delete()
+            throw IOException("Could not store the secret")
+        }
     }
 
     override suspend fun get(ref: SecretRef): String? = withContext(Dispatchers.IO) {

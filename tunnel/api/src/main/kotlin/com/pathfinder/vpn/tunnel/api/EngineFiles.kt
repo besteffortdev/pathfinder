@@ -18,10 +18,10 @@ object EngineFiles {
     private const val PENDING = "~pending"
     private const val PENDING_MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
-    fun dir(context: Context, engine: String, profileId: String): File = File(root(context, engine), profileId)
+    fun dir(context: Context, engine: String, profileId: String): File = child(root(context, engine), profileId)
 
     /** A new identity that has no profile yet. */
-    fun pendingDir(context: Context, engine: String, token: String): File = File(File(root(context, engine), PENDING), token)
+    fun pendingDir(context: Context, engine: String, token: String): File = child(File(root(context, engine), PENDING), token)
 
     /** Gives a pending identity to [profileId], replacing any it had. */
     fun adopt(context: Context, engine: String, token: String, profileId: String) {
@@ -38,7 +38,8 @@ object EngineFiles {
 
     /** Forgets this profile's identity: the next connection registers the device again. */
     fun forget(context: Context, profileId: String) {
-        ENGINES.forEach { File(root(context, it), profileId).deleteRecursively() }
+        if (!safe(profileId)) return // stored before ids were checked: nothing of ours is under that name
+        ENGINES.forEach { child(root(context, it), profileId).deleteRecursively() }
     }
 
     /** The file [name] of every profile and pending identity of [engine] that has one. */
@@ -65,25 +66,25 @@ object EngineFiles {
         require(engine in ENGINES) { "Unknown engine folder $engine" }
         return File(context.noBackupFilesDir, engine)
     }
+
+    /** [name] inside [parent]; refuses a name that would leave it (a profile id from a file could be ".."). */
+    private fun child(parent: File, name: String): File {
+        require(safe(name)) { "Unsafe folder name $name" }
+        return File(parent, name)
+    }
+
+    private fun safe(name: String) = SAFE_NAME.matches(name) && name.any { it != '.' }
+
+    private val SAFE_NAME = Regex("[A-Za-z0-9._-]{1,64}")
 }
 
-/**
- * Joins a mesh VPN with the browser sign-in before its profile exists (the wizard). Bound per
- * protocol with `@IntoMap @ProtocolKey`.
- */
+/** Joins a mesh VPN with the browser sign-in before its profile exists (the wizard); bound with `@IntoMap @ProtocolKey`. */
 interface DeviceSignIn {
-    /**
-     * Signs a new device in to [managementUrl] as [deviceName] (empty: the phone's name).
-     * [openUrl] gets the sign-in page to show in the browser. Returns the token of the pending
-     * identity, for [EngineFiles.adopt] or [EngineFiles.discard]. Cancelling stops the sign-in.
-     */
+    /** Signs a device in to [managementUrl] as [deviceName], pages through [openUrl]; returns the pending identity's token. */
     suspend fun signIn(managementUrl: String, deviceName: String, openUrl: (String) -> Unit): String
 }
 
-/**
- * A mesh device's address, which the network's admin authorizes (ZeroTier). Bound per protocol
- * with `@IntoMap @ProtocolKey`.
- */
+/** A mesh device's address, which the network's admin authorizes (ZeroTier); bound with `@IntoMap @ProtocolKey`. */
 interface DeviceIdentity {
     /** [profileId]'s device address, its identity created now if it has none yet. */
     suspend fun deviceId(profileId: String): String

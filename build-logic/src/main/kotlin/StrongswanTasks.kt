@@ -76,11 +76,7 @@ abstract class PrepareStrongswan : DefaultTask() {
     }
 }
 
-/**
- * Builds OpenSSL's libcrypto for each ABI with the SDK's CMake and the NDK toolchain, from a
- * small CMake project reusing ics-openvpn's OpenSSL scripts. ndk-build links it as a prebuilt.
- * Ninja keeps it incremental, so the task always runs.
- */
+/** Builds OpenSSL's libcrypto per ABI with the SDK's CMake and ics-openvpn's scripts; always runs, Ninja keeps it incremental. */
 abstract class BuildStrongswanOpenSsl : DefaultTask() {
     @get:Internal abstract val cmakeProject: DirectoryProperty
     @get:Input abstract val abis: ListProperty<String>

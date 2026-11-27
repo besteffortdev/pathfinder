@@ -34,10 +34,7 @@ sealed interface UnderlyingNetwork {
 
 enum class RuleAction { CONNECT, DISCONNECT, NONE }
 
-/**
- * What the rules ask for on [network]. A Wi-Fi network whose name is hidden counts as untrusted:
- * connecting by mistake is safer than staying unprotected.
- */
+/** What the rules ask for on [network]; a hidden Wi-Fi name counts as untrusted (connecting by mistake is safer). */
 fun NetworkRules.decide(network: UnderlyingNetwork): RuleAction = when (network) {
     is UnderlyingNetwork.Wifi -> when {
         network.ssid != null && trusts(network.ssid) -> if (disconnectOnTrusted) RuleAction.DISCONNECT else RuleAction.NONE

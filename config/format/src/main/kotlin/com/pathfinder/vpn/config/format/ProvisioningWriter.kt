@@ -1,3 +1,10 @@
+/*
+ * Export as a provisioning file: the reverse of ProvisioningParser, so a file exported here imports
+ * on another device. Secrets are written in clear text (alg "none") unless the caller encrypts it.
+ *
+ * Locked profiles and groups and every rule not created by the user are left out: they belong to
+ * whoever provisioned them, and a clone of them is refused for the same reason.
+ */
 package com.pathfinder.vpn.config.format
 
 import com.pathfinder.vpn.core.model.ConnectTarget
@@ -39,13 +46,7 @@ data class ExportedFile(
     val notes: List<String>,
 )
 
-/**
- * Writes a provisioning file from stored profiles: the reverse of [ProvisioningParser], so a file
- * exported here imports on another device. Secrets are written in clear text (alg "none").
- *
- * Locked profiles and groups and every rule not created by the user are left out: they belong to
- * whoever provisioned them, and a clone of them is refused for the same reason.
- */
+/** Writes stored profiles as a provisioning file (the reverse of [ProvisioningParser]); see the file header for what is left out. */
 object ProvisioningWriter {
     fun write(content: ExportContent, secret: (SecretRef) -> String?): ExportedFile {
         val notes = mutableListOf<String>()

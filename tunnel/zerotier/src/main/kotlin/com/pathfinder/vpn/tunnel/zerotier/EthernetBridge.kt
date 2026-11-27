@@ -268,11 +268,7 @@ internal class EthernetBridge(
         return null
     }
 
-    /**
-     * The peer's MAC when [dest] is a ZeroTier RFC4193 (fdNN..NN:NN99:93DD:DDDD:DDDD /88) or
-     * 6PLANE (fcXX:XXXX:XXDD:DDDD:DDDD:: /40) address of the same prefix as one of ours: the
-     * address embeds the peer's ZeroTier address.
-     */
+    /** The peer's MAC embedded in a ZeroTier RFC4193 or 6PLANE [dest] of the same prefix as one of ours, else null. */
     private fun embeddedMac(me: Interface, dest: ByteArray): Long? {
         for (a in me.addresses) {
             if (!a.v6) continue

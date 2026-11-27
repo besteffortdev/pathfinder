@@ -82,10 +82,7 @@ data class HomeUiState(
     /** A copy is a new user profile; admin-provisioned ones are not copied (the copy would be editable). */
     fun canClone(profile: Profile) = !profile.locked && policy.allowUserProfiles && policy.allows(profile.protocol)
 
-    /**
-     * Mesh VPN sign-in with the browser: forgets the device's identity, so the next connection
-     * registers again. Not for a locked profile with a join key (the key would register it again).
-     */
+    /** Whether the browser sign-in (forget the identity, register again) is offered; not for a locked profile with a join key. */
     fun canBrowserSignIn(profile: Profile): Boolean {
         if (!profile.settings.isMesh) return false
         return profile.enabled && policy.allows(profile.protocol) && (profile.settings.joinKeyRef == null || !profile.locked) &&
@@ -179,10 +176,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { profiles.applyImport(upsert = changed.map { it.copy(enabled = enabled, updatedAt = now) }, delete = emptyList()) }
     }
 
-    /**
-     * Carries [profile] over a WebSocket relay from its next connection, with basic auth when
-     * [credentials] are given; null [transport]: directly.
-     */
+    /** Carries [profile] over a WebSocket relay from its next connection, with basic auth from [credentials]; null [transport]: direct. */
     fun setTransport(profile: Profile, transport: Transport.WebSocket?, credentials: RelayCredentials?) {
         if (!uiState.value.canEdit(profile) || !profile.protocol.supportsTransport()) return
         if (transport != null && transportProblem(transport, profile.settings) != null) return
@@ -319,6 +313,8 @@ class HomeViewModel @Inject constructor(
             val text = password?.let { ProvisioningCrypto.encrypt(export.text, it) } ?: export.text
             export.copy(text = text, notes = export.notes + listOfNotNull(appString(R.string.home_protected_with_a_password).takeIf { password != null }))
         }.also { if (format != ProfileFormat.WIREGUARD_QR) pendingExport = it }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         exportMessage.value = appString(R.string.home_could_not_export, profile.name, e.message)
         null

@@ -228,10 +228,7 @@ func newDialer(cfg *config, protector Protector, certs ClientCerts, log Logger) 
 	return d, nil
 }
 
-// dial opens one WebSocket for one flow, its destination in wstunnel's JWT. Unless a certificate
-// is wanted from the start, it first connects without one: a proxy whose client certificate is
-// optional (HAProxy verify optional) lets that through. If the server asked for one and refused,
-// it tries again with one and keeps offering it for the next connections.
+// dial opens one WebSocket per flow: first without a client certificate unless wanted, then with one if the server refused.
 func (d *dialer) dial(ctx context.Context) (*websocket.Conn, error) {
 	first := d.certFirst.Load()
 	conn, a, resp, err := d.attempt(ctx, first)
@@ -281,8 +278,7 @@ func (d *dialer) attempt(ctx context.Context, offer bool) (*websocket.Conn, *att
 	return conn, a, resp, err
 }
 
-// certRefusal: a refusal that can only be about the missing certificate. A TLS alert during the
-// handshake, or nginx's 495/496. A 400 or 403 may come from wstunnel or an access rule.
+// certRefusal reports a refusal that can only be about the missing certificate: a TLS alert, or nginx's 495/496.
 func certRefusal(resp *http.Response, err error) bool {
 	if resp == nil {
 		return err != nil && strings.Contains(err.Error(), "tls:")
@@ -320,8 +316,7 @@ func (d *dialer) redactedURL() string {
 	return u.Scheme + "://" + u.Host
 }
 
-// token is wstunnel's JWT: {id, p: LocalProtocol, r: host, rp: port}, HS256. The server
-// decodes it without checking the signature, so a random key per token is fine.
+// token is wstunnel's HS256 JWT {id, p, r, rp}; the server doesn't check the signature, so a random key per token is fine.
 func (d *dialer) token() (string, error) {
 	var protocol any
 	switch d.mode {
@@ -416,8 +411,7 @@ type pingSink struct {
 	count *atomic.Uint64
 }
 
-// withPingHook makes dial record (UnixNano) each ping the server sends in seen: wstunnel's
-// server pings every 30 s by default, which proves the connection works as well as our own.
+// withPingHook makes dial record each server ping in seen (wstunnel pings every 30 s, which proves the connection works).
 func withPingHook(ctx context.Context, seen *atomic.Int64, count *atomic.Uint64) context.Context {
 	return context.WithValue(ctx, pingHookKey{}, pingSink{seen, count})
 }

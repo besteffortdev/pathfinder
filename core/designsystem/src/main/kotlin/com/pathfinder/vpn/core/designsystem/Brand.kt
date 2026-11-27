@@ -54,11 +54,7 @@ fun PathfinderTopBar(
     )
 }
 
-/**
- * The lockup: the shield, then "Pathfinder" over a spaced-out "VPN". Only the shield when the
- * space is narrower than the lockup (large font sizes widen the top bar's actions), rather than a
- * clipped "Pathfind".
- */
+/** The lockup (shield, "Pathfinder" over a spaced "VPN"); only the shield when there is less room than the lockup needs. */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
     // A logo: fixed size (dp, not sp), else 200% font size broke it into "Path / find / er".
@@ -95,10 +91,7 @@ fun Wordmark(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The compass needle glyph, the app's motion motif: north half in [color], south half dimmer,
- * turned by [rotation] degrees.
- */
+/** The compass needle glyph: north half in [color], south half dimmer, turned by [rotation] degrees. */
 @Composable
 fun CompassNeedle(color: Color, modifier: Modifier = Modifier, rotation: Float = 0f, hub: Color = Color.Transparent) {
     Canvas(modifier) {
@@ -116,10 +109,7 @@ fun CompassNeedle(color: Color, modifier: Modifier = Modifier, rotation: Float =
 }
 
 /** The few icons the app needs, drawn here rather than pulling in an icon library. */
-/**
- * Material's switch with a visible "off" state: by default the unchecked thumb uses `outline`, which
- * the brand palette sets to the same color as the track (`surfaceContainerHighest`), so it vanished.
- */
+/** Material's switch with a visible "off" thumb (with the brand palette Material's unchecked thumb matched the track). */
 @Composable
 fun PathfinderSwitch(
     checked: Boolean,

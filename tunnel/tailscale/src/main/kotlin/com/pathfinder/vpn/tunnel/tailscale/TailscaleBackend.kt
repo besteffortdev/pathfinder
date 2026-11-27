@@ -98,11 +98,7 @@ internal class TailscaleBackend @Inject constructor(@ApplicationContext private 
         }
     }
 
-    /**
-     * Logs the current (new) login profile in to [controlUrl] as [hostname] (empty: the phone's
-     * name): with [authKey] directly, else through the browser (BrowseToURL on the bus). Prefs are
-     * edited first and passed whole to start, which resets the control client, as Tailscale's app does.
-     */
+    /** Logs the current login profile in to [controlUrl] as [hostname], with [authKey] or the browser; prefs are passed whole to start. */
     fun login(controlUrl: String, hostname: String, authKey: String?) {
         val masked = JSONObject()
             .put("ControlURL", controlUrl).put("ControlURLSet", true)

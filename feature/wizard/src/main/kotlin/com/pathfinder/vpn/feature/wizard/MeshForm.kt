@@ -39,10 +39,7 @@ enum class Mesh(
     }
 }
 
-/**
- * The mesh VPN page: a device name and the browser sign-in to the vendor's service; "Manual
- * setup" ([manual]) adds the server URL and a join key (NetBird setup key, Tailscale auth key).
- */
+/** The mesh VPN page: a device name and the browser sign-in; [manual] adds the server URL and a join key. */
 data class MeshForm(
     val mesh: Mesh = Mesh.NETBIRD,
     /** Empty: the vendor's service. */

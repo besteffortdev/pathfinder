@@ -209,10 +209,7 @@ fun GroupEditorScreen(onDone: () -> Unit, viewModel: GroupEditorViewModel = hilt
     }
 }
 
-/**
- * "A server that goes down is noticed after about 5 to 30 seconds." The monitor waits the
- * interval after each check, and a failing check itself takes up to 10 s.
- */
+/** "A server that goes down is noticed after about X to Y seconds": the interval after each check plus up to 10 s per failing check. */
 private fun detectionTime(interval: String, failures: String): String? {
     val every = interval.toIntOrNull()?.takeIf { it in 5..3_600 } ?: return null
     val count = failures.toIntOrNull()?.takeIf { it in 1..10 } ?: return null

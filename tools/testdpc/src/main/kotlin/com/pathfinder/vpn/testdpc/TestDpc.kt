@@ -1,3 +1,12 @@
+/*
+ * Sets the VPN app's managed configuration, as an MDM would:
+ *
+ *   adb shell dpm set-device-owner com.pathfinder.vpn.testdpc/.AdminReceiver
+ *   adb shell am broadcast -a com.pathfinder.vpn.testdpc.SET \
+ *       -n com.pathfinder.vpn.testdpc/.SetRestrictionsReceiver --es json <base64 JSON object>
+ *
+ * The JSON object replaces the whole configuration; {} clears it. Base64 avoids shell quoting.
+ */
 package com.pathfinder.vpn.testdpc
 
 import android.app.admin.DeviceAdminReceiver
@@ -14,15 +23,7 @@ import org.json.JSONObject
 
 class AdminReceiver : DeviceAdminReceiver()
 
-/**
- * Sets the VPN app's managed configuration, as an MDM would:
- *
- *   adb shell dpm set-device-owner com.pathfinder.vpn.testdpc/.AdminReceiver
- *   adb shell am broadcast -a com.pathfinder.vpn.testdpc.SET \
- *       -n com.pathfinder.vpn.testdpc/.SetRestrictionsReceiver --es json <base64 JSON object>
- *
- * The JSON object replaces the whole configuration; {} clears it. Base64 avoids shell quoting.
- */
+/** Sets the VPN app's managed configuration as an MDM would (usage in the file header). */
 class SetRestrictionsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val result = runCatching {

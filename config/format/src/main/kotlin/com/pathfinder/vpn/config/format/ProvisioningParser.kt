@@ -113,7 +113,8 @@ private object NoneDecryptor : PayloadDecryptor {
 
 private val DECRYPTORS = listOf<PayloadDecryptor>(NoneDecryptor).associateBy { it.alg }
 
-internal val ID = Regex("[A-Za-z0-9._-]{1,64}")
+/** "." and ".." are refused: ids name engine state folders (EngineFiles). */
+internal val ID = Regex("(?!\\.+$)[A-Za-z0-9._-]{1,64}")
 private val DOMAIN = Regex("[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*")
 private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
@@ -214,7 +215,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
     }
 
     private fun group(dto: FailoverGroupDto): FailoverGroup {
-        if (!ID.matches(dto.id)) fail("'id' may only use letters, digits, '.', '_' and '-' (at most 64)")
+        if (!ID.matches(dto.id)) fail("'id' may only use letters, digits, '.', '_' and '-' (at most 64), and not only dots")
         if (dto.name.isBlank() || dto.name.length > 100) fail("'name' must be 1 to 100 characters")
         if (dto.profiles.isEmpty()) fail("'profiles' must name at least one profile")
         dto.profiles.firstOrNull { !ID.matches(it) }?.let { fail("'profiles': '$it' is not a profile id") }
@@ -260,7 +261,7 @@ private class Reader(val source: ProfileSource, val now: Instant, val newRef: ()
     }
 
     private fun profile(dto: ProfileDto): ProfileDraft {
-        if (!ID.matches(dto.id)) fail("'id' may only use letters, digits, '.', '_' and '-' (at most 64)")
+        if (!ID.matches(dto.id)) fail("'id' may only use letters, digits, '.', '_' and '-' (at most 64), and not only dots")
         if (dto.name.isBlank() || dto.name.length > 100) fail("'name' must be 1 to 100 characters")
         val blocks = listOfNotNull(
             "wireguard".takeIf { dto.wireguard != null || dto.wireguardConf != null },

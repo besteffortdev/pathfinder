@@ -80,19 +80,12 @@ data class TunConfig(
     }
 }
 
-/**
- * Implemented by the one VpnService. Engines call [establish] after negotiating with the server
- * (callback style), not before.
- */
+/** Implemented by the one VpnService; engines call [establish] after negotiating with the server, not before. */
 interface TunFdProvider {
     /** The provider keeps ownership of the returned descriptor and closes it on teardown. */
     fun establish(config: TunConfig): ParcelFileDescriptor
     fun protect(socketFd: Int): Boolean
 
-    /**
-     * Looks [host] up on the network under the VPN, for servers reached through protected sockets.
-     * The VPN's own DNS may give an inside address (split horizon), a stale one, or nothing while
-     * traffic is blocked.
-     */
+    /** Looks [host] up on the network under the VPN (the VPN's DNS may give an inside address, a stale one, or nothing). */
     fun resolve(host: String): List<InetAddress> = InetAddress.getAllByName(host).toList()
 }

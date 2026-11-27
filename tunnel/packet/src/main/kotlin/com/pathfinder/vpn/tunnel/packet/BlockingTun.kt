@@ -1,3 +1,12 @@
+/*
+ * The kill switch's tun reader (design 7.1). The app stays inside the VPN like every other app, so
+ * Android updates the VPN in place when the real tunnel replaces this one instead of tearing it down
+ * and rebuilding it (a window where Android has been seen to leak DNS). The engines still need to
+ * look up their servers: the gate picks out this app's queries to the sink resolver and the
+ * upstream answers them from the underlying network. Everything else is dropped.
+ *
+ * The tun stays owned by the caller; stop() ends the thread.
+ */
 package com.pathfinder.vpn.tunnel.packet
 
 import android.os.ParcelFileDescriptor
@@ -55,15 +64,7 @@ class SinkDnsGate(
     }
 }
 
-/**
- * Reads the kill switch's tun (design 7.1). The app stays inside the VPN like every other app,
- * so Android updates the VPN in place when the real tunnel replaces this one instead of tearing
- * it down and rebuilding it (a window where Android has been seen to leak DNS). The engines still
- * need to look up their servers: [gate] picks out this app's queries to the sink resolver and
- * [upstream] answers them from the underlying network. Everything else is dropped.
- *
- * The tun stays owned by the caller; [stop] ends the thread.
- */
+/** Reads the kill switch's tun: answers only this app's sink-DNS lookups and drops the rest (see the file header). */
 class BlockingTun(
     private val tun: ParcelFileDescriptor,
     private val gate: SinkDnsGate,

@@ -22,20 +22,12 @@ import kotlinx.serialization.json.putJsonObject
 /** The API answered with an error [code] (Proton's own codes, 9001 = human verification). */
 class ProtonError(val code: Int, message: String, val details: JsonObject? = null) : Exception(message)
 
-/**
- * Proton VPN's account API, as its own clients use it: SRP sign-in (and 2FA), the plan's tier,
- * the server list, and a persistent WireGuard certificate (what account.protonvpn.com creates
- * for downloaded configurations). Blocking: call on an IO thread.
- */
+/** Proton VPN's account API as its clients use it (SRP sign-in, 2FA, tier, servers, WireGuard certificate); blocking. */
 object Proton {
     private const val BASE = "https://vpn-api.proton.me"
 
     /** Proton's own Python library sends this when its caller names no app; custom names are refused. */
-    /**
-     * How the app names itself to Proton: honestly, in the form Proton's SDK asks third-party apps
-     * to use (`external-<product>-<name>@<semver>-<channel>`). "Other" (python-proton-core's default)
-     * got error 2028 "unusual activity" or a CAPTCHA; this one gets ordinary answers.
-     */
+    /** The app's honest third-party id for Proton, `external-<product>-<name>@<semver>-<channel>` ("Other" got 2028 or a CAPTCHA). */
     fun appVersion(versionName: String?): String {
         val semver = versionName?.let { Regex("""^\d+\.\d+\.\d+""").find(it)?.value } ?: "0.0.0"
         return "external-vpn-pathfinder_vpn@$semver-stable"
@@ -176,10 +168,7 @@ object Proton {
         appendLine("AllowedIPs = 0.0.0.0/0, ::/0")
     }
 
-    /**
-     * Online servers the plan includes, by exit country and city. Each logical server ("CA#42")
-     * becomes one entry, reached through its first online physical server.
-     */
+    /** Online servers the plan includes, by country and city; each logical server goes through its first online physical one. */
     fun parseLogicals(text: String, maxTier: Int): List<ServerCountry> {
         val root = json.parseToJsonElement(text).jsonObject
         data class Entry(val country: String, val city: String, val relay: ServerRelay)

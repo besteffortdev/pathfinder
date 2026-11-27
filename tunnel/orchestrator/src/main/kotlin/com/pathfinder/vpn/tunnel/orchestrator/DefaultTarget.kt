@@ -19,10 +19,7 @@ interface DefaultTargetSource {
     val changes: Flow<Unit>
 }
 
-/**
- * Design section 7.2, in order: what the engine negotiated, then the profile (DNS, MTU, split
- * tunnel), then the managed policy, which wins.
- */
+/** Merges the tun settings (design 7.2): the engine's, then the profile's (DNS, MTU, split tunnel), then the managed policy's. */
 internal fun TunConfig.merge(network: NetworkOptions, policy: TunnelPolicy = TunnelPolicy()): TunConfig {
     val split = network.splitTunnel
     val appMode = policy.splitAppMode ?: split.appMode
@@ -41,11 +38,7 @@ internal fun TunConfig.merge(network: NetworkOptions, policy: TunnelPolicy = Tun
     )
 }
 
-/**
- * The kill switch's tun: everything the profile would tunnel goes nowhere. Same apps as the real
- * tun, this one included: Android then swaps one for the other in place instead of rebuilding the
- * VPN. Engines reach their servers through protected sockets, and the service answers their DNS.
- */
+/** The kill switch's tun: blocks what the profile would tunnel, with the same app lists so Android swaps it in place. */
 internal fun blockingConfig(network: NetworkOptions, policy: TunnelPolicy) = TunConfig(
     sessionName = "Reconnecting (traffic blocked)",
     addresses = listOf("10.255.255.254/32", "fd00:ffff:ffff:ffff::1/128"),

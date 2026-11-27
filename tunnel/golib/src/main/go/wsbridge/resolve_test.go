@@ -24,8 +24,7 @@ func (r *resolver) Resolve(string) string {
 	return r.ip
 }
 
-// The app resolved the server on the network of the moment (here an unreachable TEST-NET address,
-// like a LAN address after a move to mobile data): each dial looks the name up again instead.
+// Each dial looks the server up again instead of reusing the address from the network of the moment.
 func TestEachDialResolvesTheServerAgain(t *testing.T) {
 	_, srv := startFake(t, false)
 	_, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
@@ -47,8 +46,7 @@ func TestEachDialResolvesTheServerAgain(t *testing.T) {
 	}
 }
 
-// Right after a move to mobile data its DNS may not answer yet: the dial asks again instead of
-// using the last address (here unreachable) and waiting out the connect timeout.
+// Right after a network move the dial asks again while the lookup fails instead of waiting out the old address.
 func TestDialAsksAgainWhileTheLookupFails(t *testing.T) {
 	_, srv := startFake(t, false)
 	_, port, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))

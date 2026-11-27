@@ -22,10 +22,7 @@ import kotlinx.coroutines.withContext
 /** A client certificate from the Android credential store: the key never leaves it, only signs. */
 class ClientCredential(val alias: String, val privateKey: PrivateKey, val chain: List<X509Certificate>)
 
-/**
- * KeyChain access (design section 3, core/certs). An app may use an alias only after the user
- * picked it in [chooseAlias], or after the device admin granted it to this app.
- */
+/** KeyChain access: an alias is usable only once the user picked it in [chooseAlias] or the device admin granted it. */
 interface CertStore {
     /** Throws [CertUnavailableException] with a message for the user. */
     suspend fun load(ref: CertRef): ClientCredential
@@ -52,11 +49,7 @@ internal class KeyChainCertStore @Inject constructor(@ApplicationContext private
     }
 }
 
-/**
- * The system picker, which also grants this app the chosen alias (remembered in [KnownAliases]).
- * [server] (host:port) tells Android which server asks, so a device admin can answer for the user.
- * [preselect] suggests an alias (for a profile the admin provisioned). Null when the user cancels.
- */
+/** The system certificate picker, which grants the alias (kept in [KnownAliases]); [server] lets an admin answer; null on cancel. */
 suspend fun chooseAlias(activity: Activity, preselect: String? = null, server: String? = null): String? = suspendCancellableCoroutine { cont ->
     val uri = server?.let { Uri.parse("https://$it") }
     KeyChain.choosePrivateKeyAlias(activity, { alias ->

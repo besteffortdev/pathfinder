@@ -67,11 +67,7 @@ data class CertificateInfo(
     val expired: Boolean get() = validUntil?.before(Date()) == true
 }
 
-/**
- * Troubleshooting → Client certificates. Android shows an app only the credential store aliases
- * the user picked for it or the device admin granted, so this lists the ones profiles refer to
- * (plus any picked here) and checks each; the system picker lists every installed certificate.
- */
+/** Client certificates page: checks the aliases profiles use (Android shows an app only granted ones) and the PKCS#12 files. */
 @HiltViewModel
 class CertificatesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,

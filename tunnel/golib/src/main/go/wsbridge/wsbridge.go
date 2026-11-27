@@ -19,10 +19,7 @@ import (
 	"time"
 )
 
-// Protector keeps a socket out of the VPN (VpnService.protect). Called before connect.
-// Resolve looks a name up on the network under the VPN and returns one address, or "" (then the
-// last one is used): called before each dial, so a relay follows Wi-Fi/mobile changes and never
-// uses the VPN's own answer (split horizon: an inside address unreachable from outside).
+// Protector protects sockets from the VPN and resolves names on the underlying network before each dial ("" = last address).
 type Protector interface {
 	Protect(fd int32) bool
 	Resolve(host string) string
@@ -99,11 +96,7 @@ type Bridge struct {
 	lastError   atomic.Pointer[string]
 }
 
-// Start checks that the server accepts a WebSocket for the target (so errors such as a wrong
-// prefix, a refused pin or an unreachable target show up before the engine starts), then
-// listens on 127.0.0.1 with a random port. certs answers a server that asks for a client
-// certificate (nil: none is sent). With owners, only sockets of cfg.uid may use it
-// (nil: anyone, for tests).
+// Start checks that the server accepts a WebSocket for the target, then relays on a random 127.0.0.1 port (nil certs/owners: none/anyone).
 func Start(configJSON string, protector Protector, owners Owners, certs ClientCerts, logger Logger) (*Bridge, error) {
 	var cfg config
 	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
@@ -180,8 +173,7 @@ func (b *Bridge) LastError() string {
 	return ""
 }
 
-// Stats returns {"tx":..,"rx":..,"connects":..,"failures":..,"refused":..} (payload bytes, WebSockets
-// opened, failed, local connections refused).
+// Stats returns JSON counters: tx and rx (payload bytes), connects, failures, refused (local connections).
 func (b *Bridge) Stats() string {
 	out, _ := json.Marshal(map[string]uint64{
 		"tx": b.txBytes.Load(), "rx": b.rxBytes.Load(),

@@ -27,10 +27,7 @@ interface FailoverGroupRepository {
     suspend fun applyImport(upsert: List<FailoverGroup>, delete: List<String>)
 }
 
-/**
- * Members are an ordered JSON list rather than a join table: a group may name a profile that
- * another source provides later, and a deleted profile is simply skipped at connect time.
- */
+/** Members are an ordered JSON list, not a join table: a group may name a profile that arrives later or is gone. */
 @Entity(tableName = "failover_groups")
 internal data class FailoverGroupEntity(
     @PrimaryKey val id: String,

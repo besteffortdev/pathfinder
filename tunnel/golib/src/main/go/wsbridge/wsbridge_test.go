@@ -23,8 +23,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-// fakeServer imitates wstunnel's upgrade handling: /<prefix>/events, the destination in a JWT
-// in Sec-WebSocket-Protocol. UDP messages and TCP bytes are echoed back with a prefix.
+// fakeServer imitates wstunnel's upgrade (/<prefix>/events, JWT in Sec-WebSocket-Protocol) and echoes with a prefix.
 type fakeServer struct {
 	prefix   string
 	accepted atomic.Int32

@@ -92,10 +92,7 @@ internal object DohServers {
     const val FIREFOX_CANARY = "use-application-dns.net"
 }
 
-/**
- * Addresses as the two longs [PacketView.addressHi]/[PacketView.addressLo] give (IPv4 mapped into
- * IPv6), looked up without allocating: the packet path asks for every HTTPS packet.
- */
+/** Addresses as the two longs of [PacketView.addressHi]/[PacketView.addressLo], looked up without allocating per packet. */
 internal class AddressSet private constructor(private val lo: LongArray, private val hi: LongArray) {
     val size get() = lo.size
 

@@ -1,3 +1,10 @@
+/*
+ * Proton's SRP-6a sign-in as its clients do it, and the keys of a Proton VPN certificate.
+ *
+ * The SRP modulus comes as an OpenPGP cleartext-signed message from Proton's modulus key
+ * (fingerprint 248097092B458509C508DAC0350585C4E9518F26, an Ed25519 key). A modulus not signed by
+ * it is refused: a bad modulus would let whoever sent it attack the password offline.
+ */
 package com.pathfinder.vpn.feature.wizard
 
 import com.google.crypto.tink.subtle.Ed25519Sign
@@ -49,10 +56,7 @@ object ProtonSrp {
         return Base64.getEncoder().encodeToString(bytes).map { c -> std.indexOf(c).let { if (it < 0) c else bcrypt[it] } }.joinToString("")
     }
 
-    /**
-     * The client's ephemeral and proof for [serverEphemeral] (both little-endian, as the API sends
-     * them in Base64), and the proof the server must answer with. [secret] is only for tests.
-     */
+    /** The client's ephemeral and proof for [serverEphemeral] (little-endian) and the expected server proof; [secret] is for tests. */
     fun proofs(
         version: Int,
         password: String,
@@ -99,11 +103,7 @@ object ProtonSrp {
     }
 }
 
-/**
- * The SRP modulus comes as an OpenPGP cleartext-signed message from Proton's modulus key
- * (fingerprint 248097092B458509C508DAC0350585C4E9518F26, an Ed25519 key). A modulus not signed
- * by it is refused: a bad modulus would let whoever sent it attack the password offline.
- */
+/** Checks that the SRP modulus is signed by Proton's Ed25519 modulus key 248097092B458509C508DAC0350585C4E9518F26 (why: file header). */
 object ProtonModulus {
     /** The key's Ed25519 public key, from its primary key packet. */
     val KEY: ByteArray = hex("16ead65d7c234de9aa8c3ec25e35d5c8a7f4a1fee7f42b662fcbfd7a79338201")
@@ -223,10 +223,7 @@ object ProtonModulus {
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 }
 
-/**
- * The keys of a Proton VPN certificate: an Ed25519 key the API certifies, and the X25519 key
- * WireGuard uses, derived from the same seed (SHA-512 of the seed, clamped).
- */
+/** A Proton certificate's Ed25519 key and the WireGuard X25519 key derived from the same seed (SHA-512, clamped). */
 class ProtonKeys(private val seed: ByteArray) {
     val publicKey: ByteArray = Ed25519Sign.KeyPair.newKeyPairFromSeed(seed).publicKey
 

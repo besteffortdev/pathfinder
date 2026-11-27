@@ -24,10 +24,7 @@ enum class ProfileFormat(val label: String, val extension: String, val mimeType:
 /** One profile written out; [notes] lists what the format could not carry. */
 data class ProfileExport(val text: String, val fileName: String, val notes: List<String>)
 
-/**
- * Writes a single profile in its protocol's own format, the reverse of the wizard's imports, so
- * other apps (and Pathfinder on another device) can read it. Secrets are written in the clear.
- */
+/** Writes one profile in its protocol's own format (the reverse of the wizard's imports); secrets in the clear. */
 object ProfileFormats {
     /** What [profile] can be exported as; locked profiles belong to the organization and can't. */
     fun available(profile: Profile): List<ProfileFormat> {

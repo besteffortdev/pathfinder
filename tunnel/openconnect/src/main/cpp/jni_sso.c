@@ -61,10 +61,7 @@ JNIEXPORT void JNICALL SSO_JNI(enable)(JNIEnv *jenv, jclass jcls, jobject jlib)
 	openconnect_set_external_browser_callback(ctx->vpninfo, open_browser_cb);
 }
 
-/*
- * A flat Java array of name, value, name, value... as the NULL-terminated C array OpenConnect
- * wants. [raw] keeps what GetStringUTFChars returned, so exactly that is released.
- */
+/* A flat Java name/value array as OpenConnect's NULL-terminated array; [raw] keeps what GetStringUTFChars returned. */
 struct pairs {
 	const char **out;
 	const char **raw;
@@ -107,10 +104,7 @@ static void release_pairs(JNIEnv *jenv, struct pairs *p)
 	free(p->jstrs);
 }
 
-/*
- * One page of the sign-in loaded. Returns 0 when OpenConnect has what it needs, -EAGAIN to keep
- * going, another negative errno when the sign-in failed.
- */
+/* One sign-in page loaded: 0 when OpenConnect has what it needs, -EAGAIN to go on, another -errno on failure. */
 JNIEXPORT jint JNICALL SSO_JNI(loadChanged)(JNIEnv *jenv, jclass jcls, jobject jlib, jstring juri,
 					   jobjectArray jcookies, jobjectArray jheaders)
 {

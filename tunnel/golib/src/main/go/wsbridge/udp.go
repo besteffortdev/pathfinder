@@ -199,11 +199,7 @@ func (f *udpFlow) toLocal(conn *websocket.Conn) error {
 	}
 }
 
-// keepAlive pings so that NATs, proxies and CDNs keep the connection (Cloudflare: 100 s idle),
-// and to notice a dead one. Only when nothing has come in for [every] (plus a fifth): data from
-// the server already proves the connection works and keeps every NAT on the way open, so a
-// tunnel that carries traffic, or whose server pings (wstunnel does every 30 s), sends none.
-// received holds the UnixNano of the last message or ping from the server.
+// keepAlive pings after [every] plus a fifth with nothing from the server (NATs, CDNs), so a busy or server-pinged tunnel sends none.
 func keepAlive(ctx context.Context, conn *websocket.Conn, every time.Duration, received *atomic.Int64, sent *atomic.Uint64) error {
 	// The slack: a server that pings at the same interval would otherwise lose the race by a
 	// few milliseconds every time, and both sides would ping.

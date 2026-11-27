@@ -40,11 +40,6 @@ sealed interface HealthCheck {
 
 enum class RuntimeFailureAction { NEXT, RETRY_SAME, STOP }
 
-/**
- * [FASTEST]: before each round, each member's server is timed from outside the tunnel and the
- * members are tried fastest first (those that can't be timed last, in list order). With
- * [FailoverPolicy.failBack], it times them again every [FailoverPolicy.failBackIntervalSec] while
- * connected and moves to one that is clearly faster.
- */
+/** Member order; [FASTEST] times each server from outside the tunnel before each round, and while connected with fail-back. */
 @Serializable
 enum class MemberOrder { PRIORITY, FASTEST }

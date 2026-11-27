@@ -26,10 +26,7 @@ data class ThroughputSample(val rxPerSec: Long, val txPerSec: Long)
 /** The last [ThroughputMeter.capacity] seconds, oldest first, and the totals since the tunnel came up. */
 data class Throughput(val samples: List<ThroughputSample>, val rxBytes: Long, val txBytes: Long)
 
-/**
- * Turns cumulative byte counters into per-second rates. A gap between samples (nobody was
- * watching) is filled with its average rate, so the graph and the totals stay continuous.
- */
+/** Turns cumulative byte counters into per-second rates; a gap between samples is filled with its average rate. */
 class ThroughputMeter(val capacity: Int = 60) {
     private val samples = ArrayDeque<ThroughputSample>()
     private var startRx = -1L
@@ -65,11 +62,7 @@ class ThroughputMeter(val capacity: Int = 60) {
         Throughput(samples.toList(), (rx - startRx).coerceAtLeast(0), (tx - startTx).coerceAtLeast(0))
 }
 
-/**
- * Throughput of the current connection, from this app's own traffic counters: the engines' sockets
- * belong to this app, so they count the tunnel's encrypted traffic (including protocol overhead),
- * while the apps using the tunnel are counted under their own uids.
- */
+/** Throughput of the current connection from this app's own counters: the engines' encrypted traffic, overhead included. */
 @Singleton
 class ThroughputMonitor @Inject constructor(private val connectionManager: ConnectionManager) {
     private class Session(val since: Instant, val meter: ThroughputMeter)

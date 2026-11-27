@@ -15,10 +15,7 @@ import javax.inject.Singleton
 @MapKey
 annotation class ProtocolKey(val value: Protocol)
 
-/**
- * Wraps every engine, so that a profile with a `NetworkOptions.transport` reaches its server
- * through a relay (tunnel/transport). Engines without one go straight through.
- */
+/** Wraps every engine, so a profile with a `NetworkOptions.transport` reaches its server through the relay. */
 fun interface EngineDecorator {
     fun decorate(engine: TunnelEngine): TunnelEngine
 }

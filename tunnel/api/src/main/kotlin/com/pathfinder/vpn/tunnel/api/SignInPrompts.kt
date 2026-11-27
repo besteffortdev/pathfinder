@@ -27,11 +27,7 @@ sealed interface SignInRequest {
         data class Choice(val name: String, val label: String)
     }
 
-    /**
-     * A web sign-in (SAML/SSO). In the app's browser ([external] false) each loaded page goes to
-     * the engine through [pageLoaded] until it has its token; [external] pages open in the
-     * user's browser, which hands the token back to the engine by itself.
-     */
+    /** A web sign-in (SAML/SSO): in-app pages go to the engine through [pageLoaded]; [external] ones open in the user's browser. */
     class Web(override val profileName: String, val url: String, val external: Boolean) : SignInRequest {
         private val _pages = Channel<WebPage>(Channel.UNLIMITED)
         val pages: ReceiveChannel<WebPage> get() = _pages
@@ -50,10 +46,7 @@ sealed interface SignInRequest {
 /** One loaded page of a web sign-in: its address, its cookies and what it says (name, value). */
 data class WebPage(val url: String, val cookies: List<Pair<String, String>>, val headers: List<Pair<String, String>>)
 
-/**
- * Engines ask, the UI answers (the sign-in screen, through a notification when the app is not in
- * front). One request at a time; [pending] is what the screen shows.
- */
+/** Engines ask, the UI answers (sign-in screen, or a notification when the app is not in front); one request at a time. */
 @Singleton
 class SignInPrompts @Inject constructor() {
     class Pending internal constructor(val request: SignInRequest) {

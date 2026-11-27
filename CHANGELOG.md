@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.21.3 (2026-11-27)
+
+### Fixed
+- **Deleting a profile can no longer erase the app's other data.** A provisioning file could give
+  a profile the id `..`; deleting that profile then removed every stored key and password. Ids
+  made only of dots are now refused at import, with a message on the Import screen.
+- **A malformed packet no longer stops traffic.** A short ICMP packet made the firewall and ad
+  blocking read past the packet's end, and any packet the filter could not handle ended traffic in
+  that direction until you reconnected. Such packets are now dropped one at a time.
+- **Huge files in the provisioning folder no longer crash the app.** Files over 1 MB go to
+  `failed/` with a reason, even when they grow after the size check or come with a large `.sig`.
+- **Closing the export dialog during an export** no longer shows "could not export".
+- **Saved keys and passwords survive a crash while saving**: a secret is written to a temporary
+  file first, so an interrupted write never leaves it unreadable.
+- **ZeroTier** checks packet sizes before handing them to its engine, and frees memory it held on
+  its own threads.
+
 ## 1.21.2 (2026-11-27)
 
 ### Changed

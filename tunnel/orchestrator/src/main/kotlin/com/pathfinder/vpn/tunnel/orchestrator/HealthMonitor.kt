@@ -171,10 +171,7 @@ internal class DefaultHealthMonitor @Inject constructor(
         is HealthCheck.Ping -> withTimeoutOrNull(PROBE_TIMEOUT) { probes.async { pings(check.host) }.await() } ?: false
     }
 
-    /**
-     * Up to [PING_TRIES] ICMP echoes on an unprivileged ping socket, through the tunnel; true at the
-     * first reply. The kernel fills in the identifier and checksum, and only delivers our replies.
-     */
+    /** Up to [PING_TRIES] ICMP echoes through the tunnel on an unprivileged ping socket; true at the first reply. */
     private fun pings(host: String): Boolean {
         val address = try {
             InetAddress.getByName(host)

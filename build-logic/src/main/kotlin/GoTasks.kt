@@ -1,3 +1,16 @@
+/*
+ * Gradle tasks for the Go library (tunnel/golib).
+ *
+ * PatchGoRuntimeClock makes the Go runtime's monotonic clock CLOCK_BOOTTIME on Linux/Android, as
+ * WireGuard's own Android build does: with CLOCK_MONOTONIC, time stops while the phone sleeps, so
+ * WireGuard's handshake and keepalive timers go stale after deep sleep. It fails if the runtime no
+ * longer has the expected instruction, so a Go update gets re-checked.
+ *
+ * GoSharedLibrary builds with `go build -buildmode=c-shared` per ABI, the NDK's clang as the cgo
+ * compiler; modules come from the Go proxy and are checked against the package's go.sum.
+ * GoBindings runs gobind as `gomobile bind` does: `go.Seq` plus one Java class per exported type,
+ * and a Go package main for GoSharedLibrary.generatedSources.
+ */
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
@@ -39,12 +52,7 @@ object GoHost {
     }
 }
 
-/**
- * Makes the Go runtime's monotonic clock CLOCK_BOOTTIME on Linux/Android (as WireGuard's own Android
- * build does): with CLOCK_MONOTONIC, time stops while the phone sleeps, so WireGuard's handshake
- * and keepalive timers go stale after deep sleep. Fails if the runtime no longer has the expected
- * instruction, so a Go update gets re-checked.
- */
+/** Patches the Go runtime's monotonic clock to CLOCK_BOOTTIME (why: see the file header). */
 abstract class PatchGoRuntimeClock : DefaultTask() {
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
     abstract val toolchainStamp: RegularFileProperty
@@ -69,11 +77,7 @@ abstract class PatchGoRuntimeClock : DefaultTask() {
     }
 }
 
-/**
- * Builds a Go package as an Android JNI library (`go build -buildmode=c-shared`) for each ABI,
- * with the NDK's clang as the cgo compiler. Output: `<outputDir>/<abi>/lib<name>.so`, a jniLibs tree.
- * Modules come from the Go proxy and are checked against the package's go.sum.
- */
+/** Builds a Go package as a c-shared JNI library per ABI with the NDK's clang: `<outputDir>/<abi>/lib<name>.so`. */
 abstract class GoSharedLibrary : DefaultTask() {
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val goSources: DirectoryProperty
@@ -153,11 +157,7 @@ abstract class GoSharedLibrary : DefaultTask() {
     }
 }
 
-/**
- * Runs gobind (golang.org/x/mobile/cmd/gobind, at the version in the module's go.sum) on Go
- * packages, as `gomobile bind` does: Java classes into [javaDir] (`go.Seq` and one class per
- * exported type) and a Go package main into [goDir] for [GoSharedLibrary.generatedSources].
- */
+/** Runs gobind (version from go.sum) as `gomobile bind` does: Java classes into [javaDir], Go glue into [goDir]. */
 abstract class GoBindings : DefaultTask() {
     /** The Go module whose go.mod pins gobind and the bound packages. */
     @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)

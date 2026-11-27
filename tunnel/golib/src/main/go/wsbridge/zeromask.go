@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+//
+// zeroMaskConn rewrites the client's WebSocket frames to carry an all-zero masking key, so the
+// payload goes out as it is. A wstunnel server started without --websocket-mask-frame forwards
+// frames without unmasking them (wstunnel's own client doesn't mask); a server that does unmask
+// XORs with zeros and gets the same bytes. Masking only protects plain-HTTP proxy caches, and the
+// relay runs over TLS. The HTTP upgrade request before the first frame passes unchanged.
 
 package wsbridge
 
@@ -8,11 +14,7 @@ import (
 	"sync"
 )
 
-// zeroMaskConn rewrites the client's WebSocket frames to carry an all-zero masking key, so the
-// payload goes out as it is. A wstunnel server started without --websocket-mask-frame forwards
-// frames without unmasking them (wstunnel's own client doesn't mask); a server that does unmask
-// XORs with zeros and gets the same bytes. Masking only protects plain-HTTP proxy caches, and
-// the relay runs over TLS. The HTTP upgrade request before the first frame passes unchanged.
+// zeroMaskConn rewrites outgoing WebSocket frames to an all-zero masking key (why: see the file header).
 type zeroMaskConn struct {
 	net.Conn
 	mu sync.Mutex
@@ -39,8 +41,7 @@ func (c *zeroMaskConn) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// rewrite appends p, rewritten, to out. A frame header split across writes is held back until
-// it is complete.
+// rewrite appends p, rewritten, to out, holding back a frame header split across writes.
 func (c *zeroMaskConn) rewrite(out, p []byte) []byte {
 	for len(p) > 0 {
 		switch {

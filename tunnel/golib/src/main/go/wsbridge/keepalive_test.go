@@ -20,8 +20,7 @@ const (
 	pinging            // a ping every 100 ms, like wstunnel's every 30 s
 )
 
-// runKeepAlive runs keepAlive at 100 ms for 700 ms against a server of that kind and returns
-// how many pings the server got.
+// runKeepAlive runs keepAlive at 100 ms for 700 ms against a server of that kind and returns the pings it got.
 func runKeepAlive(t *testing.T, kind serverKind) int32 {
 	t.Helper()
 	var pings atomic.Int32

@@ -44,6 +44,13 @@ class ProvisioningParserTest {
         """{"id":"$id","name":"$id","protocol":"wireguard"$extra,"wireguard":{"privateKey":"$key1","addresses":["10.0.0.2/32"],"peers":[{"publicKey":"$key2","endpoint":"vpn.example.com:51820","allowedIps":["0.0.0.0/0"]}]}}"""
 
     @Test
+    fun `ids made only of dots are refused, since ids name engine state folders`() {
+        val parsed = parse(file(wireGuard(".."), wireGuard("."), wireGuard("a.b"))).getOrThrow()
+        assertEquals(listOf("a.b"), parsed.profiles.map { it.profile.id })
+        assertEquals(2, parsed.errors.count { "not only dots" in it })
+    }
+
+    @Test
     fun `the full example in the docs imports everything without errors or warnings`() {
         val parsed = parse(fullExample).getOrThrow()
         assertEquals(emptyList<String>(), parsed.errors)
@@ -140,7 +147,7 @@ class ProvisioningParserTest {
         assertEquals(setOf("good", "bad id", "mixed", "psk", "typo", "conf", "ws-url", "ws-ssl", "ws-type", "ws-half", "ws-ok"), parsed.mentionedIds)
         val expected = listOf(
             "Profile 'good': an earlier profile in this file has the same id",
-            "Profile 'bad id': 'id' may only use letters, digits, '.', '_' and '-' (at most 64)",
+            "Profile 'bad id': 'id' may only use letters, digits, '.', '_' and '-' (at most 64), and not only dots",
             "Profile 'mixed': has 'ikev2' settings but 'protocol' is \"openvpn\"",
             "Profile 'psk': ikev2.auth.psk (for \"psk\") is required",
             "Profile 'typo': unknown setting 'usrname'",

@@ -30,6 +30,8 @@ static jstring take_string(JNIEnv *env, char *value)
 JNIEXPORT jint JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgTurnOn(JNIEnv *env, jclass c, jint fd, jint mtu, jstring settings)
 {
 	const char *chars = (*env)->GetStringUTFChars(env, settings, 0);
+	if (!chars)
+		return -1; // OutOfMemoryError pending
 	size_t length = (size_t)(*env)->GetStringUTFLength(env, settings);
 	int handle = wgTurnOn(fd, mtu, (struct go_string){ .str = chars, .n = length });
 	(*env)->ReleaseStringUTFChars(env, settings, chars);
@@ -64,6 +66,8 @@ JNIEXPORT jstring JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgGe
 JNIEXPORT jstring JNICALL Java_com_pathfinder_vpn_tunnel_wireguard_WgNative_wgPublicKey(JNIEnv *env, jclass c, jstring private_key)
 {
 	const char *chars = (*env)->GetStringUTFChars(env, private_key, 0);
+	if (!chars)
+		return NULL;
 	size_t length = (size_t)(*env)->GetStringUTFLength(env, private_key);
 	jstring result = take_string(env, wgPublicKey((struct go_string){ .str = chars, .n = length }));
 	(*env)->ReleaseStringUTFChars(env, private_key, chars);

@@ -7,11 +7,7 @@ internal object NetbirdTun {
     /** NetBird's default: WireGuard over relays and ICE needs headroom below 1500. */
     const val DEFAULT_MTU = 1280
 
-    /**
-     * [address] and [addressV6] are host prefixes ("100.92.1.2/16"); [dns] is NetBird's own
-     * resolver, empty when DNS is off; [searchDomains] and [routes] are ';'-separated. The routes
-     * include the overlay network itself.
-     */
+    /** NetBird's tun: [address]/[addressV6] host prefixes, [dns] its resolver (empty: off), ';'-separated search domains and routes. */
     fun config(
         sessionName: String,
         address: String,
@@ -43,10 +39,7 @@ internal object NetbirdTun {
         return config.copy(addresses = others + listOfNotNull(address.trim().ifEmpty { null }))
     }
 
-    /**
-     * One line of IFaceDiscover.IFaces(): "name index mtu up broadcast loopback p2p multicast | addr/prefix ...".
-     * NetBird lists the phone's interfaces this way because Android hides netlink from apps.
-     */
+    /** One line of IFaceDiscover.IFaces() ("name index mtu flags | addr/prefix ..."); NetBird asks because Android hides netlink. */
     fun interfaceLine(
         name: String,
         index: Int,

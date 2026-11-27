@@ -204,10 +204,7 @@ internal class NetbirdEngine @Inject constructor(
             return connected.await()
         }
 
-        /**
-         * Writes the management URL into NetBird's config (created with a new WireGuard key on
-         * first use) and, with a setup key, registers this device once per key and server.
-         */
+        /** Writes the management URL into NetBird's config (new WireGuard key on first use) and registers once per setup key and server. */
         private suspend fun register() {
             val auth = try {
                 Auth(configFile.path, settings.managementUrl, null)

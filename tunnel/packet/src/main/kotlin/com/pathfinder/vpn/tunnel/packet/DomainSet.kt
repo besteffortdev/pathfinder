@@ -71,11 +71,7 @@ class DomainSet private constructor(private val hashes: LongArray) {
     }
 }
 
-/**
- * Hosts files ("0.0.0.0 ads.example.com"), plain domain lists and the domain rules of AdBlock-style
- * lists ("||ads.example.com^"). Exceptions, cosmetic rules and rules with options other than
- * $important are skipped: they need a browser, not DNS.
- */
+/** Reads hosts files, plain domain lists and AdBlock-style "||domain^" rules; rules that need a browser are skipped. */
 object BlocklistParser {
     private val LOCAL_NAMES = setOf("localhost", "localhost.localdomain", "local", "broadcasthost", "ip6-localhost", "ip6-loopback")
 

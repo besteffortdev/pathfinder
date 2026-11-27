@@ -1,3 +1,10 @@
+/*
+ * Provisioning file -> profiles, secrets and failover groups (design section 8, steps 1-4 and 6).
+ * Moving or deleting the file afterwards is the caller's job, since that depends on how it was read.
+ *
+ * Sources rank managed config > file import, and neither ever touches a profile created on the
+ * device. A managed payload is the desired state of the managed profiles: always replace mode.
+ */
 package com.pathfinder.vpn.config.importer
 
 import com.pathfinder.vpn.config.format.ImportMode
@@ -65,13 +72,7 @@ fun interface ProtocolPolicy {
     fun allows(protocol: Protocol): Boolean
 }
 
-/**
- * Provisioning file -> profiles, secrets and failover groups (design section 8, steps 1-4 and 6). Moving or
- * deleting the file afterwards is the caller's job, since that depends on how it was read.
- *
- * Sources rank managed config > file import, and neither ever touches a profile created on the
- * device. A managed payload is the desired state of the managed profiles: always replace mode.
- */
+/** Provisioning file -> profiles, secrets and failover groups (design 8, steps 1-4 and 6; rules in the file header). */
 @Singleton
 class ImportPipeline @Inject internal constructor(
     private val profiles: ProfileRepository,
@@ -291,10 +292,7 @@ class ImportPipeline @Inject internal constructor(
             old.network.withSecrets(oldValues) == new.network.withSecrets(values)
     }
 
-    /**
-     * An admin often provisions OpenVPN and SSL VPN profiles without the user's own username and
-     * password, which the user then enters in the app. Importing the profile again must not drop them.
-     */
+    /** Keeps the OpenVPN/SSL VPN credentials the user entered when an admin's profile without them is imported again. */
     private fun keepUserCredentials(old: Profile?, draft: ProfileDraft): ProfileDraft {
         val new = draft.profile.settings
         val previous = old?.settings

@@ -8,11 +8,7 @@ object PacketSizeSearch {
     /** Close enough: the search stops when the gap is this small. */
     const val STEP = 8
 
-    /**
-     * The largest packet size up to [top] that [answers] (size, tries) gets a reply for: [top] when
-     * it gets through, [floor] when even that is lost. Null when a [small] packet gets no answer
-     * (the host doesn't answer pings, or the tunnel isn't passing traffic), so nothing is known.
-     */
+    /** The largest size up to [top] that [answers] replies to ([floor] if none); null when even a [small] packet gets no answer. */
     fun find(top: Int, floor: Int, small: Int, answers: (size: Int, tries: Int) -> Boolean): Int? {
         if (!answers(small, 3)) return null
         if (top <= floor || answers(top, 2)) return top

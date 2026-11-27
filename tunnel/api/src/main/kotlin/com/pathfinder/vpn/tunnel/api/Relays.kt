@@ -29,10 +29,7 @@ interface Relay {
 data class RelayStats(val txBytes: Long, val rxBytes: Long, val connects: Long, val failures: Long, val refused: Long = 0)
 
 interface RelayFactory {
-    /**
-     * Starts once the server has accepted a WebSocket for [target]; throws with the reason
-     * otherwise. [credentials] is "user:password" for basic auth, already read from secure storage.
-     */
+    /** Starts once the server accepted a WebSocket for [target], else throws why; [credentials] is "user:password" for basic auth. */
     suspend fun webSocket(
         transport: Transport.WebSocket,
         target: String,

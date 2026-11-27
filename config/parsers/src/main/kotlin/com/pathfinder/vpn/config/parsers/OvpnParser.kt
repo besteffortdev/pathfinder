@@ -28,12 +28,7 @@ data class OvpnConfig(
     val needsCertificate: Boolean get() = !hasClientCert && !needsCredentials && !staticKey
 }
 
-/**
- * Line-based reading of a `.ovpn` file: directives, comments and `<tag>...</tag>` inline blocks.
- * Directives that would run scripts, write files or fight the app over the tun and the
- * management interface are dropped; ones that cannot work (TAP, file references, server mode)
- * are errors the user can act on.
- */
+/** Line-based `.ovpn` reader: drops directives that run scripts, write files or fight over the tun; errors on what can't work here. */
 object OvpnParser {
     /** Inline blocks that are credentials. Everything else (ca, cert, ...) is public. */
     private val SECRET_BLOCKS = setOf("key", "tls-auth", "tls-crypt", "tls-crypt-v2", "secret", "pkcs12", "http-proxy-user-pass")

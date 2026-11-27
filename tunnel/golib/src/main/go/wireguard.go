@@ -166,8 +166,7 @@ func wgGeneratePrivateKey() *C.char {
 	return C.CString(base64.StdEncoding.EncodeToString(key[:]))
 }
 
-// wgPublicKey derives the base64 public key of a base64 private key, or returns NULL if the key
-// is not 32 bytes of base64; the caller frees it.
+// wgPublicKey derives the base64 public key of a base64 private key (NULL if invalid); the caller frees it.
 //
 //export wgPublicKey
 func wgPublicKey(privateKey string) *C.char {

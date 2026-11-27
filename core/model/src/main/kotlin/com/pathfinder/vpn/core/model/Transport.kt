@@ -9,10 +9,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 sealed interface Transport {
-    /**
-     * Over a WebSocket to a wstunnel server (github.com/erebe/wstunnel), which forwards to [target].
-     * Stored as JSON in NetworkOptions; the @SerialName values are a persistence contract.
-     */
+    /** Over a WebSocket to a wstunnel server, which forwards to [target]; the @SerialName values are a persistence contract. */
     @Serializable
     @SerialName("websocket")
     data class WebSocket(
@@ -171,10 +168,7 @@ object TransportEndpoints {
         return Remote(host, port ?: globalPort ?: OPENVPN_PORT, effective.startsWith("tcp"))
     }
 
-    /**
-     * The .ovpn with its remotes, connection blocks and proxies replaced by the relay. Inline
-     * blocks (<ca>, <tls-crypt>...) are kept as they are.
-     */
+    /** The .ovpn with its remotes, connection blocks and proxies replaced by the relay; inline blocks are kept. */
     internal fun openVpnThroughRelay(config: String, port: Int, mode: Mode): String {
         val dropped = setOf(
             "remote", "remote-random", "remote-random-hostname", "proto", "port", "rport", "lport", "bind",

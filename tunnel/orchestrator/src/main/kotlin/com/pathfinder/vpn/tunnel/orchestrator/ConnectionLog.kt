@@ -6,6 +6,7 @@ import com.pathfinder.vpn.core.model.ConnectionEvent
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,8 @@ class ConnectionLog @Inject constructor(private val history: ConnectionHistoryRe
             for (event in queue) {
                 try {
                     history.add(event)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Cannot record ${event.kind}: ${e.message}")
                 }

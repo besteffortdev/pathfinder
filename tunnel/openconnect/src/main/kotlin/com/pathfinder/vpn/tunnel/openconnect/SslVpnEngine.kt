@@ -196,10 +196,7 @@ internal class SslVpnEngine @Inject constructor(
             connected.completeExceptionally(IOException("Stopped"))
         }
 
-        /**
-         * Runs [block] (a question to the user) on the session thread and waits for it, up to
-         * [timeoutMs]; null when it timed out or the connection is being stopped.
-         */
+        /** Runs [block] (a question to the user) on the session thread and waits up to [timeoutMs]; null on timeout or stop. */
         private fun <T> waitForUser(timeoutMs: Long, block: suspend () -> T): T? = runBlocking {
             val job = async { withTimeoutOrNull(timeoutMs) { block() } }
             synchronized(lock) { if (cancelled) job.cancel() else prompt = job }

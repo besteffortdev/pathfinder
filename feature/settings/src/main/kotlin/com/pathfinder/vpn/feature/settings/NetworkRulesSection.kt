@@ -175,10 +175,7 @@ internal fun NetworkRulesSection(rules: NetworkRules, user: NetworkRules, policy
     )
 }
 
-/**
- * Wi-Fi networks in range, to tick and trust. Android 10+ hides the device's saved networks from
- * apps, so a scan is the closest list; a network out of range can still be typed by name.
- */
+/** Wi-Fi networks in range to trust (Android 10+ hides saved networks from apps); one out of range can still be typed. */
 @Composable
 private fun NearbyWifiDialog(trusted: List<String>, onTrust: (List<String>) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current

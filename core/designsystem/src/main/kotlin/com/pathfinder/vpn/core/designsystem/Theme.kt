@@ -91,10 +91,7 @@ private val LightStatus = VpnStatusColors(ConnectedLight, ConnectingLight, Disco
 
 val LocalVpnStatusColors = staticCompositionLocalOf { DarkStatus }
 
-/**
- * Compass Shield theme (icon&style/PATHFINDER_VPN_STYLE.md). Brand colors are fixed: no dynamic
- * (Material You) color, it would replace the brand.
- */
+/** Compass Shield theme (icon&style/PATHFINDER_VPN_STYLE.md): fixed brand colors, no dynamic color. */
 @Composable
 fun PathfinderTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

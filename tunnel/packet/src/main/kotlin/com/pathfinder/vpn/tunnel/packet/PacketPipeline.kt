@@ -11,6 +11,7 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Sits between the tun and the engine (design 7.4): the engine gets one end of a datagram
@@ -29,6 +30,7 @@ class PacketPipeline(
     private val wake: Array<FileDescriptor> = Os.pipe()
     @Volatile private var running = true
     private val threads = mutableListOf<Thread>()
+    private val malformed = AtomicInteger()
     private val resolver: ExecutorService? = doh?.let {
         ThreadPoolExecutor(1, DOH_THREADS, 30, TimeUnit.SECONDS, LinkedBlockingQueue(DOH_QUEUE), ThreadPoolExecutor.DiscardPolicy())
     }
@@ -103,7 +105,12 @@ class PacketPipeline(
                     if (events and OsConstants.POLLHUP != 0) break
                     continue
                 }
-                handle(buf, n, outbound)
+                try {
+                    handle(buf, n, outbound)
+                } catch (e: RuntimeException) {
+                    // A packet the filter can't handle is dropped; it must not end this direction's loop.
+                    if (malformed.incrementAndGet() <= 5) Log.w(TAG, "Dropped a packet the filter could not handle", e)
+                }
             }
         } catch (e: Exception) {
             if (running) Log.w(TAG, "${if (outbound) "Outbound" else "Inbound"} packet loop ended", e)

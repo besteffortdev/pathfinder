@@ -181,10 +181,7 @@ sealed interface ProtocolSettings {
         }
     }
 
-    /**
-     * A Tailscale network (tailnet) through Tailscale's own client (design 6.6), or a Headscale
-     * server: peers, routes and DNS come from the control server.
-     */
+    /** A Tailscale tailnet (or Headscale server) through Tailscale's own client; peers, routes and DNS come from the control server. */
     @Serializable
     @SerialName("tailscale")
     data class Tailscale(
@@ -199,11 +196,7 @@ sealed interface ProtocolSettings {
         }
     }
 
-    /**
-     * A ZeroTier virtual network (design 6.6): addresses, routes and DNS come from the network's
-     * controller (ZeroTier Central or a self-hosted one), which must authorize this device. The
-     * device identity is kept in the app (EngineFiles), not here: it has no secrets.
-     */
+    /** A ZeroTier network: its controller assigns addresses, routes and DNS and must authorize the device (identity in EngineFiles). */
     @Serializable
     @SerialName("zerotier")
     data class Zerotier(

@@ -17,8 +17,7 @@ import (
 	"sync/atomic"
 )
 
-// ClientCerts supplies a TLS client certificate when the server asks for one (mutual TLS at a
-// reverse proxy). The keys stay in Android's KeyChain, so the app signs.
+// ClientCerts supplies a TLS client certificate from Android's KeyChain when a server asks (mTLS at a reverse proxy).
 type ClientCerts interface {
 	// Choose returns the alias of a certificate for this server, or "" for none. issuers lists
 	// the CAs the server accepts as hex DER distinguished names, comma-separated (empty: any).
@@ -30,8 +29,7 @@ type ClientCerts interface {
 	Sign(alias string, algorithm string, message []byte) ([]byte, error)
 }
 
-// attempt is one connection's certificate decision, carried in the handshake context: offer says
-// whether a certificate may be sent; asked and missing record what happened.
+// attempt is one connection's certificate decision in the handshake context: offer allows one, asked/missing record the outcome.
 type attempt struct {
 	offer   bool
 	asked   atomic.Bool // the server asked for a certificate
@@ -44,9 +42,7 @@ func withAttempt(ctx context.Context, a *attempt) context.Context {
 	return context.WithValue(ctx, attemptKey{}, a)
 }
 
-// clientCertificate answers the server's certificate request. Without a usable certificate, or
-// on an attempt that may not offer one, it sends none: a server that only asks (HAProxy's
-// verify optional, nginx's optional) then lets the connection through.
+// clientCertificate answers a certificate request; it sends none when nothing fits or the attempt may not offer one.
 func clientCertificate(certs ClientCerts, log Logger) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 	return func(info *tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		a, _ := info.Context().Value(attemptKey{}).(*attempt)
@@ -95,8 +91,7 @@ func clientCertificate(certs ClientCerts, log Logger) func(*tls.CertificateReque
 	}
 }
 
-// keyChainKey signs through the app. crypto/tls passes the whole message to SignMessage
-// (crypto.MessageSigner), so the key signs with a standard hash-and-sign algorithm.
+// keyChainKey signs whole messages through the app (crypto.MessageSigner), so KeyChain uses a standard hash-and-sign algorithm.
 type keyChainKey struct {
 	certs  ClientCerts
 	alias  string
@@ -124,8 +119,7 @@ func (k *keyChainKey) SignMessage(_ io.Reader, message []byte, opts crypto.Signe
 	return sig, nil
 }
 
-// jcaAlgorithm names the signature for Java: TLS asks for PSS with a salt as long as the hash,
-// which is what Android uses.
+// jcaAlgorithm names the signature for Java (PSS with a salt as long as the hash, as Android uses).
 func jcaAlgorithm(public crypto.PublicKey, opts crypto.SignerOpts) (string, error) {
 	var hash string
 	switch opts.HashFunc() {

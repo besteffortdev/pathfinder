@@ -259,11 +259,7 @@ internal abstract class Ikev2Module {
     abstract fun engine(impl: Ikev2Engine): TunnelEngine
 }
 
-/**
- * The key exchange method a profile's server chose last time (IANA number), so the next
- * connection offers it first instead of being told INVALID_KE_PAYLOAD and starting over.
- * If the server has changed its mind, it says so as before and the new choice is kept.
- */
+/** Remembers the KE method the server chose (IANA number) so the next connection offers it first and skips INVALID_KE_PAYLOAD. */
 internal class KeMemory(context: Context, profileId: String) {
     private val file = File(EngineFiles.dir(context, "ikev2", profileId), "ke_method")
 

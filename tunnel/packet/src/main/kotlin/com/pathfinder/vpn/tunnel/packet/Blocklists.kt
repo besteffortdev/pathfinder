@@ -48,10 +48,7 @@ interface FilterPolicySource {
 
 data class BlocklistStatus(val url: String, val domains: Int, val updatedAt: Long?, val error: String?)
 
-/**
- * Downloaded blocklists (design 7.3, Mode B): one hash file per URL, so a failed download keeps the
- * last good copy, merged into [domains] for the packet filter.
- */
+/** Downloaded blocklists (design 7.3, Mode B): one hash file per URL, so a failed download keeps the last good copy. */
 @Singleton
 class BlocklistStore @Inject constructor(@ApplicationContext context: Context) {
     private val dir = File(context.filesDir, "blocklists")

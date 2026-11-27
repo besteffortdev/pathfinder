@@ -49,12 +49,7 @@ import kotlinx.coroutines.launch
 /** Basic auth for the relay's upgrade request. */
 data class RelayCredentials(val username: String, val password: String)
 
-/**
- * Carries the profile over a WebSocket to a wstunnel server (app/websocket-chaining-plan.md).
- * [loadCredentials] reads the saved basic auth; [onTest] opens one WebSocket and returns what happened;
- * [chooseCertificate] opens the system certificate picker (preselected alias, server host:port).
- * With a [readOnlyReason] (managed profile, VPN connected) it only shows the settings and why.
- */
+/** A profile's WebSocket relay settings (test, credentials, certificate); read-only with a [readOnlyReason]. */
 @Composable
 internal fun RelayDialog(
     profile: Profile,

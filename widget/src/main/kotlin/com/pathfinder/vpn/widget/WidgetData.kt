@@ -15,6 +15,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,10 +39,7 @@ class WidgetData @Inject internal constructor(
         .distinctUntilChanged()
 }
 
-/**
- * Redraws the widgets whenever what they show changes (design section 10.3). Started with the app,
- * so a new process also replaces what an earlier one drew (a widget may still say "Connected").
- */
+/** Redraws the widgets on every change (design 10.3); started with the app, so a new process replaces what an old one drew. */
 @Singleton
 class WidgetUpdater @Inject internal constructor(
     @ApplicationContext private val context: Context,
@@ -56,6 +54,8 @@ class WidgetUpdater @Inject internal constructor(
                     StatusWidget().updateAll(context)
                     ControlWidget().updateAll(context)
                     ProfilesWidget().updateAll(context)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) { // a widget host problem must not end the updates
                     Log.w("WidgetUpdater", "update failed: ${e.message}")
                 }

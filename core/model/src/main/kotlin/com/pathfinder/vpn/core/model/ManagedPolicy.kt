@@ -3,11 +3,7 @@ package com.pathfinder.vpn.core.model
 /** kill_switch: OFF and ON set the user's switch once; ON_LOCKED keeps it on. */
 enum class KillSwitchMode { OFF, ON, ON_LOCKED }
 
-/**
- * What the MDM set through managed configurations (design section 9.1). Every field defaults to
- * "not managed", so an unmanaged device behaves exactly as before.
- * Precedence everywhere: managed config > imported file > user setting.
- */
+/** What the MDM set (design 9.1); every field defaults to "not managed". Precedence: managed > imported file > user. */
 data class ManagedPolicy(
     /** A full provisioning file, imported as the desired state of the managed profiles. */
     val provisioningPayload: String? = null,
@@ -81,10 +77,7 @@ fun effectiveBlockOnStop(settings: AppSettings, policy: ManagedPolicy) = policy.
 fun effectiveFirewallBlockByDefault(settings: AppSettings, policy: ManagedPolicy) =
     policy.firewallBlockByDefault ?: settings.firewallBlockByDefault
 
-/**
- * Whether the launcher entries are hidden. hide_launcher_icon decides when set; otherwise the
- * user's switch, which an icon set by the organization (app_icon) overrides.
- */
+/** Whether the launcher entries are hidden: hide_launcher_icon when set, else the user's switch unless app_icon is managed. */
 fun effectiveHideLauncherIcon(settings: AppSettings, policy: ManagedPolicy) =
     policy.hideLauncherIcon ?: (settings.hideLauncherIcon && policy.appIcon == null)
 
@@ -92,11 +85,7 @@ fun effectiveHideLauncherIcon(settings: AppSettings, policy: ManagedPolicy) =
 fun effectiveLauncherIcon(settings: AppSettings, policy: ManagedPolicy): AppIcon? =
     if (effectiveHideLauncherIcon(settings, policy)) null else effectiveAppIcon(settings, policy)
 
-/**
- * What Home shows as selected and what always-on and the QS tile connect to.
- * [chosen] is the last choice stored on the device (by the user or an imported file).
- * A group is usable while at least one of its profiles is.
- */
+/** What Home selects and always-on and the tile connect to; [chosen] is the stored choice, a group counts while a member is usable. */
 fun effectiveDefaultTarget(
     profiles: List<Profile>,
     groups: List<FailoverGroup>,

@@ -34,10 +34,7 @@ val LocalAppLock = staticCompositionLocalOf<AppLockGate> {
     }
 }
 
-/**
- * While in composition, keeps this screen out of screenshots, screen recordings, casting and the
- * recents thumbnail (FLAG_SECURE). For screens that show keys or passwords.
- */
+/** While in composition, keeps this screen out of screenshots, recordings, casting and recents (FLAG_SECURE). */
 @Composable
 fun SecureScreen() {
     val view = LocalView.current

@@ -1,3 +1,12 @@
+/*
+ * The VpnService side of strongSwan's libandroidbridge JNI contract, forwarding to Ikev2Engine.
+ *
+ * establishNoDns: while an IKE_SA is re-established, the previous tun stays with DNS pointed at a
+ * sink inside it. Upstream removes the DNS servers instead, which sends every app's queries to the
+ * underlying network's resolver (Android does that even in lockdown). The cost: charon cannot
+ * re-resolve a gateway given by host name, so such a reauthentication fails and the orchestrator
+ * reconnects from scratch behind the kill switch.
+ */
 package org.strongswan.android.logic
 
 import android.content.Context
@@ -86,13 +95,7 @@ class CharonVpnService(base: Context, private val host: Host) : ContextWrapper(b
             return runCatching { host.establish(tun) }.getOrDefault(-1)
         }
 
-        /**
-         * While an IKE_SA is re-established: the previous tun, with DNS pointed at a sink inside it.
-         * Upstream removes the DNS servers instead, which sends every app's queries to the
-         * underlying network's resolver (Android does that even in lockdown). The cost: charon cannot
-         * re-resolve a gateway given by host name, so such a reauthentication fails and the
-         * orchestrator reconnects from scratch behind the kill switch.
-         */
+        /** While an IKE_SA is re-established: the previous tun with DNS pointed at a sink (why and the cost: file header). */
         fun establishNoDns(): Int {
             val tun = synchronized(this) { established } ?: return -1
             return runCatching { host.establish(tun.copy(dnsServers = emptyList(), sinkDns = true)) }.getOrDefault(-1)

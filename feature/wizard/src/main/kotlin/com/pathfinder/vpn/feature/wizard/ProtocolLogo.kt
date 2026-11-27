@@ -33,10 +33,7 @@ private fun Protocol.logo(): Int? = when (this) {
     else -> null
 }
 
-/**
- * The logo on a white disc, so its own colors stay readable on any button; protocols without
- * one get an empty space of the same size, which keeps the labels aligned.
- */
+/** The logo on a white disc so its colors stay readable; protocols without one get an empty space of the same size. */
 @Composable
 internal fun ProtocolLogo(protocol: Protocol, enabled: Boolean = true) {
     val logo = protocol.logo()

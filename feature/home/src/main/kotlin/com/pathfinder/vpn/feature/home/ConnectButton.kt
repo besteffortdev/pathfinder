@@ -43,10 +43,7 @@ internal enum class HeroState { OFF, CONNECTING, CONNECTED }
 private val Diameter = 200.dp
 private val Halo = 10.dp
 
-/**
- * The home screen's Connect button (style guide section 6): navy with a ring when off, an amber
- * arc sweeping round and a settling needle while connecting, amber with a teal halo when connected.
- */
+/** Home's Connect button (style guide 6): navy ring when off, sweeping amber arc while connecting, amber with a teal halo when connected. */
 @Composable
 internal fun ConnectButton(
     state: HeroState,

@@ -205,8 +205,7 @@ func impostor(t *testing.T, ca *x509.Certificate) *fakeCerts {
 	return &fakeCerts{alias: "stale", key: key, chain: [][]byte{clientCert(t, &fake, otherKey, key)}, accept: hex.EncodeToString(ca.RawSubject)}
 }
 
-// HAProxy "verify optional": asked for, not needed. Without a chosen certificate the relay
-// goes without and never offers one, not even one the server would refuse.
+// HAProxy "verify optional": without a chosen certificate the relay goes without and never offers one.
 func TestOptionalClientCertificateGoesWithout(t *testing.T) {
 	ca, _, srv := clientAuthServer(t, tls.VerifyClientCertIfGiven)
 	certs := impostor(t, ca)
@@ -233,8 +232,7 @@ func TestChosenClientCertificateIsOfferedFirst(t *testing.T) {
 	}
 }
 
-// HAProxy asks for a certificate, none fits, and wstunnel refuses the prefix: the error names the
-// server's answer first, the certificate only as a hint.
+// A refusal by wstunnel names the server's answer first, the missing certificate only as a hint.
 func TestServerRefusalIsNotBlamedOnTheCertificate(t *testing.T) {
 	_, _, srv := clientAuthServer(t, tls.VerifyClientCertIfGiven)
 	raw, _ := json.Marshal(map[string]any{"url": wsURL(srv, "/wrong"), "target": "h:1", "mode": "udp", "pin": pinOf(srv)})

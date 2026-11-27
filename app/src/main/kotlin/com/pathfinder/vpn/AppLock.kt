@@ -102,10 +102,7 @@ internal class ActivityAppLock(private val activity: Activity, private val mode:
     }
 }
 
-/**
- * Shows [content] once unlocked when [covers] is true; otherwise a lock screen that asks once by
- * itself. Content is left out, not covered, so dialogs it had open don't stay on top.
- */
+/** Shows [content] once unlocked when [covers], else a lock screen; content is left out, not covered, so its dialogs don't stay on top. */
 @Composable
 internal fun LockGate(lock: ActivityAppLock, covers: Boolean, onBack: (() -> Unit)? = null, content: @Composable () -> Unit) {
     val unlocked by AppLockSession.unlocked.collectAsStateWithLifecycle()

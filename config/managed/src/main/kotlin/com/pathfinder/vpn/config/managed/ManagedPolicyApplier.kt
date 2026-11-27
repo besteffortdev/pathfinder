@@ -104,12 +104,7 @@ class ManagedPolicyApplier @Inject internal constructor(
         }
     }
 
-    /**
-     * A new managed default is pushed once into the stored choice, so it takes effect even when
-     * switching is allowed; the user may still switch afterwards. When switching is not allowed,
-     * [effectiveDefaultTarget] enforces it anyway. [ref] is what the MDM wrote (an id or a name);
-     * it is pushed once it matches a profile or group.
-     */
+    /** Pushes a new managed default [ref] (id or name) into the stored choice once it resolves; the user may switch later if allowed. */
     private suspend fun applyDefault(ref: String?, target: ConnectTarget?) {
         if (settings.settings.first().appliedManagedDefault == ref) return
         if (ref != null && target == null) return

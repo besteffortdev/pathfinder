@@ -32,10 +32,7 @@ fun Context.wifiNameAccess(): WifiNameAccess {
     )
 }
 
-/**
- * A network callback whose [NetworkCapabilities] keep the Wi-Fi name: Android 12+ needs
- * FLAG_INCLUDE_LOCATION_INFO, a constructor Android 11 does not have.
- */
+/** A network callback whose capabilities keep the Wi-Fi name (FLAG_INCLUDE_LOCATION_INFO on Android 12+, absent on 11). */
 fun wifiNetworkCallback(
     onCapabilities: (Network, NetworkCapabilities) -> Unit,
     onLost: (Network) -> Unit = {},
@@ -92,11 +89,7 @@ suspend fun Context.currentWifiSsid(): String? {
     }
 }
 
-/**
- * Names of the Wi-Fi networks in range, strongest first, from the last scan (precise location
- * needed). Android 10+ no longer lets apps read the device's saved networks, so this is the
- * nearest thing to "the phone's known Wi-Fi". Hidden networks are left out.
- */
+/** Wi-Fi names in range, strongest first, from the last scan (needs precise location; hidden networks left out). */
 @SuppressLint("MissingPermission") // callers ask for location first; without it the list is empty
 fun Context.nearbyWifiSsids(): List<String> {
     val wifi = getSystemService(WifiManager::class.java) ?: return emptyList()

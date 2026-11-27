@@ -1,3 +1,10 @@
+/*
+ * Managed configuration bundle -> ManagedPolicy. Keys match app/src/main/res/xml/app_restrictions.xml.
+ *
+ * A key the MDM did not set is absent, so it keeps the unmanaged default. A bad value is ignored
+ * and reported, never fatal. Choice keys default to "user", which means "not managed", so an MDM
+ * that sends every key with its default locks nothing.
+ */
 package com.pathfinder.vpn.config.managed
 
 import com.pathfinder.vpn.config.format.FilterParsing
@@ -17,12 +24,7 @@ import com.pathfinder.vpn.tunnel.api.RouteCalculator
 
 data class ParsedPolicy(val policy: ManagedPolicy, val problems: List<String> = emptyList())
 
-/**
- * Managed configuration bundle -> policy. Keys match app/src/main/res/xml/app_restrictions.xml.
- * A key the MDM did not set is absent, so it keeps the unmanaged default. A bad value is ignored
- * and reported, never fatal. Choice keys default to "user", which means "not managed", so an MDM
- * that sends every key with its default locks nothing.
- */
+/** Managed configuration bundle -> policy, keys as in app_restrictions.xml (rules in the file header). */
 object PolicyParser {
     const val PROVISIONING_PAYLOAD = "provisioning_payload"
     const val PROVISIONING_DIRECTORY = "provisioning_directory"

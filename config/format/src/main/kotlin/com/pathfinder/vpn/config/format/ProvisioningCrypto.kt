@@ -1,3 +1,12 @@
+/*
+ * Password-protected provisioning files (design section 5.1, Phase 10).
+ *
+ * `encryption` is `{"alg": "PBKDF2-SHA256-AES256GCM", "iterations": n, "salt": b64, "nonce": b64}`
+ * and `payload` is the Base64 AES-256-GCM ciphertext (tag appended) of the payload JSON in UTF-8.
+ * The key is PBKDF2-HMAC-SHA256(password, salt, iterations, 256 bits). The additional data is
+ * `vpn-provisioning:1:PBKDF2-SHA256-AES256GCM:<iterations>:<salt>`, so the parameters can't be
+ * swapped without failing the tag.
+ */
 package com.pathfinder.vpn.config.format
 
 import java.security.SecureRandom
@@ -15,15 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** The file is encrypted and [ProvisioningCrypto.decrypt] needs the right password. */
 class ProvisioningPasswordException(message: String, val wrongPassword: Boolean) : Exception(message)
 
-/**
- * Password-protected provisioning files (design section 5.1, Phase 10).
- *
- * `encryption` is `{"alg": "PBKDF2-SHA256-AES256GCM", "iterations": n, "salt": b64, "nonce": b64}`
- * and `payload` is the Base64 AES-256-GCM ciphertext (tag appended) of the payload JSON in UTF-8.
- * The key is PBKDF2-HMAC-SHA256(password, salt, iterations, 256 bits). The additional data is
- * `vpn-provisioning:1:PBKDF2-SHA256-AES256GCM:<iterations>:<salt>`, so the parameters can't be
- * swapped without failing the tag.
- */
+/** Password-protected provisioning files: PBKDF2-HMAC-SHA256 + AES-256-GCM (format in the file header). */
 object ProvisioningCrypto {
     const val ALG = "PBKDF2-SHA256-AES256GCM"
     const val DEFAULT_ITERATIONS = 600_000

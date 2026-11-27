@@ -24,10 +24,7 @@ internal object Dns {
         return DnsQuestion(u16(b, offset), name, u16(b, next), next + 4 - offset)
     }
 
-    /**
-     * The answer to a blocked query: 0.0.0.0 for A, :: for AAAA, no records (NODATA) for other types,
-     * so the app fails fast instead of waiting for a timeout. EDNS and other sections are dropped.
-     */
+    /** The answer to a blocked query: 0.0.0.0 for A, :: for AAAA, NODATA otherwise, so the app fails fast. */
     fun blockedAnswer(b: ByteArray, offset: Int, q: DnsQuestion): ByteArray {
         val rdata = when (q.type) {
             TYPE_A -> 4
@@ -64,10 +61,7 @@ internal object Dns {
         return out
     }
 
-    /**
-     * The addresses of a response with the names that led to them (the question and each CNAME on
-     * the way), for host name firewall rules. Null when it is not a usable response.
-     */
+    /** Gives [sink] each address of a response with the names that led to it (question and CNAMEs), for host name rules. */
     fun answers(b: ByteArray, offset: Int, length: Int, sink: (address: ByteArray, names: Set<String>, ttl: Int) -> Unit) {
         val end = offset + length
         if (length < 12) return

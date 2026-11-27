@@ -1,3 +1,9 @@
+/*
+ * Failover (design section 6.2): tries the profiles in order, each FailoverPolicy.retriesPerProfile
+ * times within FailoverPolicy.connectTimeoutSec; backs off when a round fails (FailoverPolicy.loop);
+ * reacts to a lost tunnel per FailoverPolicy.onRuntimeFailure; optionally fails back to a
+ * higher-priority profile. A single profile is a group of one.
+ */
 package com.pathfinder.vpn.tunnel.orchestrator
 
 import com.pathfinder.vpn.core.model.ConnectionEvent
@@ -35,14 +41,7 @@ internal interface Link {
     suspend fun latencies(profiles: List<Profile>): List<Duration?> = profiles.map { null }
 }
 
-/**
- * Design section 6.2: tries the profiles in order, each [FailoverPolicy.retriesPerProfile] times
- * within [FailoverPolicy.connectTimeoutSec]; backs off when a round fails ([FailoverPolicy.loop]);
- * reacts to a lost tunnel per [FailoverPolicy.onRuntimeFailure]; optionally fails back to a
- * higher-priority profile. A single profile is a group of one.
- *
- * [run] returns only on a final failure, with the reason. Cancel it to disconnect.
- */
+/** Runs a failover group (design 6.2, see the file header); [run] returns only on a final failure, cancel it to disconnect. */
 internal class FailoverController(
     private val link: Link,
     private val report: (TunnelState) -> Unit,

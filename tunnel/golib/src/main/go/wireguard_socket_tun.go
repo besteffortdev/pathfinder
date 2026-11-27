@@ -10,8 +10,7 @@ import (
 	"golang.zx2c4.com/wireguard/tun"
 )
 
-// socketTun is a tun.Device on a SOCK_DGRAM socket: one datagram per IP packet. The packet
-// filter (tunnel/packet) holds the other end and the real tun.
+// socketTun is a tun.Device on a SOCK_DGRAM socket, one datagram per packet; the packet filter holds the other end.
 type socketTun struct {
 	file      *os.File
 	mtu       int

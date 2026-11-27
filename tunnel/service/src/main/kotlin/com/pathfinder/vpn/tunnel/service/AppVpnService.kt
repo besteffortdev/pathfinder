@@ -155,11 +155,7 @@ class AppVpnService : VpnService(), HostTun {
         return START_NOT_STICKY
     }
 
-    /**
-     * (Re)brings up the pending target on this service. VpnServiceHost calls it directly when the
-     * service is already running, e.g. an import changed the active profile from the background,
-     * where starting a foreground service again could be refused.
-     */
+    /** (Re)brings up the pending target here; VpnServiceHost calls it directly while running, as a new foreground start may be refused. */
     internal fun startSession() {
         scope.launch {
             synchronized(this@AppVpnService) { stopped = false }
@@ -168,10 +164,7 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
-    /**
-     * Tears the tunnel down now. stopService() alone is not enough: the system stays bound to a
-     * VpnService for as long as its tun is open, so onDestroy() would never run.
-     */
+    /** Tears the tunnel down now: the system stays bound while the tun is open, so stopService() alone never reaches onDestroy(). */
     internal fun shutdown() {
         foreground = false
         sessionJob?.cancel()
@@ -185,16 +178,10 @@ class AppVpnService : VpnService(), HostTun {
         stopSelf()
     }
 
-    /**
-     * Called on the engine's thread. The orchestrator has already merged the profile and the managed
-     * policy into [config] (DNS, MTU, split tunnel).
-     */
+    /** Called on the engine's thread with [config] already merged with the profile and the managed policy. */
     override fun establish(config: TunConfig): ParcelFileDescriptor = open(config, filtered = true)
 
-    /**
-     * With a packet filter (design 7.3/7.4) the engine gets one end of a socketpair and
-     * [PacketPipeline] moves packets between it and the tun; otherwise the engine gets the tun.
-     */
+    /** Opens the tun; with a packet filter the engine gets one end of a socketpair and [PacketPipeline] sits in between. */
     private fun open(requested: TunConfig, filtered: Boolean): ParcelFileDescriptor {
         // After every merge, so a profile's or the policy's DNS cannot bring a real resolver back.
         val config = if (requested.sinkDns) requested.withSinkDns() else requested
@@ -275,10 +262,7 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
-    /**
-     * Rule and list changes apply to the running filter at once. Turning the filter on or off, or a
-     * new DNS server, needs a new tun: the session restarts on the same target.
-     */
+    /** Applies rule and list changes to the running filter; filter on/off or a new DNS server restarts the session. */
     private fun followFilterPolicy() {
         scope.launch(Dispatchers.Default) {
             combine(filterSource.policy, blocklists.domains) { policy, domains -> policy to domains }.collect { (policy, domains) ->
@@ -297,10 +281,7 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
-    /**
-     * Once connected, and again when the phone changes networks: which packet sizes get through,
-     * and an MSS clamp in the pipeline when large ones are lost. No reconnect either way.
-     */
+    /** Checks packet sizes once connected and after each network change, clamping MSS when large packets are lost; no reconnect. */
     private fun followPacketSize() {
         scope.launch(Dispatchers.Default) {
             combine(connectionManager.state, packetSize, networks.changes) { state, target, _ ->
@@ -379,11 +360,7 @@ class AppVpnService : VpnService(), HostTun {
         }
     }
 
-    /**
-     * Android cannot mix allowed and disallowed apps. This app's own traffic (health probes) always
-     * uses the tunnel, on the kill switch's tun too: Android rebuilds the VPN, rather than updating
-     * it in place, whenever the app lists change between two tuns.
-     */
+    /** Sets the allowed or disallowed apps; this app always stays inside, kill switch tun too, so Android updates the VPN in place. */
     private fun applyApps(builder: Builder, config: TunConfig) {
         fun apply(pkg: String, add: (String) -> Unit) = try {
             add(pkg)
@@ -631,10 +608,7 @@ internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContex
         )
     }
 
-    /**
-     * The network the VPN most likely runs over, as Android would pick it: validated first, then
-     * Wi-Fi or Ethernet over mobile data, then the newest.
-     */
+    /** The network the VPN most likely runs over, as Android picks it: validated, then Wi-Fi/Ethernet over mobile, then the newest. */
     fun underlying(): Network? = synchronized(this) {
         networks.reversed().maxByOrNull { network ->
             val caps = capabilities[network]

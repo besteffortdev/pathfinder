@@ -5,6 +5,11 @@
 // The core has no threads of its own: it calls back only from inside an API call, on the calling
 // thread. Every call therefore passes that thread's JNIEnv as the core's "thread pointer" (tptr),
 // and the callbacks use it. The user pointer (uptr) holds the Kotlin callbacks object.
+//
+// Callbacks still look the env up themselves (envOf): the core passes a null tptr from
+// destructors, and Switch.cpp hands frames to detached std::threads of its own (NDP emulation,
+// frames to our own MAC) with the caller's tptr, an env that is invalid there. Such a thread is
+// attached and detached when it ends (an attached thread that exits aborts the process on Android).
 
 #include <jni.h>
 #include <android/log.h>
@@ -39,10 +44,7 @@ struct Handle {
 JavaVM* g_vm = nullptr;
 pthread_key_t g_detach;
 
-// The current thread's env. The tptr is not used for this: the core passes null from destructors,
-// and Switch.cpp hands frames to detached std::threads of its own (NDP emulation, frames to our
-// own MAC) with the caller's tptr, an env that is invalid there. Such a thread is attached here
-// and detached when it ends (an attached thread that exits aborts the process on Android).
+// The current thread's env, attaching the core's own threads (why not the tptr: file header).
 JNIEnv* envOf(void*) {
     JNIEnv* env = nullptr;
     if (g_vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK) return env;
@@ -65,6 +67,9 @@ bool failed(JNIEnv* env, const char* where) {
     const char* chars = text ? env->GetStringUTFChars(text, nullptr) : nullptr;
     __android_log_print(ANDROID_LOG_WARN, TAG, "%s: %s", where, chars ? chars : "exception");
     if (chars) env->ReleaseStringUTFChars(text, chars);
+    // Attached core threads never return to Java, so their local refs are only freed here.
+    if (text) env->DeleteLocalRef(text);
+    env->DeleteLocalRef(objectClass);
     env->DeleteLocalRef(e);
     return true;
 }
@@ -176,6 +181,7 @@ std::string configText(const ZT_VirtualNetworkConfig* c) {
 
 void statePut(ZT_Node*, void* uptr, void* tptr, enum ZT_StateObjectType type, const uint64_t id[2], const void* data, int length) {
     JNIEnv* env = envOf(tptr);
+    if (!env) return;
     Callbacks* cb = callbacksOf(uptr);
     jbyteArray array = length >= 0 ? bytes(env, data, length) : nullptr;
     env->CallVoidMethod(cb->target, cb->statePut, static_cast<jint>(type), static_cast<jlong>(id[0]), static_cast<jlong>(id[1]), array);
@@ -185,6 +191,7 @@ void statePut(ZT_Node*, void* uptr, void* tptr, enum ZT_StateObjectType type, co
 
 int stateGet(ZT_Node*, void* uptr, void* tptr, enum ZT_StateObjectType type, const uint64_t id[2], void* buffer, unsigned int capacity) {
     JNIEnv* env = envOf(tptr);
+    if (!env) return -1;
     Callbacks* cb = callbacksOf(uptr);
     auto array = static_cast<jbyteArray>(env->CallObjectMethod(cb->target, cb->stateGet, static_cast<jint>(type), static_cast<jlong>(id[0]), static_cast<jlong>(id[1])));
     if (failed(env, "stateGet") || !array) return -1;
@@ -200,6 +207,7 @@ int stateGet(ZT_Node*, void* uptr, void* tptr, enum ZT_StateObjectType type, con
 
 int wireSend(ZT_Node*, void* uptr, void* tptr, int64_t, const struct sockaddr_storage* address, const void* data, unsigned int length, unsigned int ttl) {
     JNIEnv* env = envOf(tptr);
+    if (!env) return -1;
     Callbacks* cb = callbacksOf(uptr);
     int port = 0;
     jbyteArray where = addressBytes(env, address, &port);
@@ -214,6 +222,7 @@ int wireSend(ZT_Node*, void* uptr, void* tptr, int64_t, const struct sockaddr_st
 
 void frame(ZT_Node*, void* uptr, void* tptr, uint64_t nwid, void**, uint64_t sourceMac, uint64_t destMac, unsigned int etherType, unsigned int, const void* data, unsigned int length) {
     JNIEnv* env = envOf(tptr);
+    if (!env) return;
     Callbacks* cb = callbacksOf(uptr);
     jbyteArray payload = bytes(env, data, static_cast<int>(length));
     env->CallVoidMethod(cb->target, cb->frame, static_cast<jlong>(nwid), static_cast<jlong>(sourceMac), static_cast<jlong>(destMac), static_cast<jint>(etherType), payload);
@@ -223,6 +232,7 @@ void frame(ZT_Node*, void* uptr, void* tptr, uint64_t nwid, void**, uint64_t sou
 
 int networkConfig(ZT_Node*, void* uptr, void* tptr, uint64_t nwid, void**, enum ZT_VirtualNetworkConfigOperation op, const ZT_VirtualNetworkConfig* config) {
     JNIEnv* env = envOf(tptr);
+    if (!env) return -1;
     Callbacks* cb = callbacksOf(uptr);
     jstring text = config ? env->NewStringUTF(configText(config).c_str()) : nullptr;
     jint result = env->CallIntMethod(cb->target, cb->networkConfig, static_cast<jlong>(nwid), static_cast<jint>(op), text);
@@ -233,6 +243,7 @@ int networkConfig(ZT_Node*, void* uptr, void* tptr, uint64_t nwid, void**, enum 
 
 void event(ZT_Node*, void* uptr, void* tptr, enum ZT_Event event, const void* meta) {
     JNIEnv* env = envOf(tptr);
+    if (!env) return;
     Callbacks* cb = callbacksOf(uptr);
     jstring message = nullptr;
     if (event == ZT_EVENT_TRACE && meta) message = env->NewStringUTF(oneLine(static_cast<const char*>(meta), 1024).c_str());
@@ -330,7 +341,9 @@ Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_processWirePacket(
         JNIEnv* env, jclass, jlong h, jlong now, jbyteArray address, jint port, jbyteArray data, jint length) {
     sockaddr_storage from;
     if (!toSockaddr(env, address, port, &from)) return 0;
+    if (length < 0 || length > env->GetArrayLength(data)) return 0;
     jbyte* packet = env->GetByteArrayElements(data, nullptr);
+    if (!packet) return 0; // OutOfMemoryError pending for the caller
     volatile int64_t deadline = 0;
     ZT_ResultCode rc = ZT_Node_processWirePacket(handleOf(h)->node, env, now, -1, &from, packet, static_cast<unsigned int>(length), &deadline);
     env->ReleaseByteArrayElements(data, packet, JNI_ABORT);
@@ -341,7 +354,9 @@ JNIEXPORT jlong JNICALL
 Java_com_pathfinder_vpn_tunnel_zerotier_ZerotierNative_processFrame(
         JNIEnv* env, jclass, jlong h, jlong now, jlong nwid, jlong sourceMac, jlong destMac, jint etherType,
         jbyteArray data, jint offset, jint length) {
+    if (offset < 0 || length < 0 || length > env->GetArrayLength(data) - offset) return 0;
     jbyte* frame = env->GetByteArrayElements(data, nullptr);
+    if (!frame) return 0; // OutOfMemoryError pending for the caller
     volatile int64_t deadline = 0;
     ZT_ResultCode rc = ZT_Node_processVirtualNetworkFrame(
             handleOf(h)->node, env, now, static_cast<uint64_t>(nwid), static_cast<uint64_t>(sourceMac), static_cast<uint64_t>(destMac),
