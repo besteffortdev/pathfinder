@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.2 (2026-11-27)
+
+### Changed
+- **Every protocol has an icon.** In Add profile, ZeroTier now shows its logo, and IPsec / IKEv2
+  and SSL VPN show the words "IPsec" and "SSL" on the same white disc as the other protocols.
+
 ## 1.21.1 (2026-11-24)
 
 ### Changed
