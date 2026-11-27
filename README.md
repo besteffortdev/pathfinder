@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/logo.png" alt="Pathfinder VPN logo" width="160"></p>
+<p align="center"><img src="docs/images/logo-banner.svg" alt="Pathfinder VPN logo"></p>
 
 # Pathfinder VPN
 
@@ -7,7 +7,21 @@ GlobalProtect, Pulse, F5, Array) and NetBird, Tailscale (or Headscale) and ZeroT
 
 - **Seven protocols, one app.** Every engine runs inside the app's own VPN service, so the kill
   switch and split tunneling work the same for all of them, and ad blocking and the firewall for
-  all but the mesh VPNs (NetBird, Tailscale).
+  all but NetBird and Tailscale.
+  - <img src="docs/images/protocols/wireguard.svg" width="24" height="24" alt=""> **WireGuard**:
+    wg-quick files, QR codes, or servers straight from a Mullvad or Proton VPN account.
+  - <img src="docs/images/protocols/openvpn.svg" width="24" height="24" alt=""> **OpenVPN**:
+    `.ovpn` files, with a user name and password or a device certificate.
+  - <img src="docs/images/protocols/ipsec.svg" width="24" height="24" alt=""> **IPsec / IKEv2**:
+    strongSwan with six sign-in methods, `.sswan` files and post-quantum key exchange.
+  - <img src="docs/images/protocols/ssl.svg" width="24" height="24" alt=""> **SSL VPN**:
+    AnyConnect, Fortinet, GlobalProtect, Pulse, F5 and Array through OpenConnect, with SAML sign-in.
+  - <img src="docs/images/protocols/netbird.svg" width="24" height="24" alt=""> **NetBird**:
+    NetBird cloud or a self-hosted server, with a setup key or a browser sign-in.
+  - <img src="docs/images/protocols/tailscale.svg" width="24" height="24" alt=""> **Tailscale**:
+    tailscale.com or your own Headscale server.
+  - <img src="docs/images/protocols/zerotier.svg" width="24" height="24" alt=""> **ZeroTier**:
+    join a network by its id, with optional default route and DNS.
 - **Failover groups.** Try several profiles in order, with health checks and optional fail-back.
 - **Provisioning without taps.** Drop a `*.vpnconf.json` file in a folder, or push it through
   Android managed configurations (SOTI, Knox Manage, Intune, Workspace ONE…).
