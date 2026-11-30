@@ -39,6 +39,7 @@ import com.pathfinder.vpn.core.model.TransportEndpoints
 import com.pathfinder.vpn.tunnel.api.Relay
 import com.pathfinder.vpn.tunnel.api.RelayFactory
 import com.pathfinder.vpn.tunnel.api.RelayStatusSource
+import com.pathfinder.vpn.tunnel.api.TunAddressSource
 import kotlin.coroutines.cancellation.CancellationException
 import com.pathfinder.vpn.core.secrets.SecretStore
 import com.pathfinder.vpn.tunnel.api.EngineFiles
@@ -106,8 +107,12 @@ class HomeViewModel @Inject constructor(
     healthSource: HealthStatusSource,
     private val relays: RelayFactory,
     relayStatus: RelayStatusSource,
+    tunAddresses: TunAddressSource,
     private val identities: Map<Protocol, @JvmSuppressWildcards DeviceIdentity>,
 ) : ViewModel() {
+    /** The addresses the tunnel gave this device. */
+    val addresses: StateFlow<List<String>> = tunAddresses.addresses
+
     /** The connected profile's checks, for the box under the graph. */
     val health: StateFlow<HealthStatus?> = healthSource.status
 

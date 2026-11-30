@@ -13,6 +13,8 @@ lists every rule in force and any setting the app ignored.
   *Protected* (tap to disconnect).
 - The text under it says what is happening: *Connecting to…*, *Switching to…* when a group fails
   over, *Traffic blocked by the kill switch*, or the last error.
+- **VPN address** (while connected): the address(es) the server gave this device inside the
+  tunnel, IPv4 and IPv6. A long press selects it for copying.
 - **Throughput graph** (while connected): download and upload over the last minute, current
   speed and totals since connecting. It counts the VPN's encrypted traffic, overhead included.
 - **Switching while connected**: tap another profile or group; it gets a light outline and its own

@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -93,6 +94,7 @@ import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.label
 import com.pathfinder.vpn.core.model.supportsTransport
 import com.pathfinder.vpn.tunnel.api.Relay
+import com.pathfinder.vpn.tunnel.api.displayAddress
 import com.pathfinder.vpn.tunnel.orchestrator.HealthStatus
 import com.pathfinder.vpn.tunnel.orchestrator.Throughput
 import kotlinx.coroutines.launch
@@ -112,6 +114,7 @@ fun HomeScreen(
     val throughput by viewModel.throughput.collectAsStateWithLifecycle()
     val health by viewModel.health.collectAsStateWithLifecycle()
     val relayNow by viewModel.relay.collectAsStateWithLifecycle()
+    val addresses by viewModel.addresses.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<Any?>(null) }
     // Bulk selection: null outside selection mode, else the checked profile ids.
@@ -222,6 +225,7 @@ fun HomeScreen(
                     throughput = throughput.takeIf { state.tunnel is TunnelState.Connected },
                     health = health,
                     relay = relayNow,
+                    addresses = addresses,
                     onConnect = { VpnService.prepare(context)?.let(consent::launch) ?: viewModel.connect() },
                     onDisconnect = viewModel::disconnect,
                 )
@@ -427,6 +431,7 @@ private fun Status(
     throughput: Throughput?,
     health: HealthStatus?,
     relay: Relay?,
+    addresses: List<String>,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
@@ -480,6 +485,17 @@ private fun Status(
         )
         state.detail()?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+        if (state.tunnel is TunnelState.Connected && addresses.isNotEmpty()) {
+            // Selectable, so a long press copies it.
+            SelectionContainer {
+                Text(
+                    stringResource(R.string.home_vpn_address, addresses.joinToString(", ", transform = ::displayAddress)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         if (state.active && !state.policy.allowUserDisconnect) {
             Text(stringResource(R.string.home_your_organization_does_not_allow_disconnecting), style = MaterialTheme.typography.bodySmall)

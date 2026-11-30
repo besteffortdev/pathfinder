@@ -34,6 +34,7 @@ import com.pathfinder.vpn.core.model.FilterPolicy
 import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.effectiveAppIcon
 import com.pathfinder.vpn.tunnel.api.RouteCalculator
+import com.pathfinder.vpn.tunnel.api.TunAddressSource
 import com.pathfinder.vpn.tunnel.api.TunConfig
 import com.pathfinder.vpn.core.model.ConnectionEvent
 import com.pathfinder.vpn.tunnel.orchestrator.ConnectionManager
@@ -108,6 +109,7 @@ class AppVpnService : VpnService(), HostTun {
     @Volatile private var latestFilter: FilterPolicy? = null
     @Volatile private var foreground = false
     @Inject internal lateinit var connectionLog: ConnectionRecorder
+    @Inject lateinit var tunAddresses: TunAddressSource
     /** What the packet size check works on: the current tun's pipeline; null without one. */
     private val packetSize = MutableStateFlow<PacketSizeTarget?>(null)
 
@@ -174,6 +176,7 @@ class AppVpnService : VpnService(), HostTun {
             tun?.close()
             tun = null
         }
+        tunAddresses.set(emptyList())
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -220,6 +223,7 @@ class AppVpnService : VpnService(), HostTun {
             tun = fd
             appliedFilter = if (filtered && !requested.requiresTun) filter else null
             if (filtered) filterDns = dns
+            tunAddresses.set(if (filtered) config.addresses else emptyList())
             reportSystemVpn()
             if (!filtered) {
                 // The kill switch's tun: answer the engines' own lookups, drop everything else.
@@ -450,6 +454,7 @@ class AppVpnService : VpnService(), HostTun {
             tun?.close()
             tun = null
         }
+        tunAddresses.set(emptyList())
         if (host.service === this) host.service = null
         alwaysOnRecovery.record(false) // a normal end: nothing to recover
         session.hostDestroyed()

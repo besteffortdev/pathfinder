@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.22.0 (2026-11-30)
+
+### Added
+- **Home shows your VPN address.** Once connected, the line under the status gives the address
+  the server gave this device inside the tunnel (IPv4 and IPv6, for every protocol). A long press
+  selects it for copying.
+
+### Changed
+- **The WebSocket relay uses Android's address order** for its server: IPv6 first where the
+  network supports it, instead of always IPv4 first. On IPv6-only mobile networks this avoids the
+  slower 464XLAT path.
+
 ## 1.21.3 (2026-11-27)
 
 ### Fixed

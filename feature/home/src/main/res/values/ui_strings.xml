@@ -55,6 +55,7 @@
     <string name="home_username">Username</string>
     <string name="home_password">Password</string>
     <string name="home_protected">Protected</string>
+    <string name="home_vpn_address">VPN address: %1$s</string>
     <string name="home_tap_to_cancel">Tap to cancel</string>
     <string name="home_tap_to_disconnect">Tap to disconnect</string>
     <string name="home_tap_to_connect">Tap to connect</string>

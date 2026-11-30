@@ -102,7 +102,7 @@ class GoRelayFactory @Inject constructor(
         val uri = URI(transport.url.trim())
         val host = uri.host ?: error("The WebSocket URL has no server name")
         val port = uri.port.takeIf { it > 0 } ?: if (uri.scheme.equals("wss", ignoreCase = true)) 443 else 80
-        val address = resolve(host).sortedBy { it is Inet6Address }.firstOrNull() ?: throw java.net.UnknownHostException("No address for $host")
+        val address = resolve(host).firstOrNull() ?: throw java.net.UnknownHostException("No address for $host")
         val connect = if (address is Inet6Address) "[${address.hostAddress}]:$port" else "${address.hostAddress}:$port"
         return buildJsonObject {
             put("url", transport.url.trim())
@@ -141,14 +141,14 @@ class GoRelayFactory @Inject constructor(
     private companion object {
         const val TAG = "WebSocket"
 
-        /** IPv4 first, like the first lookup; "" lets the bridge keep its last address. */
+        /** Android's order (IPv6 first where it works: NAT64 beats 464XLAT), like the first lookup; "" keeps the last address. */
         fun protector(protect: (Int) -> Boolean, resolve: (String) -> List<InetAddress>) = object : Protector {
             // The bridge asks again every 0.5 s after a failure: log each new reason once.
             @Volatile private var lastFailure: String? = null
 
             override fun protect(fd: Int): Boolean = protect(fd)
             override fun resolve(host: String): String = try {
-                resolve(host).sortedBy { it is Inet6Address }.firstOrNull()?.hostAddress.orEmpty().also { lastFailure = null }
+                resolve(host).firstOrNull()?.hostAddress.orEmpty().also { lastFailure = null }
             } catch (e: java.io.IOException) {
                 val why = "Lookup of $host outside the VPN failed: ${e.message}"
                 if (why != lastFailure) Log.w(TAG, why)
