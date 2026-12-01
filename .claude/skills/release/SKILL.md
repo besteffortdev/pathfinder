@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a Pathfinder VPN release - bump the version, write the changelog, test, lint, build the signed APK, commit, tag, push (GitLab and GitHub) and publish a GitLab Release with the APK. Use when the user says "make a release", "release", "ship it" or gives a version number.
+description: Cut a Pathfinder VPN release - bump the version, write the changelog, test, lint, build the signed APK, commit, tag, push (GitLab and GitHub) and publish GitLab and GitHub Releases with the APK. Use when the user says "make a release", "release", "ship it" or gives a version number.
 ---
 
 # Release
@@ -31,5 +31,7 @@ Run every step without asking; the user has authorized pushing releases to GitLa
    - `### Verify the download`, with the APK SHA-256 and the signing certificate SHA-256 in backticks.
 
    Then run `glab release create vX.Y.Z "<scratchpad>/rel/pathfinder-vpn-X.Y.Z.apk" --name "Pathfinder VPN X.Y.Z" --notes-file "<scratchpad>/rel/notes.md"`. Check with `glab release view vX.Y.Z | grep -A2 ^ASSETS`.
+
+   Then the GitHub Release with the same APK and notes: `gh release create vX.Y.Z "<scratchpad>/rel/pathfinder-vpn-X.Y.Z.apk" -R besteffortdev/pathfinder --title "Pathfinder VPN X.Y.Z" --notes-file "<scratchpad>/rel/notes.md" --verify-tag`. Check with `gh release view vX.Y.Z -R besteffortdev/pathfinder --json assets -q '.assets[].name'`.
 9. **Report.** In 3-5 lines: the version, the commit hash, the release URL, and anything not tested on a device.
    - If no device is connected (`$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe devices`), say that the R8 smoke test on the emulator was skipped.
