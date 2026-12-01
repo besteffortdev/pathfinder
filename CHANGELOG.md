@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.22.1 (2026-11-30)
+
+### Changed
+- **NetBird 0.84.0**: the NetBird client library inside the app is updated from 0.83.1.
+- **Tailscale**: the Tailscale library is updated to tailscale-android of 1 December 2026
+  (Tailscale core 1.107 pre-release). It resumes event watchers that were paused while the app
+  was in the background, and clears a stale network map when the server sends an empty status.
+- Go support libraries (x/crypto, x/sys, gVisor and Tailscale's WireGuard fork) updated with them.
+
 ## 1.22.0 (2026-11-30)
 
 ### Added
