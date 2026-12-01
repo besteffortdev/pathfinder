@@ -1,11 +1,11 @@
 ---
 name: release
-description: Cut a Pathfinder VPN release - bump the version, write the changelog, test, lint, build the signed APK, commit, tag, push and publish a GitLab Release with the APK. Use when the user says "make a release", "release", "ship it" or gives a version number.
+description: Cut a Pathfinder VPN release - bump the version, write the changelog, test, lint, build the signed APK, commit, tag, push (GitLab and GitHub) and publish a GitLab Release with the APK. Use when the user says "make a release", "release", "ship it" or gives a version number.
 ---
 
 # Release
 
-Run every step without asking; the user has authorized pushing releases to GitLab (origin). Keep output short.
+Run every step without asking; the user has authorized pushing releases to GitLab (origin) and GitHub (remote `github`). Keep output short.
 
 1. **Version.** Read `versionName` in `app/build.gradle.kts` and the latest `CHANGELOG.md` entry, and look at `git log v<last>..HEAD` plus the uncommitted diff.
    - New features or managed keys: bump the minor version. Fixes only: bump the patch. Use the user's number if they gave one.
@@ -24,7 +24,7 @@ Run every step without asking; the user has authorized pushing releases to GitLa
 6. **Commit.** `git add -A`, then check `git status --short` for stray files (build outputs, secrets) and stop if there are any.
    - Commit message: `Release X.Y.Z`, then a body with one short paragraph per change (the why, not a file list), then the Co-Authored-By line from the system reminder.
    - Releases are committed on `main`.
-7. **Tag and push.** `git tag -a vX.Y.Z -m "Release X.Y.Z"`, then `git push origin main vX.Y.Z`.
+7. **Tag and push.** `git tag -a vX.Y.Z -m "Release X.Y.Z"`, then `git push origin main vX.Y.Z` and `git push github main vX.Y.Z`. If the `github` remote is missing, add it: `git remote add github https://github.com/besteffortdev/pathfinder.git`.
 8. **GitLab Release (required: a tag alone is not a release).** Write `<scratchpad>/rel/notes.md` with the Write tool, in this order:
    - `Installs over <previous version> (same signing key); profiles and settings are kept.`
    - this version's CHANGELOG sections;

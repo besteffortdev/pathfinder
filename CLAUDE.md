@@ -94,5 +94,5 @@ Only modules with code exist; add the rest (design section 3) when their phase s
 
 ## Commands
 
-- Build + unit tests: `./gradlew :core:model:test :config:parsers:test :config:format:test testDebugUnitTest assembleDebug` (pure JVM modules need their own `:test`; add new ones here and in `.github/workflows/ci.yml`)
+- Build + unit tests: `./gradlew :core:model:test :config:parsers:test :config:format:test testDebugUnitTest assembleDebug` (pure JVM modules need their own `:test`; add new ones here)
 - Lint: `./gradlew lintDebug`

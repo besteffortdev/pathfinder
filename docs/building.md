@@ -91,6 +91,6 @@ Briefly:
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the steps above on GitHub Actions. GitLab needs an equivalent
-`.gitlab-ci.yml` (Android SDK image, NDK and CMake installed, the same submodule and Gradle
+The repository has no CI pipeline. One would need an Android SDK image with the NDK and CMake
+installed, and run the same submodule and Gradle
 commands, caching `third_party/.downloads` and `third_party/.gocache`).
