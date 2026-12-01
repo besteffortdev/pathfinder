@@ -218,7 +218,7 @@
 
 ### Changed
 - Docs: the [WebSocket relay guide](docs/websocket-relay-reverse-proxy.md) now says it's tested
-  end to end. An IKEv2 profile through HAProxy on OPNsense and wstunnel in Docker connects,
+  end to end. An IKEv2 profile through HAProxy on a router and wstunnel in Docker connects,
   answers the server's liveness checks and renews its keys. A new paragraph explains the MTU:
   the phone-to-proxy leg is TCP, so nothing is fragmented there, and the default MTUs fit the
   UDP hop from wstunnel to the VPN server.
@@ -236,7 +236,7 @@
 ### Changed
 - Docs: the [reverse proxy guide](docs/websocket-relay-reverse-proxy.md) adds
   `--websocket-mask-frame` to every server example. A new section lists the problems met
-  setting up a real relay (HAProxy, wstunnel in Docker, IKEv2 on OPNsense), with what was seen
+  setting up a real relay (HAProxy, wstunnel in Docker, IKEv2 on a router), with what was seen
   and the fix, and how to diagnose them.
 
 ## 1.15.3 (2026-11-21)
@@ -316,7 +316,7 @@
 
 ### Fixed
 - **Battery:** with Home left open and the screen off, the health check box on Home kept waking
-  the app every second. It now updates only while Home is visible (measured on a Galaxy S23: main
+  the app every second. It now updates only while Home is visible (measured on a phone: main
   thread wakeups with the screen off went from about 4.7 to 0.2 a second).
 - **Contrast:** secondary, amber and error text in dialogs and menus was below 4.5:1. Dialogs and
   menus now use a slightly darker (dark theme) or lighter (light theme) surface, so all their text
@@ -589,7 +589,7 @@
 ### Fixed
 - **DNS leak while the kill switch blocks**: during a reconnect, a failover or "stay blocked",
   Android sent every app's DNS queries to the Wi-Fi or mobile network's resolver, even with
-  **Block connections without VPN** on (47 of 48 test lookups on a Galaxy S23). DNS now goes
+  **Block connections without VPN** on (47 of 48 test lookups on a phone). DNS now goes
   nowhere while traffic is blocked; only the app's own lookups of VPN server names are answered.
   The same fix covers IKEv2 re-authentication.
 - **Switching while connected**: switching to another profile or group now blocks traffic until
@@ -628,7 +628,7 @@
 
 ## 1.0.1 (2026-11-12)
 
-First fixes from testing against a real OPNsense server on a Galaxy S23 (Android 17).
+First fixes from testing against a real server on a phone (Android 17).
 
 ### Fixed
 - **Servers on the local network** (Android 17): the app now asks for the local network

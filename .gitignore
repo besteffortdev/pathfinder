@@ -25,3 +25,4 @@ local.properties
 /third_party/go/
 /third_party/.gocache/
 tools/leaktest/out/
+/.idea/deploymentTargetSelector.xml

@@ -30,6 +30,6 @@ Run every step without asking; the user has authorized pushing releases to GitLa
    - this version's CHANGELOG sections;
    - `### Verify the download`, with the APK SHA-256 and the signing certificate SHA-256 in backticks.
 
-   Then run `glab release create vX.Y.Z "<scratchpad>/rel/pathfinder-vpn-X.Y.Z.apk" --name "Pathfinder VPN X.Y.Z" --notes-file "<scratchpad>/rel/notes.md"`. glab is logged in to gitlab.bigdonuts.net. Check with `glab release view vX.Y.Z | grep -A2 ^ASSETS`.
+   Then run `glab release create vX.Y.Z "<scratchpad>/rel/pathfinder-vpn-X.Y.Z.apk" --name "Pathfinder VPN X.Y.Z" --notes-file "<scratchpad>/rel/notes.md"`. Check with `glab release view vX.Y.Z | grep -A2 ^ASSETS`.
 9. **Report.** In 3-5 lines: the version, the commit hash, the release URL, and anything not tested on a device.
    - If no device is connected (`$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe devices`), say that the R8 smoke test on the emulator was skipped.

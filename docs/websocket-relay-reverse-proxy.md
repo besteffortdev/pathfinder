@@ -5,7 +5,7 @@ for networks that only let web traffic through. On the server side, a
 [wstunnel](https://github.com/erebe/wstunnel) server unwraps it. Your reverse proxy (Caddy,
 nginx, ...) handles HTTPS with its valid certificate, so the phone needs no certificate pin.
 
-Tested end to end: IKEv2 through HAProxy on OPNsense to wstunnel in Docker connects, keeps its keepalives and rekeys; see [Problems met in a real setup](#problems-met-in-a-real-setup). Use the relay as a fallback: put the direct profile first
+Tested end to end: IKEv2 through HAProxy on a router to wstunnel in Docker connects, keeps its keepalives and rekeys; see [Problems met in a real setup](#problems-met-in-a-real-setup). Use the relay as a fallback: put the direct profile first
 in a failover group and the relayed one after it.
 
 ## How it works
@@ -387,7 +387,7 @@ Then point a WireGuard client at `127.0.0.1:51820`.
 
 ## Problems met in a real setup
 
-The first relay set up end to end ran through HAProxy on OPNsense to wstunnel in Docker, carrying
+The first relay set up end to end ran through HAProxy on a router to wstunnel in Docker, carrying
 an IKEv2 profile. In the order they showed up:
 
 | Problem | What was seen | Fix |
@@ -396,7 +396,7 @@ an IKEv2 profile. In the order they showed up:
 | Refused by a proxy where the client certificate is optional | HAProxy `verify optional` asks every client. The app sent a certificate it could use for OpenVPN, HAProxy couldn't verify it and refused. | 1.15.2: with no certificate chosen, the app first connects without one and offers one only if the server then refuses. |
 | "Asks for a client certificate" although none was needed | HAProxy always asks, so any refusal was blamed on the certificate. The real answer came from wstunnel. | 1.15.3: the error gives the HTTP answer and its usual cause; the certificate is only a hint. |
 | HTTP 400 "Invalid request" from wstunnel | The relay URL had no path, so the app asked for `/v1/events` and wstunnel refused the prefix. | Put the prefix in the URL: `wss://host/<prefix>`. Check with `docker compose logs wstunnel` ("Tunnel accepted due to matched restriction"). |
-| Target refused (also 400) | With an empty Target the app asks for the profile's server, port 4500 for IKEv2. A host name doesn't match an IP in `--restrict-to`. | Type the target exactly as in `--restrict-to`, e.g. `192.168.30.1:4500`. |
+| Target refused (also 400) | With an empty Target the app asks for the profile's server, port 4500 for IKEv2. A host name doesn't match an IP in `--restrict-to`. | Type the target exactly as in `--restrict-to`, e.g. `192.168.1.10:4500`. |
 | `ws://` attempt timed out | The proxy only listens on 443. | Use `wss://`. |
 | UDP tunnel closed after 10 s of silence | wstunnel's server default when the client sets no timeout; IKEv2 NAT-T keepalives come every 20 s. | 1.15.3: the app asks for its own idle timeout (3 minutes). |
 | Tunnel accepted, IKEv2 never answered | The firewall passed the packets, the IPsec log stayed empty. A capture showed the same 4 bytes repeating where IKE has zeros: the data was still masked. wstunnel unmasks only with `--websocket-mask-frame` (its own client doesn't mask). | Add `--websocket-mask-frame` to the server, or (1.15.4) turn on **Unmasked frames** in the app. |

@@ -1,4 +1,4 @@
-# Leak test (S23, no root)
+# Leak test (no root)
 
 Proves whether traffic leaves the phone outside the VPN, from the kernel's own per-app counters.
 

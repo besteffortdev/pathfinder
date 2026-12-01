@@ -38,7 +38,7 @@ Android 11 (API 30) or later. The app is sideloaded or pushed by an MDM; it is n
 
 ## Screenshots
 
-Taken on a Galaxy S23 (Android 17) with demo profiles.
+Taken on Android 17 with demo profiles.
 
 | Home | Profiles | Provisioning file |
 |:---:|:---:|:---:|

@@ -14,7 +14,7 @@
 ## Get the code
 
 ```sh
-git clone https://gitlab.bigdonuts.net/gagnon/pathfinder_vpn.git
+git clone <repository URL> pathfinder_vpn
 cd pathfinder_vpn
 # Only the parts of ics-openvpn the OpenVPN 2 build needs (never its AGPL OpenVPN 3 core).
 git submodule update --init --depth 1 third_party/ics-openvpn

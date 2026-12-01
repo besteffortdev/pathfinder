@@ -225,7 +225,7 @@ internal class DefaultConnectionManager @Inject constructor(
             // and reaches its server outside the tunnel.
             // Holding the old tun in place saves one swap of tuns, each a moment that can leak DNS.
             // Under lockdown a released tun lets nothing through but Android's resolver still answers
-            // apps over the underlying network (seen on the S23): hold there too.
+            // apps over the underlying network (seen on a phone): hold there too.
             if (policy.killSwitch || holdUntilConnected || lockdown()) {
                 if (!tun.hold()) tun.block(blockingConfig(profile.network, policy))
             } else {

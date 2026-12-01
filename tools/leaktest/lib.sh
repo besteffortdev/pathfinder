@@ -1,4 +1,4 @@
-# Source me. Leak-test helpers for the S23.
+# Source me. Leak-test helpers for a phone over adb.
 A="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"; export MSYS_NO_PATHCONV=1
 T="${LEAKTEST_OUT:-$(dirname "${BASH_SOURCE[0]}")/out}"; mkdir -p "$T"
 sh_() { "$A" shell "$@" | tr -d '\r'; }

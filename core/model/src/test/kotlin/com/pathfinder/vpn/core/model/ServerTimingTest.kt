@@ -23,7 +23,7 @@ class ServerTimingTest {
             TimedEndpoint("gw.example.com", 443, true),
             profile(ProtocolSettings.OpenVpn("client\nremote gw.example.com 443 tcp\n"), Protocol.OPENVPN).timedEndpoint(),
         )
-        assertEquals(TimedEndpoint("192.168.30.1", 500, false), profile(ProtocolSettings.Ikev2(server = "192.168.30.1", auth = psk), Protocol.IKEV2).timedEndpoint())
+        assertEquals(TimedEndpoint("192.168.1.10", 500, false), profile(ProtocolSettings.Ikev2(server = "192.168.1.10", auth = psk), Protocol.IKEV2).timedEndpoint())
         assertEquals(
             TimedEndpoint("ssl.example.com", 8443, true),
             profile(ProtocolSettings.SslVpn(ProtocolSettings.SslVpn.Flavor.entries.first(), "https://ssl.example.com:8443/group"), Protocol.SSL_VPN).timedEndpoint(),
