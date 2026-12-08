@@ -5,7 +5,7 @@ plugins {
 android {
     // :core:database -> com.pathfinder.vpn.core.database
     namespace = ROOT_PACKAGE + path.replace(':', '.')
-    compileSdk { version = release(Sdk.COMPILE) }
+    compileSdk { version = release(Sdk.COMPILE) { minorApiLevel = Sdk.COMPILE_MINOR } }
     defaultConfig {
         minSdk = Sdk.MIN
     }

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    compileSdk { version = release(Sdk.COMPILE) }
+    compileSdk { version = release(Sdk.COMPILE) { minorApiLevel = Sdk.COMPILE_MINOR } }
     defaultConfig {
         minSdk = Sdk.MIN
         targetSdk = Sdk.TARGET

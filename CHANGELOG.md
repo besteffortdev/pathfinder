@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.22.2 (2026-12-08)
+
+### Changed
+- **Libraries updated**: Jetpack Compose 1.13 (BOM 2026.12.00), Lifecycle 2.11.1, Annotation
+  1.11.0, Browser 1.10.0 (the sign-in pages that open in a Custom Tab), WorkManager 2.12.0 (folder
+  scans and blocklist updates), kotlinx.serialization 1.13.0, Hilt 2.61 and Vico 3.4.0 (the
+  throughput graph on Home). Nothing changes on screen.
+- Built with Android Gradle Plugin 9.5.3 and KSP 2.3.15 against SDK 37.2 (Compose 1.13 needs
+  it); the app still targets Android 17 (API 37).
+
 ## 1.22.1 (2026-11-30)
 
 ### Changed

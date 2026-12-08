@@ -2,10 +2,11 @@
 
 ## Requirements
 
-- JDK 21 (the code targets Java 17; CI builds with Temurin 21).
-- Android SDK with **NDK 28.2.13676358** and **CMake 3.31.6** (Android Studio → SDK Manager →
-  SDK Tools, or `sdkmanager "ndk;28.2.13676358" "cmake;3.31.6"`). The versions are pinned in
-  `gradle/libs.versions.toml`.
+- JDK 21 (the code targets Java 17).
+- Android SDK with **SDK Platform 37.2** (the app compiles against 37.2 and targets 37),
+  **NDK 28.2.13676358** and **CMake 3.31.6** (Android Studio → SDK Manager, or
+  `android sdk install platforms/android-37.2` with the Android CLI in `cmdline-tools`). The NDK
+  and CMake versions are pinned in `gradle/libs.versions.toml`.
 - Git, and network access on the first build (sources and the Go toolchain are downloaded).
 - Windows, Linux or macOS. On Windows, Windows' 260-character path limit applies to the native
   object files: a checkout like `C:\Users\<you>\AndroidStudioProjects\pathfinder_vpn` works, but

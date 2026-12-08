@@ -8,6 +8,8 @@ import org.gradle.kotlin.dsl.withType
 
 object Sdk {
     const val COMPILE = 37
+    // Compose 1.13 needs a 37.1+ platform to compile against; targetSdk stays 37.
+    const val COMPILE_MINOR = 2
     const val TARGET = 37
     const val MIN = 30
 }
