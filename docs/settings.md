@@ -32,6 +32,11 @@ lists every rule in force and any setting the app ignored.
   out unprotected.
 - **Stay blocked when no profile works, until you disconnect**: when every attempt fails, keep
   blocking until you tap Disconnect. Your organization can lock it (`block_on_stop`).
+- **Always reconnect**: never give up. After a failure (a server that doesn't answer, a wrong
+  setting, a profile that isn't there yet), try the default connection again every 10 seconds
+  until you tap Disconnect, reading the profiles again each time, so a corrected profile pushed
+  by your organization is picked up. Between tries traffic follows the kill switch: blocked with
+  it on, going out normally with it off. Your organization can lock it (`always_reconnect`).
 
 Switching to another profile or group while connected always blocks until the new one connects,
 even with the kill switch off. If it can't connect, traffic stays blocked until you tap Disconnect.

@@ -24,6 +24,7 @@ import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.effectiveDefaultTarget
 import com.pathfinder.vpn.core.model.resolveTarget
 import com.pathfinder.vpn.core.model.effectiveKillSwitch
+import com.pathfinder.vpn.core.model.effectiveAlwaysReconnect
 import com.pathfinder.vpn.core.model.effectiveBlockOnStop
 import com.pathfinder.vpn.core.model.effectiveFirewallBlockByDefault
 import com.pathfinder.vpn.tunnel.orchestrator.ConnectionManager
@@ -154,6 +155,7 @@ internal class ManagedTunnelPolicy @Inject constructor(
         return TunnelPolicy(
             killSwitch = effectiveKillSwitch(user, policy),
             blockOnStop = effectiveBlockOnStop(user, policy),
+            alwaysReconnect = effectiveAlwaysReconnect(user, policy),
             splitAppMode = policy.splitTunnelAppMode,
             splitPackages = policy.splitTunnelPackages,
             excludedRoutes = policy.excludedRoutes,

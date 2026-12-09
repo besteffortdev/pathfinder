@@ -52,7 +52,7 @@ class DefaultConnectionManagerTest {
         updatedAt = Instant.EPOCH,
     )
 
-    private val all = listOf(profile("p1"), profile("p2"), profile("o1", Protocol.OPENVPN), profile("i1", Protocol.IKEV2))
+    private var all = listOf(profile("p1"), profile("p2"), profile("o1", Protocol.OPENVPN), profile("i1", Protocol.IKEV2))
 
     private class RecordingHost : TunnelHost {
         var starts = 0
@@ -399,5 +399,40 @@ class DefaultConnectionManagerTest {
         assertEquals("10.8.0.1", TunConfig("s", emptyList(), routes = listOf("::/0", "10.8.0.0/16")).nudgeTarget())
         assertEquals("1.1.1.1", TunConfig("s", emptyList(), routes = listOf("0.0.0.0/0")).nudgeTarget())
         assertEquals("192.0.2.7", TunConfig("s", emptyList(), routes = listOf("192.0.2.7/32")).nudgeTarget())
+    }
+
+    @Test
+    fun `always reconnect never gives up on a failing profile`() = runTest {
+        policy = TunnelPolicy(alwaysReconnect = true)
+        val engine = StubEngine(failing = setOf("p1"))
+        val manager = manager(engine)
+
+        manager.connect(ConnectTarget.Single("p1"))
+        startInBackground(manager)
+        advanceTimeBy(RETRY_DELAY * 3 + 1.seconds)
+        runCurrent()
+
+        assertEquals(listOf("p1", "p1", "p1", "p1"), engine.started)
+        val state = assertInstanceOf(TunnelState.Connecting::class.java, manager.state.value)
+        assertEquals("P1: handshake timed out (trying again in 10 s)", state.lastError)
+        assertEquals(0, host.stops)
+    }
+
+    @Test
+    fun `always reconnect plans again, so a profile delivered later connects`() = runTest {
+        policy = TunnelPolicy(alwaysReconnect = true)
+        val engine = StubEngine()
+        val manager = manager(engine)
+
+        manager.connect(ConnectTarget.Single("late"))
+        startInBackground(manager)
+        assertEquals("Profile not found (trying again in 10 s)", assertInstanceOf(TunnelState.Connecting::class.java, manager.state.value).lastError)
+
+        all = all + profile("late")
+        advanceTimeBy(RETRY_DELAY + 1.seconds)
+        runCurrent()
+
+        assertEquals(listOf("late"), engine.started)
+        assertEquals("late", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
     }
 }

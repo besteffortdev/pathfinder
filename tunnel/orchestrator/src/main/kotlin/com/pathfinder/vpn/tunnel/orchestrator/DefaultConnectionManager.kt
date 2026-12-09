@@ -6,6 +6,7 @@ import com.pathfinder.vpn.core.model.ConnectTarget
 import com.pathfinder.vpn.core.model.ConnectionEvent
 import com.pathfinder.vpn.core.model.FailoverPolicy
 import com.pathfinder.vpn.core.model.HealthCheck
+import com.pathfinder.vpn.core.model.NetworkOptions
 import com.pathfinder.vpn.core.model.Profile
 import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.label
@@ -24,6 +25,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,35 +95,62 @@ internal class DefaultConnectionManager @Inject constructor(
         stopEngine()
         // A switch, or a restart for new filter settings: traffic was protected and stays so.
         val wasProtected = tun.hasTun
-        val policy = policies.current()
+        var policy = policies.current()
         // Android never restarts an always-on VPN that stopped by itself: keep trying instead.
         val alwaysOn = systemVpn.state.value?.alwaysOn == true
         // Nothing pending: always-on, boot or the QS tile started the service.
-        val target = pending.also { pending = null } ?: defaults.defaultTarget() ?: awaitDefault(alwaysOn)
-        val plan = target?.let { plan(it, policy) } ?: Result.failure(IllegalStateException("No connect target"))
+        var target = pending.also { pending = null } ?: defaults.defaultTarget() ?: awaitDefault(alwaysOn || policy.alwaysReconnect)
         var lastProfileId = (target as? ConnectTarget.Single)?.profileId
-        log.record(ConnectionEvent.Kind.STARTED, null, plan.getOrNull()?.label, null)
-        var link: SessionLink? = null
-        val reason = plan.fold(
-            onSuccess = {
-                val report = { state: TunnelState ->
-                    lastProfileId = state.profileId() ?: lastProfileId
-                    _state.value = state
-                }
-                val events = { kind: ConnectionEvent.Kind, profile: String?, detail: String? ->
-                    log.record(kind, profile, it.groupName.takeIf { kind == ConnectionEvent.Kind.CONNECTED }, detail)
-                }
-                val failover = if (alwaysOn) it.policy.copy(loop = true) else it.policy
-                FailoverController(SessionLink(tun, policy, failover, wasProtected).also { l -> link = l }, report, events = events)
-                    .run(it.profiles, it.groupId, failover, it.check, keepTryingOnceConnected = it.groupId == null)
-            },
-            onFailure = { it.message ?: "Cannot connect" },
-        )
-        stopEngine()
+        var holdUntilConnected = wasProtected
+        var retries = 0
+        var plan: Result<Plan>
+        var reason: String
+        while (true) {
+            plan = target?.let { plan(it, policy) } ?: Result.failure(IllegalStateException("No connect target"))
+            if (retries == 0) log.record(ConnectionEvent.Kind.STARTED, null, plan.getOrNull()?.label, null)
+            val retrying = policy.alwaysReconnect
+            var link: SessionLink? = null
+            reason = plan.fold(
+                onSuccess = {
+                    val report = { state: TunnelState ->
+                        lastProfileId = state.profileId() ?: lastProfileId
+                        _state.value = state
+                    }
+                    val events = { kind: ConnectionEvent.Kind, profile: String?, detail: String? ->
+                        log.record(kind, profile, it.groupName.takeIf { kind == ConnectionEvent.Kind.CONNECTED }, detail)
+                    }
+                    // Always reconnect: each failed round comes back here, so a changed profile or target is read again.
+                    val failover = when {
+                        retrying -> it.policy.copy(loop = false)
+                        alwaysOn -> it.policy.copy(loop = true)
+                        else -> it.policy
+                    }
+                    FailoverController(SessionLink(tun, policy, failover, holdUntilConnected).also { l -> link = l }, report, events = events)
+                        .run(it.profiles, it.groupId, failover, it.check, keepTryingOnceConnected = !retrying && it.groupId == null)
+                },
+                onFailure = { it.message ?: "Cannot connect" },
+            )
+            stopEngine()
+            link?.let { holdUntilConnected = it.holdUntilConnected }
+            if (!retrying) break
+            retries++
+            log.record(ConnectionEvent.Kind.RETRYING, null, null, reason)
+            if (policy.killSwitch || holdUntilConnected || lockdown()) {
+                if (!tun.hold()) tun.block(blockingConfig(plan.getOrNull()?.profiles?.first()?.network ?: NetworkOptions(), policy))
+            } else {
+                tun.release()
+            }
+            val shown = lastProfileId ?: plan.getOrNull()?.profiles?.first()?.id ?: (target as? ConnectTarget.Single)?.profileId
+            _state.value = TunnelState.Connecting(shown.orEmpty(), retries, (target as? ConnectTarget.Group)?.groupId, "$reason (trying again in ${RETRY_DELAY.inWholeSeconds} s)")
+            delay(RETRY_DELAY)
+            // A new provisioning payload may have changed the profiles or the default target meanwhile.
+            policy = policies.current()
+            target = defaults.defaultTarget() ?: target
+        }
         val profiles = plan.getOrNull()?.profiles
         // Stay blocked with the kill switch's "stay blocked", and when a switch from a working tunnel
         // never connected: the user asked for another tunnel, not for traffic to go out unprotected.
-        val switchFailed = wasProtected && link?.holdUntilConnected != false
+        val switchFailed = wasProtected && holdUntilConnected
         val stayBlocked = (policy.killSwitch && policy.blockOnStop) || switchFailed || lockdown()
         if (stayBlocked && (tun.hold() || profiles?.let { tun.block(blockingConfig(it.first().network, policy)); tun.hasTun } == true)) {
             _state.value = TunnelState.Blocking(reason)
@@ -263,6 +292,9 @@ internal class DefaultConnectionManager @Inject constructor(
 
 /** How long a start without a target waits for one when the VPN is not always-on. */
 private val TARGET_WAIT = 15.seconds
+
+/** Always reconnect: the pause after a failed round before the target is planned again. */
+internal val RETRY_DELAY = 10.seconds
 
 /** A check can take up to 10 s; more often than this would overlap. */
 private const val MIN_CHECK_INTERVAL_SEC = 5

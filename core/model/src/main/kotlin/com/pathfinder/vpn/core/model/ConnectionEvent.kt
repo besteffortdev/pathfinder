@@ -41,10 +41,13 @@ data class ConnectionEvent(
 
         /** A network rule acted (untrusted or trusted Wi-Fi). */
         RULE,
+
+        /** Always reconnect: the attempts failed ([detail]) and the target is tried again shortly. */
+        RETRYING,
     }
 
     val failure: Boolean
-        get() = kind in setOf(Kind.ATTEMPT_FAILED, Kind.HEALTH_CHECK_FAILED, Kind.LOST, Kind.GAVE_UP, Kind.BLOCKED)
+        get() = kind in setOf(Kind.ATTEMPT_FAILED, Kind.HEALTH_CHECK_FAILED, Kind.LOST, Kind.GAVE_UP, Kind.BLOCKED, Kind.RETRYING)
 
     fun describe(): String = when (kind) {
         Kind.STARTED -> "Connecting to ${target ?: "the default connection"}" + (detail?.let { " ($it)" } ?: "")
@@ -62,5 +65,6 @@ data class ConnectionEvent(
         Kind.RELAY -> "$profileName: ${detail.orEmpty()}"
         Kind.PACKET_SIZE -> "$profileName: ${detail.orEmpty()}"
         Kind.RULE -> detail.orEmpty()
+        Kind.RETRYING -> "Trying again (always reconnect): $detail"
     }
 }

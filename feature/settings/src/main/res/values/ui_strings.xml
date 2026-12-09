@@ -102,6 +102,8 @@
     <string name="settings_while_connected_android_always_shows_a">While connected, Android always shows a key icon in the status bar and the app\'s real name in its VPN settings.</string>
     <string name="settings_block_traffic_while_reconnecting_or_failing">Block traffic while reconnecting or failing over</string>
     <string name="settings_stay_blocked_when_no_profile_works">Stay blocked when no profile works, until you disconnect</string>
+    <string name="settings_always_reconnect">Always reconnect</string>
+    <string name="settings_always_reconnect_desc">Never give up: after a failure, try again every 10 seconds (reading changed profiles each time) until you disconnect.</string>
     <string name="settings_set_by_your_organization">Set by your organization.</string>
     <string name="settings_system_vpn_settings">System VPN settings</string>
     <string name="settings_always_on_vpn_and_block_connections">Always-on VPN and \"Block connections without VPN\" are shown once the VPN has run.</string>
@@ -132,6 +134,8 @@
     <string name="settings_kill_switch_always_on">Kill switch always on</string>
     <string name="settings_stays_blocked_when_no_profile_works">Stays blocked when no profile works</string>
     <string name="settings_never_stays_blocked_after_a_failure">Never stays blocked after a failure</string>
+    <string name="settings_always_reconnects">Always reconnects after a failure</string>
+    <string name="settings_always_reconnect_off">Gives up after a failure</string>
     <string name="settings_hidden_from_the_home_screen_and">Hidden from the home screen and app list</string>
     <string name="settings_always_shown_on_the_home_screen">Always shown on the home screen</string>
     <string name="settings_app_lock_off">App lock off</string>

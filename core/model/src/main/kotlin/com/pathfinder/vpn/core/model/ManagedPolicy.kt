@@ -27,6 +27,8 @@ data class ManagedPolicy(
     val killSwitch: KillSwitchMode? = null,
     /** block_on_stop: forces "stay blocked until you disconnect" (it acts only with the kill switch on). Null: the user's switch. */
     val blockOnStop: Boolean? = null,
+    /** always_reconnect: forces "Always reconnect". Null: the user's switch. */
+    val alwaysReconnect: Boolean? = null,
     /** When set, replaces every profile's per-app split tunnel. */
     val splitTunnelAppMode: SplitTunnel.AppMode? = null,
     val splitTunnelPackages: List<String> = emptyList(),
@@ -73,6 +75,8 @@ fun effectiveKillSwitch(settings: AppSettings, policy: ManagedPolicy) =
 fun effectiveAppIcon(settings: AppSettings, policy: ManagedPolicy) = policy.appIcon ?: settings.appIcon
 
 fun effectiveBlockOnStop(settings: AppSettings, policy: ManagedPolicy) = policy.blockOnStop ?: settings.blockOnStop
+
+fun effectiveAlwaysReconnect(settings: AppSettings, policy: ManagedPolicy) = policy.alwaysReconnect ?: settings.alwaysReconnect
 
 fun effectiveFirewallBlockByDefault(settings: AppSettings, policy: ManagedPolicy) =
     policy.firewallBlockByDefault ?: settings.firewallBlockByDefault

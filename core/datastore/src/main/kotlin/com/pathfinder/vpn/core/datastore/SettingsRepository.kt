@@ -28,6 +28,7 @@ private val PROVISIONING_TREE = stringPreferencesKey("provisioning_tree_uri")
 private val APPLIED_MANAGED_DEFAULT = stringPreferencesKey("applied_managed_default")
 private val KILL_SWITCH = booleanPreferencesKey("kill_switch")
 private val BLOCK_ON_STOP = booleanPreferencesKey("block_on_stop")
+private val ALWAYS_RECONNECT = booleanPreferencesKey("always_reconnect")
 private val APPLIED_MANAGED_KILL_SWITCH = stringPreferencesKey("applied_managed_kill_switch")
 private val APP_ICON = stringPreferencesKey("app_icon")
 private val DISCREET_TEXT = stringPreferencesKey("discreet_notification_text")
@@ -54,6 +55,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             appliedManagedDefault = prefs[APPLIED_MANAGED_DEFAULT],
             killSwitch = prefs[KILL_SWITCH] ?: false,
             blockOnStop = prefs[BLOCK_ON_STOP] ?: false,
+            alwaysReconnect = prefs[ALWAYS_RECONNECT] ?: false,
             appliedManagedKillSwitch = prefs[APPLIED_MANAGED_KILL_SWITCH],
             dnsFilter = prefs[DNS_FILTER]?.let { runCatching { json.decodeFromString(DnsFilterSettings.serializer(), it) }.getOrNull() }
                 ?: DnsFilterSettings(),
@@ -99,6 +101,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setAdjustPacketSize(enabled: Boolean) {
         context.dataStore.edit { it[ADJUST_PACKET_SIZE] = enabled }
+    }
+
+    suspend fun setAlwaysReconnect(enabled: Boolean) {
+        context.dataStore.edit { it[ALWAYS_RECONNECT] = enabled }
     }
 
     suspend fun setBlockOnStop(enabled: Boolean) {

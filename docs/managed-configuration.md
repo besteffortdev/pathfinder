@@ -37,6 +37,7 @@ Keys whose default is `user` leave the choice to the user (or to a provisioning 
 | `theme` | choice | `user`, `system`, `light`, `dark` | Force the theme. |
 | `kill_switch` | choice | `user`, `off`, `on`, `on_locked` | `off`/`on` set the user's switch once; `on_locked` forces it on. |
 | `block_on_stop` | choice | `user`, `on`, `off` | Locks "Stay blocked when no profile works, until you disconnect". It only acts while the kill switch is on, so pair `on` with `kill_switch` = `on_locked`. |
+| `always_reconnect` | choice | `user`, `on`, `off` | Locks "Always reconnect": after a failure the app tries the default connection again every 10 s, reading changed profiles each time, until the user disconnects. With `allow_user_disconnect` = false the tunnel never stops by itself, so a profile that only works once the MDM agent resolves its variables connects as soon as the corrected payload arrives. Keep the kill switch off (or exclude the MDM agent) if the agent needs the network meanwhile. |
 | `split_tunnel_app_mode` | choice | `user`, `all`, `include_only`, `exclude` | Replaces every profile's app selection. |
 | `split_tunnel_packages` | string | package names, comma or newline separated | Apps for the mode above. |
 | `excluded_routes` | string | CIDRs, comma separated | Ranges that bypass the VPN for every profile. |

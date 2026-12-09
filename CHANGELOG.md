@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.23.0 (2026-12-08)
+
+### Added
+- **Always reconnect** (Settings → Kill switch): the app never gives up after a failure. It
+  tries the default connection again every 10 seconds until you disconnect, including when a
+  server doesn't answer, a setting is wrong or the profile isn't there yet. Each try reads the
+  profiles again, so a corrected profile from your organization is used as soon as it arrives.
+  Home shows "Connecting" with the reason, and each retry appears in the connection history.
+  Between tries traffic follows the kill switch.
+- Managed key `always_reconnect` (`user`, `on`, `off`) locks the switch. With
+  `allow_user_disconnect` off, the VPN can no longer end up stopped with no way to connect again.
+
 ## 1.22.2 (2026-12-08)
 
 ### Changed

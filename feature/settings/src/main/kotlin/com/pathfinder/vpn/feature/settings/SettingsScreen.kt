@@ -56,6 +56,7 @@ import com.pathfinder.vpn.core.model.SplitTunnel
 import com.pathfinder.vpn.core.model.ThemeMode
 import com.pathfinder.vpn.core.model.effectiveAppIcon
 import com.pathfinder.vpn.core.model.effectiveAppLock
+import com.pathfinder.vpn.core.model.effectiveAlwaysReconnect
 import com.pathfinder.vpn.core.model.effectiveBlockOnStop
 import com.pathfinder.vpn.core.model.effectiveHideLauncherIcon
 import com.pathfinder.vpn.core.model.effectiveKillSwitch
@@ -97,6 +98,11 @@ class SettingsViewModel @Inject constructor(
 
     fun setAdjustPacketSize(enabled: Boolean) {
         viewModelScope.launch { repository.setAdjustPacketSize(enabled) }
+    }
+
+    fun setAlwaysReconnect(enabled: Boolean) {
+        if (policy.value.alwaysReconnect != null) return
+        viewModelScope.launch { repository.setAlwaysReconnect(enabled) }
     }
 
     fun setBlockOnStop(enabled: Boolean) {
@@ -180,7 +186,7 @@ fun SettingsScreen(
                     SettingsPage.THEME -> ThemeSection(policy.theme ?: settings.theme, locked = policy.theme != null, viewModel::setTheme)
                     SettingsPage.APP_ICON -> AppIconSection(settings, policy, viewModel::setAppIcon, viewModel::setDiscreetText, viewModel::setHideLauncherIcon)
                     SettingsPage.APP_LOCK -> AppLockSection(effectiveAppLock(settings, policy), locked = policy.appLock != null, viewModel::setAppLock)
-                    SettingsPage.KILL_SWITCH -> KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop)
+                    SettingsPage.KILL_SWITCH -> KillSwitchSection(settings, policy, system, viewModel::setKillSwitch, viewModel::setBlockOnStop, viewModel::setAlwaysReconnect)
                     SettingsPage.AUTOMATIC -> NetworkRulesSection(effectiveNetworkRules(settings, policy), settings.networkRules, policy, viewModel::setNetworkRules)
                     SettingsPage.PACKET_SIZE -> PacketSizeSection(settings.adjustPacketSize, viewModel::setAdjustPacketSize)
                     SettingsPage.CERTIFICATES -> CertificatesPage()
@@ -222,6 +228,7 @@ private fun SettingsMenu(
         listOfNotNull(
             if (effectiveKillSwitch(settings, policy)) "On" else stringResource(R.string.settings_off),
             stringResource(R.string.settings_block_connections_without_vpn_is_on).takeIf { system?.lockdown == true },
+            stringResource(R.string.settings_always_reconnect).takeIf { effectiveAlwaysReconnect(settings, policy) },
         ).joinToString(" · "),
     ) { open(SettingsPage.KILL_SWITCH) }
     NavigationRow(
@@ -402,6 +409,7 @@ private fun KillSwitchSection(
     system: SystemVpn?,
     onKillSwitch: (Boolean) -> Unit,
     onBlockOnStop: (Boolean) -> Unit,
+    onAlwaysReconnect: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val killSwitch = effectiveKillSwitch(settings, policy)
@@ -416,6 +424,10 @@ private fun KillSwitchSection(
         onChange = onBlockOnStop,
     )
     if (blockLocked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
+    val reconnectLocked = policy.alwaysReconnect != null
+    SwitchRow(stringResource(R.string.settings_always_reconnect), effectiveAlwaysReconnect(settings, policy), enabled = !reconnectLocked, onChange = onAlwaysReconnect)
+    Text(stringResource(R.string.settings_always_reconnect_desc), style = MaterialTheme.typography.bodySmall)
+    if (reconnectLocked) Text(stringResource(R.string.settings_set_by_your_organization), style = MaterialTheme.typography.bodySmall)
 
     Text(stringResource(R.string.settings_system_vpn_settings), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
     Text(
@@ -493,6 +505,7 @@ private fun ManagedPolicy.describe(): List<String> = listOfNotNull(
         }
     },
     blockOnStop?.let { if (it) appString(R.string.settings_stays_blocked_when_no_profile_works) else appString(R.string.settings_never_stays_blocked_after_a_failure) },
+    alwaysReconnect?.let { if (it) appString(R.string.settings_always_reconnects) else appString(R.string.settings_always_reconnect_off) },
     hideLauncherIcon?.let { if (it) appString(R.string.settings_hidden_from_the_home_screen_and) else appString(R.string.settings_always_shown_on_the_home_screen) },
     appLock?.let {
         when (it) {

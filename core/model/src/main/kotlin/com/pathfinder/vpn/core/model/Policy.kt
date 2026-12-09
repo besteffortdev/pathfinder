@@ -36,6 +36,8 @@ data class AppSettings(
     val killSwitch: Boolean = false,
     /** With the kill switch: stay blocked after a final failure until the user disconnects. */
     val blockOnStop: Boolean = false,
+    /** Never give up after a failure: try the default target again every few seconds until the user disconnects. */
+    val alwaysReconnect: Boolean = false,
     /** The managed kill_switch value last pushed into [killSwitch], so it is pushed once. */
     val appliedManagedKillSwitch: String? = null,
     /** Provisioning files hold clear-text keys: delete after import, or move to processed/. */

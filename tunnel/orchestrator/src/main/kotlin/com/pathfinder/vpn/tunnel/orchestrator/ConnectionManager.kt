@@ -63,6 +63,8 @@ interface TunnelSession {
 data class TunnelPolicy(
     val killSwitch: Boolean = false,
     val blockOnStop: Boolean = false,
+    /** Never end a session after a failure: plan the target again every RETRY_DELAY. */
+    val alwaysReconnect: Boolean = false,
     /** Managed per-app split tunnel: replaces each profile's own when set. */
     val splitAppMode: SplitTunnel.AppMode? = null,
     val splitPackages: List<String> = emptyList(),

@@ -100,6 +100,8 @@
     </string-array>
     <string name="mc_block_on_stop_title">Stay blocked when no profile works</string>
     <string name="mc_block_on_stop_desc">With the kill switch on: after every profile failed, keep blocking traffic until the user disconnects. On and Off lock the user\'s switch.</string>
+    <string name="mc_always_reconnect_title">Always reconnect</string>
+    <string name="mc_always_reconnect_desc">Never give up after a failure: try the default connection again every 10 seconds until the user disconnects, reading changed profiles each time. On and Off lock the user\'s switch.</string>
     <string-array name="mc_on_off_entries">
         <item>Let the user choose</item>
         <item>On</item>

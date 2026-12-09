@@ -41,6 +41,7 @@ object PolicyParser {
     const val THEME = "theme"
     const val KILL_SWITCH = "kill_switch"
     const val BLOCK_ON_STOP = "block_on_stop"
+    const val ALWAYS_RECONNECT = "always_reconnect"
     const val HIDE_LAUNCHER_ICON = "hide_launcher_icon"
     const val APP_LOCK = "app_lock"
     const val SPLIT_TUNNEL_APP_MODE = "split_tunnel_app_mode"
@@ -159,6 +160,7 @@ object PolicyParser {
             theme = choice(THEME, THEMES),
             killSwitch = choice(KILL_SWITCH, KILL_SWITCHES),
             blockOnStop = choice(BLOCK_ON_STOP, ON_OFF),
+            alwaysReconnect = choice(ALWAYS_RECONNECT, ON_OFF),
             splitTunnelAppMode = choice(SPLIT_TUNNEL_APP_MODE, APP_MODES),
             splitTunnelPackages = list(SPLIT_TUNNEL_PACKAGES, PACKAGE::matches, "a package name"),
             excludedRoutes = list(EXCLUDED_ROUTES, RouteCalculator::isCidr, "a CIDR route"),
