@@ -68,6 +68,16 @@ Versioning: `versionName` is `major.minor.patch` and `versionCode` is
 `major * 10000 + minor * 100 + patch` (`app/build.gradle.kts`). Add an entry to `CHANGELOG.md`
 and tag the commit `vX.Y.Z`.
 
+## Enterprise Pilot
+
+Run `./gradlew :app:assembleEnterprise` to build the separate
+`com.pathfinder.vpn.enterprise` application. It inherits release signing and uses
+the release variants of the shared libraries. Output is in
+`app/build/outputs/apk/enterprise/`. The standard debug and release tasks are unchanged.
+See [pilot requirements](enterprise-assurance.md#enterprise-pilot-build) before installation.
+Only the pilot's IKEv2 engine is packaged. A separate package allows side-by-side
+installation, but Android permits a single active VPN per user.
+
 ## Troubleshooting
 
 - **App crashes at launch with "Cannot create an instance of …ViewModel"**: a module's KSP output

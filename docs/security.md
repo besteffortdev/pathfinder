@@ -23,7 +23,7 @@ How Pathfinder VPN protects traffic, keys and settings, and what Android does no
 | **Screenshots and screen recording** of keys. | Screens and dialogs that show keys or passwords block screenshots, screen recording and the recents thumbnail. |
 | **Backups** of keys. | Backups and device-to-device transfer exclude all app data; secrets are encrypted with an Android Keystore key that never leaves the device. |
 | **Other apps controlling the VPN**. | The VPN service and tile accept only the system; the widget receivers only redraw, and widget taps go through the app's own private intents. The launcher entries only open the app. |
-| **Diagnostics bundles** leaking secrets. | Stored keys, passwords and user names are replaced wherever they appear; private keys and key-, password-, token- and cookie-like values are removed. Server names and addresses stay. See [Connection history and diagnostics](settings.md#connection-history-and-diagnostics). |
+| **Sharing support information.** | The default report contains version and device information plus event times and types. Only a confirmed detailed report collects profiles, messages and logs. Filtering is best effort. See [Connection history and diagnostics](settings.md#connection-history-and-diagnostics). |
 | **Location access** for Wi-Fi rules. | Asked only when automatic connection by Wi-Fi name is turned on; used to read the network name, never stored or sent. |
 | **SAML sign-in** in the app's WebView. | Runs in a screen that blocks screenshots; the VPN cookie goes only to OpenConnect, and the identity provider keeps its own sign-in cookies in the app as a browser would. Codes and second passwords are never saved. |
 
@@ -48,6 +48,10 @@ The app can't fix these:
   even in lockdown. They reveal that the device is online, nothing about the traffic.
 - **Same-network probing**: an attacker on the same Wi-Fi can probe for the VPN's address and, in
   theory, inject into tunneled TCP connections. The fix belongs in the Android kernel.
+
+## Enterprise assurance
+
+Pathfinder makes no FIPS validation claim. See the [FIPS 140-3 assessment and reliability test plan](enterprise-assurance.md) for deployment requirements and evidence still needed.
 
 ## Bundled libraries
 

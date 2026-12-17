@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    implementation(libs.androidx.activity.compose)
     implementation(project(":config:managed"))
     implementation(project(":core:database"))
     implementation(project(":core:datastore"))

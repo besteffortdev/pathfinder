@@ -279,6 +279,44 @@ class FailoverControllerTest {
     }
 
     @Test
+    fun `speed comparisons do not restart a pending health check`() = runTest {
+        link.times = mapOf("a" to 20, "b" to 40)
+        link.script("a", listOf(ok))
+        link.script("b", listOf(ok))
+        link.lostAfterMs["a"] = 65_000
+        runFastest(FailoverPolicy(failBack = true, failBackIntervalSec = 30), a, b)
+
+        advanceTimeBy(65_001)
+        assertEquals(listOf("a", "b"), link.attempts)
+        assertEquals("b", (states.last() as TunnelState.Connected).profileId)
+        assertEquals(1, events.count { it.startsWith("LOST") })
+    }
+
+    @Test
+    fun `fail-back tries remaining backups when both preferred and current servers fail`() = runTest {
+        link.script("b", listOf(ok))
+        link.script("c", listOf(ok))
+        runInBackground(FailoverPolicy(loop = false, failBack = true, failBackIntervalSec = 30), a, b, c)
+
+        advanceTimeBy(30_001)
+        assertEquals(listOf("a", "b", "a", "b", "c"), link.attempts)
+        assertEquals("c", (states.last() as TunnelState.Connected).profileId)
+    }
+
+    @Test
+    fun `a scheduled return to the preferred server waits for connectivity`() = runTest {
+        link.script("b", listOf(ok))
+        runInBackground(FailoverPolicy(failBack = true, failBackIntervalSec = 30), a, b)
+        link.network.value = false
+        advanceTimeBy(30_001)
+        assertEquals(TunnelState.Connected("b", Instant.EPOCH, "g"), states.last())
+        link.network.value = true
+        link.script("a", listOf(ok))
+        advanceTimeBy(30_000)
+        assertEquals(listOf("a", "b", "a"), link.attempts)
+    }
+
+    @Test
     fun `list order groups never time their servers`() = runTest {
         link.script("a", listOf(ok))
         runInBackground(FailoverPolicy(), a, b)

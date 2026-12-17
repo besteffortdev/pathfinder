@@ -99,7 +99,12 @@ internal class DefaultConnectionManager @Inject constructor(
         // Android never restarts an always-on VPN that stopped by itself: keep trying instead.
         val alwaysOn = systemVpn.state.value?.alwaysOn == true
         // Nothing pending: always-on, boot or the QS tile started the service.
-        var target = pending.also { pending = null } ?: defaults.defaultTarget() ?: awaitDefault(alwaysOn || policy.alwaysReconnect)
+        var target = pending.also { pending = null } ?: defaults.defaultTarget()
+        if (target == null) {
+            target = awaitDefault(alwaysOn || policy.alwaysReconnect)
+            // Provisioning may have delivered settings together with the first profile.
+            policy = policies.current()
+        }
         var lastProfileId = (target as? ConnectTarget.Single)?.profileId
         var holdUntilConnected = wasProtected
         var retries = 0
@@ -186,7 +191,7 @@ internal class DefaultConnectionManager @Inject constructor(
             !profile.enabled -> "${profile.name} is disabled"
             policy.allowedProtocols?.contains(profile.protocol) == false -> "${profile.protocol.label()} is not allowed by your organization"
             engines[profile.protocol] == null -> "No engine for ${profile.protocol.label()} yet"
-            else -> null
+            else -> engines.edition.rejection(profile)
         }
         var groupName: String? = null
         val (members, groupId, groupPolicy) = when (target) {
@@ -268,7 +273,7 @@ internal class DefaultConnectionManager @Inject constructor(
             }
             return try {
                 // Probes sent before the new routes are in place may go out over Wi-Fi or mobile data.
-                tun.awaitRoutes()
+                check(tun.awaitRoutes()) { "Android did not confirm the VPN routes" }
                 health.verify(engine, check)
                 holdUntilConnected = false
                 Result.success(Unit)

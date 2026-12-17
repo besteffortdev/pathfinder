@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.24.0 (2026-12-16)
+
+### Added
+- **Share detailed diagnostics** in Settings → Troubleshooting → Connection history lets you
+  include profiles, server addresses, settings, history messages and recent logs after confirmation.
+- A separate **Enterprise Pilot** build supports managed IKEv2 profiles with client certificates
+  and explicit cipher suites. It is available from source for interoperability testing.
+  FIPS validation remains unconfirmed.
+
+### Changed
+- **Share diagnostics** now includes only version and device information, event times and event
+  types. Detailed reports omit managed configuration values, filter more credentials and skip
+  oversized logs.
+
+### Fixed
+- The VPN waits for Android to confirm the new tunnel interface before starting its health check.
+  A late callback from the old network no longer clears the new connection.
+- Background speed comparisons preserve ongoing health checks. Scheduled fail-back waits for
+  connectivity and tries the remaining backups if the preferred and current servers both fail.
+- When the first profile arrives after startup, Pathfinder rereads the settings delivered with it.
+
 ## 1.23.0 (2026-12-08)
 
 ### Added

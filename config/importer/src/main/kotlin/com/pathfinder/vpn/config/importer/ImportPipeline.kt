@@ -175,6 +175,7 @@ class ImportPipeline @Inject internal constructor(
             .filter { draft ->
                 val id = draft.profile.id
                 val problem = conflict(existing[id]?.source, source, "profile")
+                    ?: engines.edition.rejection(draft.profile)
                     ?: "${draft.profile.protocol.label()} is not allowed by your organization".takeUnless { protocols.allows(draft.profile.protocol) }
                 if (problem != null) errors += "Profile '$id': $problem"
                 problem == null

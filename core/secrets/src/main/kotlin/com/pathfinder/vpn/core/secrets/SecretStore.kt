@@ -32,6 +32,8 @@ interface SecretStore {
     suspend fun delete(ref: SecretRef)
 }
 
+internal const val KEY_ALIAS = "pathfinder.secrets.v1"
+
 /** One file per secret (12-byte IV + AES-256-GCM) under noBackupFilesDir, with a key that never leaves the Keystore. */
 @Singleton
 internal class KeystoreSecretStore @Inject constructor(@ApplicationContext context: Context) : SecretStore {
@@ -80,7 +82,6 @@ internal class KeystoreSecretStore @Inject constructor(@ApplicationContext conte
 
     private companion object {
         const val KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "pathfinder.secrets.v1"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_BYTES = 12
         const val TAG_BITS = 128

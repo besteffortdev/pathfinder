@@ -26,8 +26,35 @@ class RedactorTest {
         listOf("yAnz5TF", "abc123", "x y z", "ABCDEF", "bob", "pw@", "MIIEvQ").forEach {
             assertFalse(out.contains(it), "$it left in:\n$out")
         }
-        assertEquals(true, out.contains("https://[secret]@vpn.example.com/login"))
+        assertEquals(true, out.contains("https://[secret]@vpn.example.com/[removed]"))
         assertEquals(true, out.contains("-----BEGIN PRIVATE KEY----- [removed] -----END PRIVATE KEY-----"))
+    }
+
+    @Test
+    fun `header values and URL paths are omitted while the next log line survives`() {
+        val text = """
+            D Proxy-Authorization: Basic header-value
+            D Authorization: Bearer bearer-value
+            Set-Cookie: first=one; second=two
+            Cookie: a=three; b=four
+            X-API-Key: api-value
+            wss://name@relay.example:9443/private/path?state=value
+            https://vpn.example?code=example
+            next line
+        """.trimIndent()
+        assertEquals(
+            """
+                D Proxy-Authorization [removed]
+                D Authorization [removed]
+                Set-Cookie [removed]
+                Cookie [removed]
+                X-API-Key [removed]
+                wss://[secret]@relay.example:9443/[removed]
+                https://vpn.example/[removed]
+                next line
+            """.trimIndent(),
+            redactor.redact(text),
+        )
     }
 
     @Test

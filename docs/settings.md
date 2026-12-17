@@ -273,19 +273,17 @@ connected, failed over, lost its health checks, dropped or gave up, and why, plu
 automatic connection rules did. Failures are in red. The last 500 entries are kept; **Clear**
 empties the list.
 
-**Share diagnostics** builds a zip to send to your administrator or support:
+**Share diagnostics** makes a small zip with two files. `summary.txt` lists the app and engine
+versions, creation time, device model, Android version, security patch and CPU architectures.
+`connection-history.txt` contains UTC times and event types only. This option skips profile
+data, managed settings, import history and log collection.
 
-- `summary.txt`: app and engine versions, device and Android version, connection state and
-  health checks, settings, what your organization sets, profiles and groups (servers and
-  options, no keys or passwords);
-- `connection-history.txt` and `import-history.txt`;
-- `logcat.txt`: this app's recent log, including the OpenVPN, strongSwan and OpenConnect engines;
-- `charon.log`: the IKEv2 engine's own log.
-
-Stored keys, passwords and user names are replaced by `[secret]` everywhere in the bundle;
-private keys and anything that looks like a key, password, token or cookie become `[removed]`.
-Server names and IP addresses stay, since they are what support needs. Check the files before
-sending them if that matters.
+**Share detailed diagnostics…** asks for confirmation each time. Use it only with trusted
+support. It adds connection and health details, settings, the names of configured management
+keys, profile and group information, server names and addresses, history messages, import
+history and recent app and IKEv2 logs when available. Logs over two million characters are
+omitted. The app filters known secret values and common credential patterns, but free text
+can still identify people or contain sensitive data. Review the archive before sending it.
 
 ## Client certificates
 

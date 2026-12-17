@@ -255,9 +255,11 @@ A single check gives up after 10 seconds.
 
 ### 3 · Connecting: Seconds per attempt
 
-**Seconds per attempt** (default 15) is how long one profile gets to come up **and** pass the
-health check once. If it doesn't make it in time, that attempt failed and the next profile is
-tried. It only matters while connecting: it has no effect once a profile is connected.
+**Seconds per attempt** (default 15) covers bringing up the profile, waiting for Android to
+confirm the new VPN interface and passing the first health check. If Android does not report
+the interface change within 3 seconds, the attempt fails before the health check runs.
+The group applies its normal retry and failover rules. The attempt timeout has no effect
+once a profile is connected.
 
 ### 4 · While connected: Seconds between checks, Failed checks before switching
 
@@ -284,13 +286,15 @@ more failures (and about how long) until the group switches.
 ### 5 · Returning to a higher profile
 
 **Return to a higher profile**: while a lower profile is in use, try the profiles above it again
-every 5 minutes. Traffic pauses briefly while it does.
+every 5 minutes while online. Traffic pauses briefly while it does. If both the preferred
+profiles and the current one fail, the remaining backups are tried before the round ends.
 
 With **Fastest server first** this card is **Moving to a faster server**: every 5 minutes the app
 times the servers again and moves to one that answers at least 30 % and 20 ms faster than the
 current one (the history says "Switching to Office, which answers faster (12 ms, against 48 ms
-for Home)"). Smaller differences don't make it reconnect. Off, it stays on the server it
-connected to until that one fails.
+for Home)"). Timing the servers does not restart the ongoing health checks or reset their
+failure count. Smaller differences don't make it reconnect. With this option off, the app
+stays on the current server until it fails.
 
 When every profile has failed, the group starts over after a pause that grows each time. Without
 a network the app waits instead of failing over. Turn on the [kill switch](settings.md#kill-switch)

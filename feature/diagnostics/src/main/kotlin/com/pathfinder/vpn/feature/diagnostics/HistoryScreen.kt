@@ -5,6 +5,7 @@ import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,6 +41,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,12 +64,16 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch { history.clear() }
     }
 
-    fun share(context: Context) {
+    fun share(context: Context, detailed: Boolean = false) {
         if (_preparing.value) return
         _preparing.value = true
         viewModelScope.launch {
             try {
-                context.shareBundle(collector.collect())
+                context.shareBundle(collector.collect(detailed))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.diag_share_failed, Toast.LENGTH_LONG).show()
             } finally {
                 _preparing.value = false
             }
@@ -93,6 +98,7 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
     val preparing by viewModel.preparing.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
+    var confirmDetails by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -115,6 +121,9 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
                     )
                     TextButton(onClick = { viewModel.share(context) }, enabled = !preparing) {
                         Text(if (preparing) stringResource(R.string.diag_preparing) else stringResource(R.string.diag_share_diagnostics))
+                    }
+                    TextButton(onClick = { confirmDetails = true }, enabled = !preparing) {
+                        Text(stringResource(R.string.diag_share_detailed))
                     }
                 }
             }
@@ -141,6 +150,25 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = hiltViewMode
                 }
             }
         }
+    }
+
+    if (confirmDetails) {
+        AlertDialog(
+            onDismissRequest = { confirmDetails = false },
+            title = { Text(stringResource(R.string.diag_detailed_title)) },
+            text = { Text(stringResource(R.string.diag_detailed_warning)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDetails = false
+                        viewModel.share(context, detailed = true)
+                    },
+                ) { Text(stringResource(R.string.diag_include_details)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDetails = false }) { Text(stringResource(R.string.diag_cancel)) }
+            },
+        )
     }
 
     if (confirmClear) {

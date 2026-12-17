@@ -1,6 +1,7 @@
 package com.pathfinder.vpn.tunnel.api
 
 import com.pathfinder.vpn.core.model.Protocol
+import com.pathfinder.vpn.core.model.VpnEdition
 import dagger.BindsOptionalOf
 import dagger.MapKey
 import dagger.Module
@@ -24,6 +25,7 @@ fun interface EngineDecorator {
 class EngineRegistry @Inject constructor(
     engines: Map<Protocol, @JvmSuppressWildcards TunnelEngine>,
     decorator: Optional<EngineDecorator>,
+    val edition: VpnEdition = VpnEdition.STANDARD,
 ) {
     constructor(engines: Map<Protocol, TunnelEngine>) : this(engines, Optional.empty())
 

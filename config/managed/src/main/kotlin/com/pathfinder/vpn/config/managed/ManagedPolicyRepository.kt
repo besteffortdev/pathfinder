@@ -8,6 +8,7 @@ import android.content.RestrictionsManager
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import com.pathfinder.vpn.core.model.ManagedPolicy
+import com.pathfinder.vpn.core.model.VpnEdition
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +27,7 @@ interface ManagedPolicyRepository {
 @Singleton
 internal class RestrictionsPolicyRepository @Inject constructor(
     @ApplicationContext context: Context,
+    private val edition: VpnEdition,
 ) : ManagedPolicyRepository {
     private val manager = context.getSystemService(RestrictionsManager::class.java)
     private val initial = read()
@@ -51,7 +53,10 @@ internal class RestrictionsPolicyRepository @Inject constructor(
         )
     }
 
-    private fun read(): ParsedPolicy = PolicyParser.parse(manager.applicationRestrictions.toMap())
+    private fun read(): ParsedPolicy {
+        val parsed = PolicyParser.parse(manager.applicationRestrictions.toMap())
+        return parsed.copy(policy = edition.restrict(parsed.policy))
+    }
 }
 
 @Suppress("DEPRECATION") // Bundle.get: the values are of mixed types by design

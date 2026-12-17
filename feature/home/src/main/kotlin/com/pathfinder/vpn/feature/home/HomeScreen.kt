@@ -103,6 +103,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
+    enterprisePilot: Boolean = false,
     onAddProfile: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenSplitTunnel: (profileId: String) -> Unit,
@@ -219,6 +220,13 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (enterprisePilot) item {
+                Text(
+                    stringResource(R.string.home_enterprise_pilot),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             item {
                 Status(
                     state,

@@ -99,6 +99,8 @@ internal class OpenVpnEngine @Inject constructor(
 
     override suspend fun statistics(): EngineStats? = synchronized(this) { run }?.stats()
 
+    override suspend fun algorithms(): List<String> = synchronized(this) { run }?.algorithms().orEmpty()
+
     private suspend fun prepare(profile: Profile, settings: ProtocolSettings.OpenVpn, tun: TunFdProvider): Run {
         val username = settings.usernameRef?.let { secret(it, "username") }
         val password = settings.passwordRef?.let { secret(it, "password") }
@@ -130,6 +132,10 @@ internal class OpenVpnEngine @Inject constructor(
         private val connected = CompletableDeferred<TunConfig>()
         private val session = ManagementSession(name, credentials, keyPassword, credential?.chain?.first()?.pem(), this)
         private val received = ArrayDeque<FileDescriptor>() // guarded by itself
+        @Volatile private var dataCipher: String? = null
+
+        fun algorithms(): List<String> = if (up) listOfNotNull(dataCipher) else emptyList()
+
         private val output = ArrayDeque<String>() // last lines OpenVPN printed, guarded by itself
         private val socketFile = File(context.noBackupFilesDir, "openvpn-management")
         private var listener: LocalSocket? = null
@@ -196,6 +202,7 @@ internal class OpenVpnEngine @Inject constructor(
             started.inputStream.bufferedReader().useLines { lines ->
                 lines.forEach { line ->
                     // OpenVPN's own log (verb 3) masks passwords; it echoes the username command, which is dropped.
+                    openVpnDataCipher(line)?.let { dataCipher = it }
                     if ("CMD 'username" !in line) Log.i(LOG_TAG, line)
                     synchronized(output) {
                         output.addLast(line)
@@ -256,6 +263,7 @@ internal class OpenVpnEngine @Inject constructor(
                 is ManagementSession.Event.Reconnecting -> {
                     if (up) aliveAt = Instant.now()
                     up = false
+                    dataCipher = null
                 }
                 is ManagementSession.Event.Bytes -> bytes = event.rx to event.tx
                 is ManagementSession.Event.Failed -> {

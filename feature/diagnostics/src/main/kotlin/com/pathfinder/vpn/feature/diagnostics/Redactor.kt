@@ -10,7 +10,8 @@ class Redactor(secrets: Collection<String>) {
     private val values = secrets.map { it.trim() }.filter { it.length >= MIN_SECRET_LENGTH }.distinct().sortedByDescending { it.length }
 
     fun redact(text: String): String {
-        var out = text
+        var out = HTTP_HEADER.replace(text) { "${it.groupValues[1]} $REMOVED" }
+        out = URL_SUFFIX.replace(out) { "${it.groupValues[1]}/$REMOVED" }
         for (value in values) out = out.replace(value, SECRET)
         out = PEM.replace(out) { "-----BEGIN ${it.groupValues[1]}----- $REMOVED -----END ${it.groupValues[1]}-----" }
         out = URL_CREDENTIALS.replace(out) { "${it.groupValues[1]}$SECRET@" }
@@ -26,7 +27,9 @@ class Redactor(secrets: Collection<String>) {
         /** Shorter values (a PIN-like "1234") would blank out unrelated numbers. */
         private const val MIN_SECRET_LENGTH = 4
         private val PEM = Regex("-----BEGIN ([A-Z0-9 ]+)-----[\\s\\S]*?-----END \\1-----")
-        private val URL_CREDENTIALS = Regex("([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\\s:@]+:[^/\\s@]+@")
+        private val HTTP_HEADER = Regex("""(?i)\b((?:proxy-)?authorization|(?:set-)?cookie|x-api-key)\s*:[^\r\n]*""")
+        private val URL_SUFFIX = Regex("""(?i)\b((?:https?|wss?)://[^/\s?#]+)[/?#]\S*""")
+        private val URL_CREDENTIALS = Regex("""(\b[a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s]+@""")
         private val ASSIGNMENT = Regex(
             "(?i)\\b(password|passwd|passphrase|secret|psk|token|auth-token|cookie|session-?id|webvpn|otp)(\\s*[=:]\\s*)(\"[^\"]*\"|[^\\s;,&]+)",
         )

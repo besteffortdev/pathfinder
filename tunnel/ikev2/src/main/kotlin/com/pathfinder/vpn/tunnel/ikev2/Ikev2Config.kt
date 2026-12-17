@@ -13,7 +13,7 @@ internal object Ikev2Config {
     /** [password] for the EAP methods, [psk] for a pre-shared key, both already read from secure storage. */
     /** [relayed]: [settings] point at a relay to the server's port 4500 (tunnel/transport). */
     /** [keMethod]: the IANA key exchange method the server chose last time, offered first. */
-    fun build(settings: Ikev2, mtu: Int?, password: String?, psk: String?, relayed: Boolean = false, keMethod: Int? = null): String {
+    fun build(settings: Ikev2, mtu: Int?, password: String?, psk: String?, relayed: Boolean = false, keMethod: Int? = null, strict: Boolean = false): String {
         val values = linkedMapOf<String, String?>(
             "global.language" to "en",
             "global.mtu" to (mtu ?: DEFAULT_MTU).toString(),
@@ -21,6 +21,7 @@ internal object Ikev2Config {
             "global.ocsp" to "1",
             "global.rsa_pss" to "0",
             "connection.type" to type(settings.auth),
+            "connection.strict_proposals" to if (strict) "1" else null,
             "connection.server" to settings.server,
             "connection.port" to settings.port.toString(),
             "connection.local_id" to settings.localId?.takeIf { it.isNotBlank() },

@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
                     composable("home") {
                         HomeScreen(
                             onOpenSettings = { navController.navigate("settings") },
+                            enterprisePilot = BuildConfig.BUILD_TYPE == "enterprise",
                             onAddProfile = { navController.navigate("wizard") },
                             onOpenImport = { navController.navigate("import") },
                             onOpenSplitTunnel = { navController.navigate("split/$it") },

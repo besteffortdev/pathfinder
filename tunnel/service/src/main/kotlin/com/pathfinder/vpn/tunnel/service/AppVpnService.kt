@@ -211,7 +211,7 @@ class AppVpnService : VpnService(), HostTun {
         }
         synchronized(this) {
             check(!stopped) { "The VPN service is stopping" }
-            val before = networks.vpnInterface.value
+            val before = networks.vpnLinks.current.value
             val fd = builder.establish() ?: error("VPN permission not granted")
             routesPending = RoutesPending(before)
             packetSize.value = null
@@ -402,7 +402,7 @@ class AppVpnService : VpnService(), HostTun {
     }
 
     // Set by each establish(): the VPN interface it replaces (null: there was none).
-    private class RoutesPending(val previous: String?)
+    private class RoutesPending(val previous: VpnLink?)
 
     @Volatile private var routesPending: RoutesPending? = null
 
@@ -410,9 +410,12 @@ class AppVpnService : VpnService(), HostTun {
         val pending = routesPending ?: return true
         val started = SystemClock.elapsedRealtime()
         val iface = withTimeoutOrNull(ROUTES_WAIT_MS) {
-            networks.vpnInterface.first { it != null && it != pending.previous }
+            networks.vpnLinks.current.first { it != null && it != pending.previous }?.name
         }
-        if (routesPending === pending) routesPending = null
+        synchronized(this) {
+            if (routesPending !== pending) return false
+            if (iface != null) routesPending = null
+        }
         val took = SystemClock.elapsedRealtime() - started
         Log.i(TAG, if (iface != null) "Routes of $iface applied after $took ms" else "Android did not report the new routes within $took ms")
         return iface != null
@@ -576,8 +579,7 @@ internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContex
     /** Counts networks appearing and going: a new underlying network for the VPN, maybe. */
     val changes = MutableStateFlow(0)
 
-    /** Interface of the VPN network (ours: one VPN at a time) as ConnectivityService last reported it. */
-    val vpnInterface = MutableStateFlow<String?>(null)
+    val vpnLinks = VpnLinks()
 
     init {
         // NetworkRequest.Builder() asks for NOT_VPN by default.
@@ -603,12 +605,13 @@ internal class ConnectivityNetworkMonitor @Inject constructor(@ApplicationContex
         connectivity.registerNetworkCallback(
             vpn,
             object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = vpnLinks.available(network.networkHandle)
+
                 override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-                    vpnInterface.value = properties.interfaceName
+                    vpnLinks.properties(network.networkHandle, properties.interfaceName)
                 }
-                override fun onLost(network: Network) {
-                    vpnInterface.value = null
-                }
+
+                override fun onLost(network: Network) = vpnLinks.lost(network.networkHandle)
             },
         )
     }

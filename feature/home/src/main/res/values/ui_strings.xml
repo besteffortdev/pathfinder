@@ -146,4 +146,5 @@
     <string name="home_device_id_failed">Could not read the device ID: %1$s</string>
     <string name="home_copy">Copy</string>
     <string name="home_close">Close</string>
+    <string name="home_enterprise_pilot">Enterprise Pilot · Managed IKEv2 only. FIPS validation is unconfirmed.</string>
 </resources>

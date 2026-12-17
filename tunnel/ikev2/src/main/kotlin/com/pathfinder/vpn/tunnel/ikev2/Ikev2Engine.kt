@@ -9,6 +9,7 @@ import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.ProtocolSettings
 import com.pathfinder.vpn.core.model.ProtocolSettings.Ikev2.Auth
 import com.pathfinder.vpn.core.model.SecretRef
+import com.pathfinder.vpn.core.model.VpnEdition
 import com.pathfinder.vpn.core.secrets.SecretStore
 import com.pathfinder.vpn.tunnel.api.EngineFiles
 import com.pathfinder.vpn.tunnel.api.EngineState
@@ -50,6 +51,7 @@ internal class Ikev2Engine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val secrets: SecretStore,
     private val certs: CertStore,
+    private val edition: VpnEdition,
 ) : TunnelEngine {
     override val protocol = Protocol.IKEV2
     private val _state = MutableStateFlow<EngineState>(EngineState.Idle)
@@ -61,6 +63,7 @@ internal class Ikev2Engine @Inject constructor(
         stop()
         _state.value = EngineState.Connecting
         return try {
+            edition.rejection(profile)?.let { error(it) }
             val settings = profile.settings as? ProtocolSettings.Ikev2 ?: error("Not an IKEv2 profile")
             val next = prepare(profile, settings, tun)
             synchronized(this) { run = next }
@@ -85,6 +88,12 @@ internal class Ikev2Engine @Inject constructor(
 
     override suspend fun statistics(): EngineStats? = synchronized(this) { run }?.stats()
 
+    override suspend fun algorithms(): List<String> {
+        val current = synchronized(this) { run } ?: return emptyList()
+        val names = withContext(Dispatchers.IO) { current.algorithms() }
+        return if (synchronized(this) { run === current }) names else emptyList()
+    }
+
     private suspend fun prepare(profile: Profile, settings: ProtocolSettings.Ikev2, tun: TunFdProvider): Run {
         val auth = settings.auth
         val password = when (auth) {
@@ -106,6 +115,7 @@ internal class Ikev2Engine @Inject constructor(
         val config = Ikev2Config.build(
             settings, profile.network.mtu, password, psk,
             relayed = profile.network.transport != null, keMethod = learned.read(),
+            strict = edition == VpnEdition.ENTERPRISE_PILOT,
         )
         return Run(profile.name, config, settings.server, credential, trusted, tun, learned)
     }
@@ -134,6 +144,10 @@ internal class Ikev2Engine @Inject constructor(
         @Volatile private var up = false
         @Volatile private var aliveAt: Instant? = null
         @Volatile private var current: TunConfig? = null
+        @Volatile private var freshLog = false
+
+        fun algorithms(): List<String> =
+            if (up && freshLog) selectedAlgorithms(File(context.cacheDir, LOG_FILE)) else emptyList()
 
         fun stats(): EngineStats? {
             if (!connected.isCompleted) return null
@@ -144,7 +158,8 @@ internal class Ikev2Engine @Inject constructor(
         suspend fun connect(): TunConfig {
             withContext(Dispatchers.IO) {
                 loadLibrary()
-                val log = File(context.cacheDir, LOG_FILE).apply { delete() }
+                val log = File(context.cacheDir, LOG_FILE)
+                freshLog = !log.exists() || log.delete()
                 // IPv6 for the IKE socket only when the server is an IPv6 literal (as upstream: off by default).
                 val ipv6 = ':' in server
                 if (!service.initializeCharon(CharonVpnService.BuilderAdapter(this@Run), log.path, context.filesDir.path, false, ipv6)) {

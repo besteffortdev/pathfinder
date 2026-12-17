@@ -21,6 +21,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** One tunnel at a time, as the failover controller drives it. */
@@ -85,29 +86,12 @@ internal class FailoverController(
             report(TunnelState.Connected(profile.id, now(), groupId))
             events(ConnectionEvent.Kind.CONNECTED, profile.name, null)
 
-            // Fail-back: try the higher-priority profiles, or (fastest first) a clearly faster one.
-            val looks = policy.failBack && (if (fastest) true else index > 0)
-            var next: List<Int>? = null
-            var reason: String? = null
-            while (next == null && reason == null) {
-                reason = if (looks) {
-                    withTimeoutOrNull(policy.failBackIntervalSec.seconds) { link.monitor(profile, check) }
-                } else {
-                    link.monitor(profile, check)
-                }
-                if (reason != null) break
-                if (!fastest) {
-                    events(ConnectionEvent.Kind.FAIL_BACK, profiles.first().name, null)
-                    next = (0..index).toList()
-                } else {
-                    next = fasterOrder(profiles, index)
-                }
-            }
-            if (next != null) {
-                order = next
+            val result = watch(profiles, index, policy, check, fastest)
+            if (result is WatchResult.Switch) {
+                order = result.order
                 continue
             }
-            val why = checkNotNull(reason)
+            val why = (result as WatchResult.Lost).reason
             lastError = why
             events(ConnectionEvent.Kind.LOST, profile.name, why)
             lost = profile
@@ -115,6 +99,50 @@ internal class FailoverController(
                 RuntimeFailureAction.STOP -> return why
                 RuntimeFailureAction.RETRY_SAME -> all.map { (it + index) % all.size }
                 RuntimeFailureAction.NEXT -> all.map { (it + index + 1) % all.size }
+            }
+        }
+    }
+
+    private sealed interface WatchResult {
+        data class Lost(val reason: String) : WatchResult
+        data class Switch(val order: List<Int>) : WatchResult
+    }
+
+    /** Keep one health monitor alive across comparisons so its failure count and timers survive. */
+    private suspend fun watch(
+        profiles: List<Profile>,
+        index: Int,
+        policy: FailoverPolicy,
+        check: HealthCheck,
+        fastest: Boolean,
+    ): WatchResult {
+        suspend fun monitor() = WatchResult.Lost(link.monitor(profiles[index], check))
+        if (!policy.failBack || (!fastest && index == 0) || policy.failBackIntervalSec <= 0) return monitor()
+        return coroutineScope {
+            val health = async { monitor() }
+            val switch = async {
+                var next: List<Int>? = null
+                while (next == null) {
+                    delay(policy.failBackIntervalSec.seconds)
+                    if (!link.networkAvailable()) continue
+                    next = if (fastest) {
+                        fasterOrder(profiles, index)
+                    } else {
+                        events(ConnectionEvent.Kind.FAIL_BACK, profiles.first().name, null)
+                        // Try the current server again, then every remaining backup before giving up.
+                        profiles.indices.toList()
+                    }
+                }
+                WatchResult.Switch(next)
+            }
+            try {
+                select<WatchResult> {
+                    health.onAwait { it }
+                    switch.onAwait { it }
+                }
+            } finally {
+                health.cancel()
+                switch.cancel()
             }
         }
     }

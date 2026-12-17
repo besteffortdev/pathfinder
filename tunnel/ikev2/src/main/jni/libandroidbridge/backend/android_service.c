@@ -1013,6 +1013,13 @@ static job_requeue_t initiate(private_android_service_t *this)
 	ike_cfg = ike_cfg_create(&ike);
 	proposals = parse_proposals(this, PROTO_IKE, "connection.ike_proposal",
 								&defaults);
+	if (defaults && this->settings->get_bool(this->settings, "connection.strict_proposals", FALSE))
+	{
+		proposals->destroy_offset(proposals, offsetof(proposal_t, destroy));
+		ike_cfg->destroy(ike_cfg);
+		charonservice->update_status(charonservice, CHARONSERVICE_PROPOSAL_ERROR);
+		return JOB_REQUEUE_NONE;
+	}
 	if (defaults)
 	{
 		proposal = proposal_create_default(PROTO_IKE);
@@ -1107,6 +1114,14 @@ children:
 	child_cfg = child_cfg_create("android", &child);
 	proposals = parse_proposals(this, PROTO_ESP, "connection.esp_proposal",
 								&defaults);
+	if (defaults && this->settings->get_bool(this->settings, "connection.strict_proposals", FALSE))
+	{
+		proposals->destroy_offset(proposals, offsetof(proposal_t, destroy));
+		child_cfg->destroy(child_cfg);
+		peer_cfg->destroy(peer_cfg);
+		charonservice->update_status(charonservice, CHARONSERVICE_PROPOSAL_ERROR);
+		return JOB_REQUEUE_NONE;
+	}
 	while (proposals->remove_first(proposals, (void**)&proposal) == SUCCESS)
 	{
 		child_cfg->add_proposal(child_cfg, proposal);

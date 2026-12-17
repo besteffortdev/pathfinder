@@ -17,6 +17,9 @@ interface TunnelEngine {
 
     /** rx/tx and last handshake, for health checks. */
     suspend fun statistics(): EngineStats?
+
+    /** Most recently observed algorithm names for this session, if the engine reports them. */
+    suspend fun algorithms(): List<String> = emptyList()
 }
 
 sealed interface EngineState {

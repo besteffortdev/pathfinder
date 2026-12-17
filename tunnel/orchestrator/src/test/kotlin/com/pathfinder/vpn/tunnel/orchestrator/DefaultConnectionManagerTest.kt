@@ -105,12 +105,14 @@ class DefaultConnectionManagerTest {
         override fun release() { events += "release"; hasTun = false }
         var canHold = false
         var awaitedRoutes = 0
-        override suspend fun awaitRoutes() = true.also { awaitedRoutes++ }
+        var routesReady = true
+        override suspend fun awaitRoutes() = routesReady.also { awaitedRoutes++ }
         override fun hold() = canHold.also { if (it) events += "hold" }
     }
 
+    private var verifications = 0
     private val healthy = object : HealthMonitor {
-        override suspend fun verify(engine: TunnelEngine, check: HealthCheck) = Unit
+        override suspend fun verify(engine: TunnelEngine, check: HealthCheck) { verifications++ }
         override suspend fun watch(engine: TunnelEngine, check: HealthCheck, every: kotlin.time.Duration, failuresAllowed: Int, failed: (String) -> Unit): String =
             awaitCancellation()
     }
@@ -151,6 +153,23 @@ class DefaultConnectionManagerTest {
     }
 
     @Test
+    fun `a delayed first profile uses the retry policy delivered with it`() = runTest {
+        val engine = StubEngine(failing = setOf("p1"))
+        val manager = manager(engine)
+        startInBackground(manager)
+
+        policy = TunnelPolicy(alwaysReconnect = true)
+        defaultTarget = ConnectTarget.Single("p1")
+        runCurrent()
+        assertEquals(0, host.stops)
+        defaultTarget = ConnectTarget.Single("p2")
+        advanceTimeBy(RETRY_DELAY + 1.seconds)
+
+        assertEquals(listOf("p1", "p2"), engine.started)
+        assertEquals("p2", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
+    }
+
+    @Test
     fun `without always-on a start with no target gives up after a short wait`() = runTest {
         val manager = manager(StubEngine())
 
@@ -172,6 +191,21 @@ class DefaultConnectionManagerTest {
         advanceTimeBy(30.minutes)
 
         assertEquals(true, engine.started.size > 3)
+        assertEquals(0, host.stops)
+    }
+
+    @Test
+    fun `a route timeout stops the attempt before verification and follows the blocking policy`() = runTest {
+        policy = TunnelPolicy(killSwitch = true, blockOnStop = true)
+        val engine = StubEngine()
+        val manager = manager(engine)
+        tun.routesReady = false
+        manager.connect(ConnectTarget.Single("p1"))
+        startInBackground(manager)
+
+        assertEquals(0, verifications)
+        assertEquals(1, engine.stops)
+        assertEquals(TunnelState.Blocking("P1: Android did not confirm the VPN routes"), manager.state.value)
         assertEquals(0, host.stops)
     }
 

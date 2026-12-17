@@ -11,8 +11,8 @@ android {
     defaultConfig {
         applicationId = "com.pathfinder.vpn"
         // major * 10000 + minor * 100 + patch
-        versionCode = 12300
-        versionName = "1.23.0"
+        versionCode = 12400
+        versionName = "1.24.0"
         // The VPN engines are built for these only; libraries' other ABIs would install but not connect.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -37,6 +37,7 @@ android {
         jniLibs.useLegacyPackaging = true
     }
 
+    buildFeatures { buildConfig = true }
     buildTypes {
         release {
             releaseSigning?.let { signingConfig = it }
@@ -44,6 +45,12 @@ android {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+        }
+        create("enterprise") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".enterprise"
+            versionNameSuffix = "-enterprise-pilot"
+            matchingFallbacks += "release"
         }
     }
 }
@@ -64,14 +71,12 @@ dependencies {
     implementation(project(":tunnel:api"))
     implementation(project(":tunnel:orchestrator"))
     implementation(project(":tunnel:service"))
-    implementation(project(":tunnel:wireguard"))
-    implementation(project(":tunnel:openvpn"))
     implementation(project(":tunnel:ikev2"))
-    implementation(project(":tunnel:openconnect"))
-    implementation(project(":tunnel:netbird"))
-    implementation(project(":tunnel:tailscale"))
-    implementation(project(":tunnel:zerotier"))
-    implementation(project(":tunnel:transport"))
+    // The pilot never packages the other engines or the Go relay.
+    for (engine in listOf("wireguard", "openvpn", "openconnect", "netbird", "tailscale", "zerotier", "transport")) {
+        debugImplementation(project(":tunnel:$engine"))
+        releaseImplementation(project(":tunnel:$engine"))
+    }
     implementation(project(":core:certs"))
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))
