@@ -348,6 +348,21 @@ class PacketFilterTest {
     }
 
     @Test
+    fun `the relay check's DNS query gets out and back when everything else is blocked, its ping doesn't`() {
+        owner = -1 // Android can't name the owner yet
+        val source = FilterPolicy(blockByDefault = true, dohUrl = "https://dns.example.com/dns-query", denylist = listOf("ads.example.com"), blockDoh = true)
+        val f = PacketFilter(CompiledPolicy(source, DomainSet.EMPTY, 10_999, listOf("10.0.0.1")) { null }, uids, now = { clock })
+
+        val query = ip4("10.0.0.2", "10.0.0.1", Proto.UDP, udp(40000, 53, ROOT_QUERY))
+        assertEquals(Verdict.Forward, f.outbound(query, query.size)) // to the engine, not answered here
+        val answer = ip4("10.0.0.1", "10.0.0.2", Proto.UDP, udp(53, 40000, ROOT_QUERY))
+        assertEquals(Verdict.Forward, f.inbound(answer, answer.size))
+
+        val ping = ip4("10.0.0.2", "10.0.0.1", Proto.ICMP, TestPackets.icmpEcho(request = true))
+        assertEquals(Verdict.Drop, f.outbound(ping, ping.size))
+    }
+
+    @Test
     fun `a new policy judges existing flows again`() {
         val f = filter(FilterPolicy(rules = listOf(rule("x", ALLOW))))
         val packet = ip4("10.0.0.2", "192.0.2.1", Proto.TCP, tcp(40000, 80, PacketView.TCP_ACK))

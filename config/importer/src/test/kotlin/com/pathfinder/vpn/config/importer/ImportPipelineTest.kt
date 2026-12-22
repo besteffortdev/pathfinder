@@ -25,9 +25,12 @@ import com.pathfinder.vpn.tunnel.api.EngineStats
 import com.pathfinder.vpn.tunnel.api.TunFdProvider
 import com.pathfinder.vpn.tunnel.api.TunnelEngine
 import com.pathfinder.vpn.tunnel.orchestrator.ConnectionManager
+import com.pathfinder.vpn.tunnel.orchestrator.DefaultTargetSource
+import com.pathfinder.vpn.tunnel.orchestrator.TunnelPolicy
 import java.time.Instant
 import java.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,7 +58,12 @@ class ImportPipelineTest {
     private val rules = FakeRules()
     private val wireGuardOnly = EngineRegistry(mapOf(Protocol.WIREGUARD to StubEngine))
     private var allowed: Set<Protocol> = Protocol.entries.toSet()
-    private val pipeline = ImportPipeline(profiles, groups, rules, history, secrets, settingsStore, { it in allowed }, connection, wireGuardOnly)
+    private var policy = TunnelPolicy()
+    private val defaults = object : DefaultTargetSource {
+        override suspend fun defaultTarget() = this@ImportPipelineTest.defaultTarget
+        override val changes = emptyFlow<Unit>()
+    }
+    private val pipeline = ImportPipeline(profiles, groups, rules, history, secrets, settingsStore, { it in allowed }, connection, wireGuardOnly, defaults, { policy })
 
     private fun key(fill: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { fill.toByte() })
 
@@ -174,6 +182,37 @@ class ImportPipelineTest {
         pipeline.import("2.vpnconf.json", file(wireGuard("wg1"), mode = "replace"))
 
         assertEquals(1, connection.disconnects)
+    }
+
+    @Test
+    fun `with always reconnect, replacing the active profile connects the new default`() = runTest {
+        policy = TunnelPolicy(alwaysReconnect = true)
+        val source = ProfileSource.MANAGED_CONFIG
+        pipeline.import("1", file(wireGuard("old")), source)
+        connection.state.value = TunnelState.Connecting("old", 3, groupId = null, lastError = "no answer")
+
+        pipeline.import("2", file(wireGuard("new"), settings = """{"defaultConnectTarget":"new"}"""), source)
+        assertEquals(0, connection.disconnects)
+        assertEquals(1, connection.defaultConnects)
+
+        // Nothing left to connect to: the session ends.
+        connection.state.value = TunnelState.Connected("new", Instant.EPOCH, groupId = null)
+        defaultTarget = null
+        pipeline.removeAll(source, "Managed configuration")
+        assertEquals(1, connection.disconnects)
+        assertEquals(1, connection.defaultConnects)
+    }
+
+    @Test
+    fun `with always reconnect, removing the active group connects the default that remains`() = runTest {
+        policy = TunnelPolicy(alwaysReconnect = true)
+        pipeline.import("1", file(wireGuard("wg1"), groups = """[{"id":"auto","name":"Auto","profiles":["wg1"]}]"""))
+        connection.state.value = TunnelState.Connected("wg1", Instant.EPOCH, "auto")
+        defaultTarget = ConnectTarget.Single("wg1")
+
+        pipeline.import("2", file(wireGuard("wg1"), mode = "replace"))
+        assertEquals(0, connection.disconnects)
+        assertEquals(1, connection.defaultConnects)
     }
 
     @Test
@@ -383,7 +422,8 @@ class ImportPipelineTest {
         val connects = mutableListOf<ConnectTarget>()
         var disconnects = 0
         override fun connect(target: ConnectTarget) { connects += target }
-        override fun connectDefault() = Unit
+        var defaultConnects = 0
+        override fun connectDefault() { defaultConnects++ }
         override fun disconnect() { disconnects++ }
     }
 

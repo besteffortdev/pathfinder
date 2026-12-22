@@ -36,6 +36,8 @@ import com.pathfinder.vpn.core.model.resolveTarget
 import com.pathfinder.vpn.core.secrets.SecretStore
 import com.pathfinder.vpn.tunnel.api.EngineRegistry
 import com.pathfinder.vpn.tunnel.orchestrator.ConnectionManager
+import com.pathfinder.vpn.tunnel.orchestrator.DefaultTargetSource
+import com.pathfinder.vpn.tunnel.orchestrator.TunnelPolicySource
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -84,6 +86,8 @@ class ImportPipeline @Inject internal constructor(
     private val protocols: ProtocolPolicy,
     private val connection: ConnectionManager,
     private val engines: EngineRegistry,
+    private val defaults: DefaultTargetSource,
+    private val policies: TunnelPolicySource,
 ) {
     private val mutex = Mutex()
 
@@ -310,7 +314,7 @@ class ImportPipeline @Inject internal constructor(
     }
 
     /** A session on a removed profile or group ends; one on a changed profile or group restarts. */
-    private fun reconnectIfAffected(changed: Set<String>, removed: Set<String>, changedGroups: Set<String>, removedGroups: Set<String>) {
+    private suspend fun reconnectIfAffected(changed: Set<String>, removed: Set<String>, changedGroups: Set<String>, removedGroups: Set<String>) {
         val state = connection.state.value
         val active = when (state) {
             is TunnelState.Connected -> state.profileId
@@ -319,12 +323,17 @@ class ImportPipeline @Inject internal constructor(
         }
         val group = state.groupId
         when {
-            group != null && group in removedGroups -> connection.disconnect()
+            group != null && group in removedGroups -> endOrReplace()
             group != null && (group in changedGroups || active in changed || active in removed) -> connection.connect(ConnectTarget.Group(group))
             group != null -> Unit
-            active in removed -> connection.disconnect()
+            active in removed -> endOrReplace()
             active in changed -> connection.connect(ConnectTarget.Single(active))
         }
+    }
+
+    /** The session's target is gone: Always reconnect goes on with the default that remains. */
+    private suspend fun endOrReplace() {
+        if (policies.current().alwaysReconnect && defaults.defaultTarget() != null) connection.connectDefault() else connection.disconnect()
     }
 }
 

@@ -65,16 +65,18 @@ class DefaultConnectionManagerTest {
 
     /** Fails for the profile ids in [failing]. */
     private class StubEngine(
-        private val failing: Set<String> = emptySet(),
+        var failing: Set<String> = emptySet(),
         override val protocol: Protocol = Protocol.WIREGUARD,
         val started: MutableList<String> = mutableListOf(),
     ) : TunnelEngine {
         var stops = 0
         override var transportLoss: CompletableDeferred<String>? = null
         var stallStart = false
+        var onStart: () -> Unit = {}
         override val state = MutableStateFlow<EngineState>(EngineState.Idle)
         override suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit> {
             started += profile.id
+            onStart()
             transportLoss = if (profile.usesRelay) CompletableDeferred() else null
             if (stallStart) awaitCancellation()
             return if (profile.id in failing) Result.failure(IllegalStateException("handshake timed out")) else Result.success(Unit)
@@ -96,10 +98,22 @@ class DefaultConnectionManagerTest {
 
     private val groups = object : FailoverGroupRepository {
         override fun observeAll(): Flow<List<FailoverGroup>> = flowOf(listOf(group, mixed))
-        override suspend fun get(id: String) = listOf(group, mixed).firstOrNull { it.id == id }
+        override suspend fun get(id: String) = (listOf(group, mixed) + relayGroups).firstOrNull { it.id == id }
         override suspend fun upsert(group: FailoverGroup) = Unit
         override suspend fun delete(id: String) = Unit
         override suspend fun applyImport(upsert: List<FailoverGroup>, delete: List<String>) = Unit
+    }
+
+    private val relayGroups = listOf("relay" to "direct", "direct" to "relay").map { (first, second) ->
+        FailoverGroup("$first-first", first, listOf(first, second), FailoverPolicy(loop = true, retriesPerProfile = 1, failBack = false), ProfileSource.USER, false)
+    }
+
+    private fun relayAndDirect() {
+        policy = TunnelPolicy()
+        all = listOf(
+            profile("relay").copy(network = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com"))),
+            profile("direct"),
+        )
     }
 
     private class RecordingTun : HostTun {
@@ -280,6 +294,88 @@ class DefaultConnectionManagerTest {
         startInBackground(manager)
         assertInstanceOf(TunnelState.Error::class.java, manager.state.value)
         assertEquals(1, verifications)
+    }
+
+    @Test
+    fun `a relay that never connected leaves the group's direct backup available`() = runTest {
+        relayAndDirect()
+        val engine = StubEngine(failing = setOf("relay"))
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Group("relay-first"))
+        startInBackground(manager)
+        assertEquals(listOf("relay", "direct"), engine.started)
+        assertEquals("direct", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
+    }
+
+    @Test
+    fun `later rounds still try the direct profile, and nothing is blocked without the kill switch`() = runTest {
+        relayAndDirect()
+        val engine = StubEngine(failing = setOf("relay", "direct"))
+        engine.onStart = { tun.hasTun = true } // WireGuard has its tun before the handshake
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Group("direct-first"))
+        startInBackground(manager)
+        assertEquals(listOf("direct", "relay"), engine.started)
+        engine.failing = setOf("relay")
+        advanceTimeBy(6.seconds)
+        runCurrent()
+        assertEquals(listOf("direct", "relay", "direct"), engine.started)
+        assertEquals("direct", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
+        assertEquals(setOf("release"), tun.events.toSet())
+    }
+
+    @Test
+    fun `after a connected relay is lost the direct profile stays out`() = runTest {
+        relayAndDirect()
+        val engine = StubEngine()
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Group("relay-first"))
+        startInBackground(manager)
+        engine.failing = setOf("relay")
+        tun.events.clear()
+        engine.transportLoss!!.complete("WebSocket EOF")
+        advanceTimeBy(5.minutes)
+        assertEquals(setOf("relay"), engine.started.toSet())
+        assertEquals(false, "release" in tun.events)
+    }
+
+    @Test
+    fun `always reconnect takes a default chosen after the relay was lost, not the one from before`() = runTest {
+        relayAndDirect()
+        all = all + profile("new")
+        policy = TunnelPolicy(alwaysReconnect = true)
+        defaultTarget = ConnectTarget.Single("direct")
+        val engine = StubEngine()
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Single("relay"))
+        startInBackground(manager)
+        engine.failing = setOf("relay")
+        tun.events.clear()
+        engine.transportLoss!!.complete("WebSocket EOF")
+        advanceTimeBy(RETRY_DELAY * 3 + 1.seconds)
+        assertEquals(setOf("relay"), engine.started.toSet())
+
+        defaultTarget = ConnectTarget.Single("new")
+        advanceTimeBy(RETRY_DELAY + 1.seconds)
+        assertEquals("new", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
+        assertEquals(false, "release" in tun.events) // blocked until the new target was up
+    }
+
+    @Test
+    fun `always reconnect follows a profile whose relay was removed`() = runTest {
+        relayAndDirect()
+        policy = TunnelPolicy(alwaysReconnect = true)
+        val engine = StubEngine()
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Single("relay"))
+        startInBackground(manager)
+        engine.failing = setOf("relay")
+        engine.transportLoss!!.complete("WebSocket EOF")
+        runCurrent()
+        all = listOf(profile("relay"))
+        engine.failing = emptySet()
+        advanceTimeBy(RETRY_DELAY + 1.seconds)
+        assertEquals("relay", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
     }
 
     @Test

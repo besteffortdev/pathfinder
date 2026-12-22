@@ -109,13 +109,17 @@ internal class DefaultConnectionManager @Inject constructor(
         }
         var lastProfileId = (target as? ConnectTarget.Single)?.profileId
         var holdUntilConnected = wasProtected
+        // Set once a relayed profile has connected: recovery may not fall back to a direct one.
         var requireRelay = false
+        var knownDefault = defaults.defaultTarget()
         var retries = 0
         var plan: Result<Plan>
         var reason: String
         while (true) {
             plan = target?.let { plan(it, policy) } ?: Result.failure(IllegalStateException("No connect target"))
             if (retries == 0) log.record(ConnectionEvent.Kind.STARTED, null, plan.getOrNull()?.label, null)
+            // The profiles were edited since: with no relay left, the constraint could never be met.
+            if (requireRelay && plan.getOrNull()?.profiles?.none { it.usesRelay } == true) requireRelay = false
             val retrying = policy.alwaysReconnect
             var link: SessionLink? = null
             reason = plan.fold(
@@ -158,7 +162,13 @@ internal class DefaultConnectionManager @Inject constructor(
             delay(RETRY_DELAY)
             // A new provisioning payload may have changed the profiles or the default target meanwhile.
             policy = policies.current()
-            if (!requireRelay) target = defaults.defaultTarget() ?: target
+            val default = defaults.defaultTarget() ?: continue
+            // After a relayed session only a default changed since it started replaces the target, never the old one.
+            if (!requireRelay || default != knownDefault) {
+                if (default != target) requireRelay = false
+                target = default
+            }
+            knownDefault = default
         }
         val profiles = plan.getOrNull()?.profiles
         // Stay blocked with the kill switch's "stay blocked", and when a switch from a working tunnel
@@ -285,7 +295,6 @@ internal class DefaultConnectionManager @Inject constructor(
             }
             val engine = engines[profile.protocol] ?: return Result.failure(IllegalStateException("No engine for ${profile.protocol.label()}"))
             this@DefaultConnectionManager.engine = engine
-            if (profile.usesRelay) requireRelay = true
             return try {
                 engine.start(profile, ProfileTun(tun, profile.network, policy)).onFailure {
                     stopEngine()
@@ -302,6 +311,7 @@ internal class DefaultConnectionManager @Inject constructor(
                     }
                 }
                 holdUntilConnected = false
+                if (profile.usesRelay) requireRelay = true
                 Result.success(Unit)
             } catch (e: CancellationException) {
                 throw e

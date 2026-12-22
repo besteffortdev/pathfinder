@@ -40,6 +40,7 @@ lists every rule in force and any setting the app ignored.
 
 When an active WebSocket relay drops, Pathfinder keeps the VPN routes in place even with the
 kill switch off. Recovery retries the same profile first and skips direct profiles in the group.
+With Always reconnect on, a default changed since the connection started is used, even a direct one.
 See [Recovering after a relay restart](websocket-relay-reverse-proxy.md#recovering-after-a-relay-restart).
 
 Switching to another profile or group while connected always blocks until the new one connects,

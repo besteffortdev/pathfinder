@@ -186,20 +186,29 @@ class AppVpnService : VpnService(), HostTun {
     override suspend fun awaitDataPath(): Boolean {
         val (packets, hosts) = synchronized(this) { (pipeline ?: return false) to verificationHosts }
         // Only decrypted traffic on this tun counts. Try the routed DNS servers to elicit
-        // traffic on a quiet device. A tunnel that filters ICMP can still pass on normal traffic.
-        return withTimeoutOrNull(6_000L) {
-            var attempt = 0
-            while (!packets.returnedTraffic) {
-                if (synchronized(this@AppVpnService) { pipeline !== packets }) return@withTimeoutOrNull false
-                if (hosts.isNotEmpty() && attempt % 10 == 0) {
-                    val host = hosts[(attempt / 10) % hosts.size]
-                    withContext(Dispatchers.IO) { PacketSizeProbe(host).sendEcho() }
+        // traffic on a quiet device: a query, which passes the firewall's "Block everything else",
+        // and a ping, which doesn't (ICMP has no owner) but may be all the server answers.
+        val queries = hosts.map(::DnsProbe)
+        return try {
+            withTimeoutOrNull(6_000L) {
+                var attempt = 0
+                while (!packets.returnedTraffic) {
+                    if (synchronized(this@AppVpnService) { pipeline !== packets }) return@withTimeoutOrNull false
+                    if (hosts.isNotEmpty() && attempt % 10 == 0) {
+                        val turn = (attempt / 10) % hosts.size
+                        withContext(Dispatchers.IO) {
+                            queries[turn].send()
+                            PacketSizeProbe(hosts[turn]).sendEcho()
+                        }
+                    }
+                    delay(100)
+                    attempt++
                 }
-                delay(100)
-                attempt++
-            }
-            synchronized(this@AppVpnService) { pipeline === packets }
-        } == true
+                synchronized(this@AppVpnService) { pipeline === packets }
+            } == true
+        } finally {
+            queries.forEach { it.close() }
+        }
     }
 
     /** Called on the engine's thread with [config] already merged with the profile and the managed policy. */
@@ -234,7 +243,7 @@ class AppVpnService : VpnService(), HostTun {
             check(!stopped) { "The VPN service is stopping" }
             val before = networks.vpnLinks.current.value
             val fd = builder.establish() ?: error("VPN permission not granted")
-            routesPending = RoutesPending(before)
+            pendingRoutes.replaced(before)
             packetSize.value = null
             pipeline?.stop()
             pipeline = null
@@ -425,24 +434,14 @@ class AppVpnService : VpnService(), HostTun {
         true
     }
 
-    // Set by each establish(): the VPN interface it replaces (null: there was none).
-    private class RoutesPending(val previous: VpnLink?)
-
-    @Volatile private var routesPending: RoutesPending? = null
+    private val pendingRoutes by lazy { PendingRoutes(networks.vpnLinks.current) }
 
     override suspend fun awaitRoutes(): Boolean {
-        val pending = routesPending ?: return true
         val started = SystemClock.elapsedRealtime()
-        val iface = withTimeoutOrNull(ROUTES_WAIT_MS) {
-            networks.vpnLinks.current.first { it != null && it != pending.previous }?.name
-        }
-        synchronized(this) {
-            if (routesPending !== pending) return false
-            if (iface != null) routesPending = null
-        }
+        val applied = withTimeoutOrNull(ROUTES_WAIT_MS) { pendingRoutes.await() } != null
         val took = SystemClock.elapsedRealtime() - started
-        Log.i(TAG, if (iface != null) "Routes of $iface applied after $took ms" else "Android did not report the new routes within $took ms")
-        return iface != null
+        Log.i(TAG, if (applied) "Routes of ${networks.vpnLinks.current.value?.name} applied after $took ms" else "Android did not report the new routes within $took ms")
+        return applied
     }
 
     override fun resolve(host: String): List<InetAddress> {

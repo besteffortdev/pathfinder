@@ -3,6 +3,9 @@ package com.pathfinder.vpn.tunnel.packet
 /** The one question of a standard DNS query. [end] is where the question section ends. */
 internal class DnsQuestion(val id: Int, val name: String, val type: Int, val end: Int)
 
+/** A query for the root's name servers: every resolver answers something, no name leaks and no blocklist matches. */
+val ROOT_QUERY: ByteArray = byteArrayOf(0x50, 0x46, 0x01, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1)
+
 internal object Dns {
     const val TYPE_A = 1
     const val TYPE_CNAME = 5

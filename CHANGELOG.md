@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- A failover group that mixes direct and WebSocket relay profiles tries its direct profiles again
+  when no relay has connected yet. Direct profiles are skipped only after a relayed connection drops.
+- With **Always reconnect** on, replacing the active profile from the MDM or a file connects the
+  default profile instead of turning the VPN off, and a changed default is used after a relay drops.
+- NetBird and Tailscale no longer fail with "Android did not confirm the VPN routes" when they
+  update their routes just after connecting.
+- WebSocket relay profiles connect on a quiet phone with the firewall's **Block everything else** on.
+- OpenVPN over a TCP WebSocket relay shows its own error, such as a wrong password, instead of
+  "WebSocket lost".
+- Enterprise Pilot refuses IKE server identities that match any server, such as `%any`.
+
 ## 1.24.1 (2026-12-22)
 
 ### Fixed

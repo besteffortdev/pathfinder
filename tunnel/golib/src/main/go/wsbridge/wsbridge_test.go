@@ -257,6 +257,44 @@ func TestStableTCPRequiresNewSessionAfterClose(t *testing.T) {
 	}
 }
 
+// OpenVPN closing its own connection (refused credentials, a disconnect) is not a lost relay.
+func TestStableTCPEngineCloseIsNotALoss(t *testing.T) {
+	_, srv := startFake(t, false)
+	for name, abort := range map[string]bool{"close": false, "reset": true} {
+		t.Run(name, func(t *testing.T) {
+			b := mustStart(t, map[string]any{"url": wsURL(srv, "/secret"), "target": "h:1194", "mode": "tcp"})
+			lost := make(lossSignal)
+			if !b.RequireStableSession(lost) {
+				t.Fatal("could not pin relay")
+			}
+			c, err := net.DialTCP("tcp", nil, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(b.LocalPort())})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := exchange(t, c, "login"); got != "login" {
+				t.Fatal(got)
+			}
+			if abort {
+				c.SetLinger(0)
+			}
+			c.Close()
+			for end := time.Now().Add(5 * time.Second); b.tcpActive.Load() != 0; time.Sleep(10 * time.Millisecond) {
+				if time.Now().After(end) {
+					t.Fatal("the relayed connection did not end")
+				}
+			}
+			select {
+			case <-lost:
+				t.Fatal("the engine's own close was reported as a lost relay")
+			default:
+			}
+			if b.LastError() != "" || b.failures.Load() != 0 {
+				t.Fatalf("counted as a failure: %s", b.LastError())
+			}
+		})
+	}
+}
+
 func TestStableUDPRequiresNewSessionAfterDrop(t *testing.T) {
 	fake, srv := startFake(t, false)
 	b := mustStart(t, map[string]any{"url": wsURL(srv, "/secret"), "target": "h:4500", "mode": "udp"})

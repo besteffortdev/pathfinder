@@ -32,7 +32,8 @@ Use your gateway identity and assigned certificate alias.
 }
 ```
 
-Both proposals must be explicit and exact. Leave `postQuantum` at its default (off).
+`remoteId` must name the gateway: values that match any server (`%any`, `*`, `0.0.0.0`, `::`)
+are refused. Both proposals must be explicit and exact. Leave `postQuantum` at its default (off).
 This [strongSwan proposal pair](https://docs.strongswan.org/docs/latest/config/proposals.html)
 limits negotiation to AES-256-GCM with a 128-bit tag, ECP-384 and the SHA-384 IKE PRF.
 The pilot rejects alternative proposals at import and connection time. The Android

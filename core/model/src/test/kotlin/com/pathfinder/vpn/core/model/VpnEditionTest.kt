@@ -46,4 +46,14 @@ class VpnEditionTest {
             assertNull(VpnEdition.STANDARD.rejection(it))
         }
     }
+
+    @Test
+    fun `a server identity that matches any server is not explicit`() {
+        listOf("%any", " %any ", "%any6", "0.0.0.0", "::", "0::0", "*", "@*", "@@*", "dns:*", "{2}:*", "{0}:x", "{0x0}:").forEach {
+            assertEquals("Set the expected IKE server identity", pilot.rejection(profile.copy(settings = ike.copy(remoteId = it))), it)
+        }
+        listOf("vpn.example", "@vpn.example", "192.0.2.1", "2001:db8::1", "::1", "vpn@example.org", "C=CA, CN=vpn", "{2}:vpn.example").forEach {
+            assertNull(pilot.rejection(profile.copy(settings = ike.copy(remoteId = it))), it)
+        }
+    }
 }

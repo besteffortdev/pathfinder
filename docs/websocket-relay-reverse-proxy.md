@@ -16,14 +16,14 @@ renegotiates its IPsec session, OpenVPN reconnects over TCP or UDP, and WireGuar
 with a fresh peer handshake. WireGuard and IKEv2 use UDP between the engine and the relay.
 
 Before showing **Connected**, Pathfinder waits for Android to apply the routes, runs the
-configured health check and requires traffic back through the new VPN tunnel. It tries a
-small ping to a DNS server routed through the tunnel. Ordinary return traffic also counts.
-On an idle network with no routed DNS server or with ping blocked, configure a health check
-for a reachable service inside the VPN. WebSocket pings alone cannot satisfy this check.
+configured health check and requires traffic back through the new VPN tunnel. It sends a
+small DNS query and a ping to a DNS server routed through the tunnel. Ordinary return traffic
+also counts. On an idle network with no routed DNS server, or one that answers neither,
+configure a health check for a reachable service inside the VPN. WebSocket pings alone cannot satisfy this check.
 
 Pathfinder retries the same profile first. Failover and scheduled switches can use other
 WebSocket profiles in the group, including ones using a different VPN protocol. Direct
-profiles are skipped during recovery. A group configured to stop on failure still stops
+profiles are skipped during recovery, but not before a relay has connected. A group configured to stop on failure still stops
 retrying and keeps traffic blocked.
 
 ## How it works
