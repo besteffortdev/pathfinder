@@ -9,6 +9,7 @@ import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.ProtocolSettings
 import com.pathfinder.vpn.core.model.ProtocolSettings.Ikev2.Auth
 import com.pathfinder.vpn.core.model.SecretRef
+import com.pathfinder.vpn.core.model.TransportEndpoints
 import com.pathfinder.vpn.core.model.VpnEdition
 import com.pathfinder.vpn.core.secrets.SecretStore
 import com.pathfinder.vpn.tunnel.api.EngineFiles
@@ -65,6 +66,11 @@ internal class Ikev2Engine @Inject constructor(
         return try {
             edition.rejection(profile)?.let { error(it) }
             val settings = profile.settings as? ProtocolSettings.Ikev2 ?: error("Not an IKEv2 profile")
+            if (profile.network.transport != null) {
+                check(settings.server == TransportEndpoints.LOOPBACK && !settings.mobike) {
+                    "IPsec needs a local WebSocket relay with MOBIKE disabled"
+                }
+            }
             val next = prepare(profile, settings, tun)
             synchronized(this) { run = next }
             val config = next.connect()

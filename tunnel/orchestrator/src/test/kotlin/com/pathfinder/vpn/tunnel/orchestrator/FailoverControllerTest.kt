@@ -11,6 +11,7 @@ import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.ProtocolSettings
 import com.pathfinder.vpn.core.model.RuntimeFailureAction
 import com.pathfinder.vpn.core.model.SecretRef
+import com.pathfinder.vpn.core.model.Transport
 import com.pathfinder.vpn.core.model.TunnelState
 import java.time.Instant
 import kotlin.time.Duration.Companion.milliseconds
@@ -80,6 +81,57 @@ class FailoverControllerTest {
     private fun TestScope.runInBackground(policy: FailoverPolicy, vararg profiles: Profile, keepTrying: Boolean = false) {
         backgroundScope.launch { controller.run(profiles.toList(), "g", policy, HealthCheck.Handshake, keepTrying) }
         runCurrent()
+    }
+
+    @Test
+    fun `a lost relayed IPsec session retries via WebSocket even when a direct backup is available`() = runTest {
+        val ike = ProtocolSettings.Ikev2("vpn.example.com", auth = ProtocolSettings.Ikev2.Auth.Psk(SecretRef("k")))
+        val relayed = a.copy(
+            protocol = Protocol.IKEV2, settings = ike,
+            network = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com")),
+        )
+        val direct = b.copy(protocol = Protocol.IKEV2, settings = ike)
+        link.script("a", listOf(ok, Result.failure(IllegalStateException("relay offline")), ok))
+        link.script("b", listOf(ok))
+        link.lostAfterMs["a"] = 100
+        runInBackground(FailoverPolicy(), relayed, direct)
+        advanceTimeBy(5_101)
+        assertEquals(listOf("a", "a", "a"), link.attempts)
+        assertEquals(true, states.filterIsInstance<TunnelState.Connecting>().last().reconnecting)
+        assertEquals("a", (states.last() as TunnelState.Connected).profileId)
+    }
+
+    @Test
+    fun `relay loss retries WireGuard then a relayed OpenVPN backup and skips direct profiles`() = runTest {
+        val relay = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com"))
+        val primary = a.copy(network = relay)
+        val backup = profile("c").copy(
+            protocol = Protocol.OPENVPN, network = relay, settings = ProtocolSettings.OpenVpn("remote backup.example 443 tcp"),
+        )
+        link.script("a", listOf(ok, Result.failure(IllegalStateException("down"))))
+        link.script("b", listOf(ok))
+        link.script("c", listOf(ok))
+        link.lostAfterMs["a"] = 100
+        runInBackground(FailoverPolicy(), primary, b, backup)
+        advanceTimeBy(101)
+        assertEquals(listOf("a", "a", "c"), link.attempts)
+        assertEquals("c", (states.last() as TunnelState.Connected).profileId)
+    }
+
+    @Test
+    fun `scheduled fail-back does not switch a healthy relayed session to direct IPsec`() = runTest {
+        val ike = ProtocolSettings.Ikev2("vpn.example.com", auth = ProtocolSettings.Ikev2.Auth.Psk(SecretRef("k")))
+        val direct = a.copy(protocol = Protocol.IKEV2, settings = ike)
+        val relayed = b.copy(
+            protocol = Protocol.IKEV2, settings = ike,
+            network = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com")),
+        )
+        link.script("a", listOf(Result.failure(IllegalStateException("down")), ok))
+        link.script("b", listOf(ok))
+        runInBackground(FailoverPolicy(failBack = true, failBackIntervalSec = 5), direct, relayed)
+        advanceTimeBy(15_001)
+        assertEquals(listOf("a", "b"), link.attempts)
+        assertEquals("b", (states.last() as TunnelState.Connected).profileId)
     }
 
     @Test

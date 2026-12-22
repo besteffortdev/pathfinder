@@ -38,6 +38,10 @@ lists every rule in force and any setting the app ignored.
   by your organization is picked up. Between tries traffic follows the kill switch: blocked with
   it on, going out normally with it off. Your organization can lock it (`always_reconnect`).
 
+When an active WebSocket relay drops, Pathfinder keeps the VPN routes in place even with the
+kill switch off. Recovery retries the same profile first and skips direct profiles in the group.
+See [Recovering after a relay restart](websocket-relay-reverse-proxy.md#recovering-after-a-relay-restart).
+
 Switching to another profile or group while connected always blocks until the new one connects,
 even with the kill switch off. If it can't connect, traffic stays blocked until you tap Disconnect.
 With Android's **Block connections without VPN** on, traffic is also blocked while reconnecting,

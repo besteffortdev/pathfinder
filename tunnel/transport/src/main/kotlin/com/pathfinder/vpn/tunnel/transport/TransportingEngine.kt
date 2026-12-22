@@ -2,6 +2,7 @@ package com.pathfinder.vpn.tunnel.transport
 
 import com.pathfinder.vpn.core.model.ConnectionEvent
 import com.pathfinder.vpn.core.model.Profile
+import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.Transport
 import com.pathfinder.vpn.core.model.TransportEndpoints
 import com.pathfinder.vpn.core.model.label
@@ -15,6 +16,7 @@ import com.pathfinder.vpn.tunnel.api.RelayFactory
 import com.pathfinder.vpn.tunnel.api.RelayStatusSource
 import com.pathfinder.vpn.tunnel.api.TunFdProvider
 import com.pathfinder.vpn.tunnel.api.TunnelEngine
+import com.pathfinder.vpn.tunnel.api.untilTransportLoss
 import com.pathfinder.vpn.tunnel.orchestrator.ConnectionRecorder
 import dagger.Binds
 import dagger.Module
@@ -22,6 +24,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 
 /**
  * Runs [engine] through a relay when the profile has a transport: the relay starts first, the
@@ -37,6 +41,8 @@ class TransportingEngine(
     private val log: ConnectionRecorder = ConnectionRecorder { _, _, _, _ -> },
 ) : TunnelEngine by engine {
     @Volatile private var relay: Relay? = null
+    @Volatile override var transportLoss: Deferred<String>? = null
+        private set
     @Volatile private var relayProfile: String? = null
 
     override suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit> {
@@ -48,28 +54,43 @@ class TransportingEngine(
         transportProblem(transport, profile.settings)?.let { return Result.failure(IllegalStateException(it)) }
         val relay = try {
             when (transport) {
-                is Transport.WebSocket -> relays.webSocket(
-                    transport,
-                    target = transport.target ?: TransportEndpoints.target(profile.settings)!!,
-                    mode = TransportEndpoints.mode(profile.settings, transport.mode),
-                    credentials = transport.credentialsRef?.let {
-                        secrets.get(it) ?: return Result.failure(IllegalStateException("The WebSocket relay's password is missing"))
-                    },
-                    protect = tun::protect,
-                    resolve = tun::resolve,
-                )
+                is Transport.WebSocket -> {
+                    val mode = TransportEndpoints.mode(profile.settings, transport.mode)
+                    if (mode == TransportEndpoints.Mode.TCP && profile.protocol != Protocol.OPENVPN) {
+                        return Result.failure(IllegalStateException("${profile.protocol.label()} needs UDP. Set the WebSocket mode to Auto or UDP."))
+                    }
+                    relays.webSocket(
+                        transport,
+                        target = transport.target ?: TransportEndpoints.target(profile.settings)!!,
+                        mode = mode,
+                        credentials = transport.credentialsRef?.let {
+                            secrets.get(it) ?: return Result.failure(IllegalStateException("The WebSocket relay's password is missing"))
+                        },
+                        protect = tun::protect,
+                        resolve = tun::resolve,
+                    )
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return Result.failure(IllegalStateException(e.message ?: "The WebSocket relay did not start", e))
         }
+        val lost = CompletableDeferred<String>()
+        val reason = "WebSocket lost, restarting ${profile.protocol.label()}"
+        if (!relay.requireStableSession { lost.complete(reason) }) {
+            relay.close()
+            return Result.failure(IllegalStateException("Could not monitor the WebSocket relay"))
+        }
+        transportLoss = lost
         this.relay = relay
         status.started(relay)
         relayProfile = profile.name
         log.record(ConnectionEvent.Kind.RELAY, profile.name, null, "through ${relay.server} to ${relay.target} over ${relay.mode}")
         val relayed = profile.copy(settings = TransportEndpoints.throughRelay(profile.settings, relay.localPort, relay.mode))
-        return engine.start(relayed, tun).recoverCatching { error ->
+        return untilTransportLoss({ Result.failure(IllegalStateException(it)) }) {
+            engine.start(relayed, tun)
+        }.recoverCatching { error ->
             // The relay's own error explains an engine that never reached its server.
             val cause = relay.lastError().takeIf { it.isNotBlank() } ?: throw error
             throw IllegalStateException("${error.message} ($cause)", error)
@@ -95,10 +116,11 @@ class TransportingEngine(
             if (stats != null && (stats.connects > 1 || stats.failures > 0 || stats.refused > 0)) {
                 val last = it.lastError().takeIf { e -> e.isNotBlank() }?.let { e -> "; last error: $e" }.orEmpty()
                 val refused = if (stats.refused > 0) ", refused ${stats.refused} connections from other apps" else ""
-                log.record(ConnectionEvent.Kind.RELAY, relayProfile, null, "relay closed after ${stats.connects - 1} reconnects, ${stats.failures} failures$refused$last")
+                log.record(ConnectionEvent.Kind.RELAY, relayProfile, null, "relay closed after ${(stats.connects - 1).coerceAtLeast(0)} reconnects, ${stats.failures} failures$refused$last")
             }
         }
         relay = null
+        transportLoss = null
     }
 }
 

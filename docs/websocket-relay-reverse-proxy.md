@@ -8,6 +8,24 @@ nginx, ...) handles HTTPS with its valid certificate, so the phone needs no cert
 Tested end to end: IKEv2 through HAProxy on a router to wstunnel in Docker connects, keeps its keepalives and rekeys; see [Problems met in a real setup](#problems-met-in-a-real-setup). Use the relay as a fallback: put the direct profile first
 in a failover group and the relayed one after it.
 
+## Recovering after a relay restart
+
+When a WebSocket closes unexpectedly, Pathfinder shows **Reconnecting** and keeps the VPN
+routes in place while it retries. It starts a new session through a fresh WebSocket. IKEv2
+renegotiates its IPsec session, OpenVPN reconnects over TCP or UDP, and WireGuard starts
+with a fresh peer handshake. WireGuard and IKEv2 use UDP between the engine and the relay.
+
+Before showing **Connected**, Pathfinder waits for Android to apply the routes, runs the
+configured health check and requires traffic back through the new VPN tunnel. It tries a
+small ping to a DNS server routed through the tunnel. Ordinary return traffic also counts.
+On an idle network with no routed DNS server or with ping blocked, configure a health check
+for a reachable service inside the VPN. WebSocket pings alone cannot satisfy this check.
+
+Pathfinder retries the same profile first. Failover and scheduled switches can use other
+WebSocket profiles in the group, including ones using a different VPN protocol. Direct
+profiles are skipped during recovery. A group configured to stop on failure still stops
+retrying and keeps traffic blocked.
+
 ## How it works
 
 ```

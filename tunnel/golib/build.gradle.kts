@@ -29,6 +29,22 @@ val patchGoRuntime = tasks.register<PatchGoRuntimeClock>("patchGoRuntime") {
     stamp = goToolchain.file(".boottime-${libs.versions.go.get()}")
 }
 
+// Run the relay's loopback tests on the host with the same pinned Go version as the APK.
+tasks.register<Exec>("testWsbridge") {
+    group = "verification"
+    description = "Tests the WebSocket relay against a local server"
+    dependsOn(patchGoRuntime)
+    workingDir = goModule.asFile
+    executable = goToolchain.file(if (GoHost.isWindows) "bin/go.exe" else "bin/go").asFile.path
+    args("test", "-mod=readonly", "-count=1", "-timeout=90s", "./wsbridge")
+    environment("GOROOT", goToolchain.asFile.path)
+    environment("GOPATH", goCache.dir("path").asFile.path)
+    environment("GOMODCACHE", goCache.dir("mod").asFile.path)
+    environment("GOCACHE", goCache.dir("build").asFile.path)
+    environment("GOTOOLCHAIN", "local")
+    environment("GOTELEMETRY", "off")
+}
+
 // Java classes and Go glue for the Go packages the app calls through gobind (design 6.6).
 val generateGoBindings = tasks.register<GoBindings>("generateGoBindings") {
     group = "build"

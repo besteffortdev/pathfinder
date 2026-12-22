@@ -4,6 +4,7 @@ import com.pathfinder.vpn.core.model.Profile
 import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.ProtocolSettings
 import com.pathfinder.vpn.core.model.SecretRef
+import com.pathfinder.vpn.core.model.TransportEndpoints
 import com.pathfinder.vpn.core.secrets.SecretStore
 import com.pathfinder.vpn.tunnel.api.EngineState
 import com.pathfinder.vpn.tunnel.api.EngineStats
@@ -74,6 +75,11 @@ internal class WireGuardEngine @Inject constructor(
 
     private suspend fun bringUp(profile: Profile, tun: TunFdProvider): TunConfig {
         val settings = profile.settings as? ProtocolSettings.WireGuard ?: error("Not a WireGuard profile")
+        if (profile.network.transport != null) {
+            check(settings.peers.isNotEmpty() && settings.peers.all {
+                TransportEndpoints.hostPort(it.endpoint)?.first == TransportEndpoints.LOOPBACK
+            }) { "WireGuard requires a local WebSocket relay for every peer" }
+        }
         // Resolve endpoints before the tun exists, while DNS still uses the underlying network.
         val uapi = buildUapi(
             privateKey = secret(settings.privateKeyRef, "private key"),

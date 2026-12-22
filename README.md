@@ -27,7 +27,8 @@ GlobalProtect, Pulse, F5, Array) and NetBird, Tailscale (or Headscale) and ZeroT
   Android managed configurations (SOTI, Knox Manage, Intune, Workspace ONE…).
 - **WebSocket relay.** Carry a WireGuard, OpenVPN or IKEv2 profile inside a WebSocket to a
   [wstunnel](https://github.com/erebe/wstunnel) server, for networks that only let HTTPS out or
-  to hide behind a CDN.
+  to hide behind a CDN. After a relay drops, Pathfinder keeps VPN routes in place, starts a
+  fresh session through a relay and checks for return traffic before showing **Connected**.
 - **Privacy tools.** Kill switch, per-app and per-route split tunneling, DNS ad blocking
   (filtering resolver or local blocklists), firewall rules per app, address and port.
 - **Discreet mode.** Alternative launcher icons (Calculator, Notes, Weather, Utilities) with a

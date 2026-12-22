@@ -7,6 +7,7 @@
     <string name="wgt_connect">Connect</string>
     <string name="wgt_off">Off</string>
     <string name="wgt_connecting">Connecting…</string>
+    <string name="wgt_reconnecting">Reconnecting…</string>
     <string name="wgt_connected">Connected</string>
     <string name="wgt_failing_over">Failing over</string>
     <string name="wgt_blocked">Blocked</string>

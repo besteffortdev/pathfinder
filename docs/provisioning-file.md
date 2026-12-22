@@ -198,7 +198,7 @@ wstunnel server forwards to the target.
 | `type` | `websocket` (the only one so far). |
 | `url` | `ws://` or `wss://host[:port][/prefix]`. The path is the server's upgrade path prefix (`--restrict-http-upgrade-path-prefix`), which acts as its password; `v1` (wstunnel's default) when empty. |
 | `target` | `host:port` the wstunnel server connects to, as seen from that server. Default: the profile's own server: the WireGuard peer's endpoint (one peer only), the `.ovpn`'s first `remote`, or the IKEv2 server's port 4500. |
-| `mode` | `auto` (UDP for WireGuard and IKEv2, the `.ovpn`'s `proto` for OpenVPN), `udp` or `tcp`. |
+| `mode` | Use `auto` or `udp` for WireGuard and IKEv2. OpenVPN accepts `udp`, `tcp`, or `auto` to follow the `.ovpn` protocol. A forced `tcp` value on a UDP-only profile is preserved on import and fails at connection time. |
 | `sni` | TLS server name and `Host` header, when they differ from the URL's host (behind a CDN, both must name the CDN site). |
 | `headers` | Extra HTTP headers on the upgrade request. |
 | `serverCertPin` | `pin-sha256:<base64>` or `sha256:<hex>` of the server's public key. It replaces the certificate check; without it the server needs a certificate Android trusts. |

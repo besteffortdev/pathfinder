@@ -71,7 +71,7 @@ func (r *udpRelay) flow(src netip.AddrPort) *udpFlow {
 	if f := r.flows[src]; f != nil {
 		return f
 	}
-	if r.closed || time.Now().Before(r.retryAt) {
+	if r.closed || r.b.ctx.Err() != nil || time.Now().Before(r.retryAt) {
 		return nil
 	}
 	if !r.b.guard.allow(false, src, len(r.flows)) {
@@ -93,6 +93,9 @@ func (r *udpRelay) remove(f *udpFlow, failed bool) {
 		delete(r.flows, f.src)
 	}
 	if failed {
+		if r.b.loss.Load() != nil {
+			r.closed = true
+		}
 		r.backoff = min(max(r.backoff*2, 500*time.Millisecond), 30*time.Second)
 		r.retryAt = time.Now().Add(r.backoff)
 	} else {
@@ -111,6 +114,11 @@ func (r *udpRelay) reapIdle() {
 		}
 		limit := time.Now().Add(-r.idle).UnixNano()
 		r.mu.Lock()
+		if r.b.loss.Load() != nil {
+			// Do not evict an idle VPN's mapping. WebSocket pings still detect failure.
+			r.mu.Unlock()
+			return
+		}
 		for _, f := range r.flows {
 			if f.last.Load() < limit {
 				f.cancel()
@@ -151,7 +159,9 @@ func (f *udpFlow) run() {
 	go func() { errs <- f.toServer(conn) }()
 	go func() { errs <- keepAlive(f.ctx, conn, b.dialer.ping, &f.received, &b.pings) }()
 	err = <-errs
-	idle := isIdle(f)
+	// Only the idle reaper cancels a live flow. An EOF on a quiet
+	// socket is still a failure when the mapping must stay stable.
+	idle := f.ctx.Err() != nil && isIdle(f)
 	f.cancel()
 	conn.CloseNow()
 	// Closed by Close or for being idle: not a failure. The next packet opens a new WebSocket.

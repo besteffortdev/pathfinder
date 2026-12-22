@@ -24,6 +24,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
+internal val Profile.usesRelay: Boolean
+    get() = network.transport != null
+
 /** One tunnel at a time, as the failover controller drives it. */
 internal interface Link {
     fun networkAvailable(): Boolean
@@ -75,7 +78,7 @@ internal class FailoverController(
                 failedRounds++
                 if (!policy.loop && !(keepTryingOnceConnected && everConnected)) return lastError ?: "Could not connect"
                 delay(backoff(failedRounds))
-                order = firstOrder()
+                if (lost?.usesRelay != true) order = firstOrder()
                 continue
             }
             val profile = profiles[index]
@@ -95,10 +98,12 @@ internal class FailoverController(
             lastError = why
             events(ConnectionEvent.Kind.LOST, profile.name, why)
             lost = profile
-            order = when (policy.onRuntimeFailure) {
-                RuntimeFailureAction.STOP -> return why
-                RuntimeFailureAction.RETRY_SAME -> all.map { (it + index) % all.size }
-                RuntimeFailureAction.NEXT -> all.map { (it + index + 1) % all.size }
+            if (policy.onRuntimeFailure == RuntimeFailureAction.STOP) return why
+            // A replacement WebSocket needs a fresh VPN session on the original profile first.
+            order = when {
+                profile.usesRelay -> listOf(index) + all.filter { it != index && profiles[it].usesRelay }
+                policy.onRuntimeFailure == RuntimeFailureAction.RETRY_SAME -> all.map { (it + index) % all.size }
+                else -> all.map { (it + index + 1) % all.size }
             }
         }
     }
@@ -117,7 +122,10 @@ internal class FailoverController(
         fastest: Boolean,
     ): WatchResult {
         suspend fun monitor() = WatchResult.Lost(link.monitor(profiles[index], check))
-        if (!policy.failBack || (!fastest && index == 0) || policy.failBackIntervalSec <= 0) return monitor()
+        if (!policy.failBack || policy.failBackIntervalSec <= 0) return monitor()
+        // A scheduled fail-back must obey the same transport constraint as a runtime loss.
+        val candidates = profiles.indices.filter { !profiles[index].usesRelay || profiles[it].usesRelay }
+        if (candidates.size < 2 || (!fastest && index == candidates.first())) return monitor()
         return coroutineScope {
             val health = async { monitor() }
             val switch = async {
@@ -126,11 +134,11 @@ internal class FailoverController(
                     delay(policy.failBackIntervalSec.seconds)
                     if (!link.networkAvailable()) continue
                     next = if (fastest) {
-                        fasterOrder(profiles, index)
+                        fasterOrder(candidates.map(profiles::get), candidates.indexOf(index))?.map(candidates::get)
                     } else {
-                        events(ConnectionEvent.Kind.FAIL_BACK, profiles.first().name, null)
+                        events(ConnectionEvent.Kind.FAIL_BACK, profiles[candidates.first()].name, null)
                         // Try the current server again, then every remaining backup before giving up.
-                        profiles.indices.toList()
+                        candidates
                     }
                 }
                 WatchResult.Switch(next)
@@ -186,7 +194,7 @@ internal class FailoverController(
             var tries = 0
             while (tries < policy.retriesPerProfile.coerceAtLeast(1)) {
                 if (!link.networkAvailable()) {
-                    report(TunnelState.Connecting(profile.id, attempt, groupId, WAITING_FOR_NETWORK))
+                    report(TunnelState.Connecting(profile.id, attempt, groupId, WAITING_FOR_NETWORK, reconnecting = lost != null))
                     events(ConnectionEvent.Kind.WAITING_FOR_NETWORK, null, null)
                     link.awaitNetwork()
                 }
@@ -195,7 +203,7 @@ internal class FailoverController(
                     if (lost != null && lost.id != profile.id) {
                         TunnelState.FailingOver(lost.id, profile.id, lastError.orEmpty())
                     } else {
-                        TunnelState.Connecting(profile.id, attempt, groupId, lastError)
+                        TunnelState.Connecting(profile.id, attempt, groupId, lastError, reconnecting = lost != null)
                     },
                 )
                 val result = connectWithin(timeout, profile, check)

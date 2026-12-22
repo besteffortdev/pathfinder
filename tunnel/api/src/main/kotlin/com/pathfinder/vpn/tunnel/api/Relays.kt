@@ -18,6 +18,9 @@ interface Relay {
     val server: String
     val target: String
 
+    /** Notify the owner once and retire the bridge if this VPN's WebSocket closes. */
+    fun requireStableSession(onLoss: () -> Unit): Boolean
+
     fun stats(): RelayStats
 
     /** The relay's latest failure, or "". */

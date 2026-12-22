@@ -14,6 +14,7 @@ import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.ProtocolSettings
 import com.pathfinder.vpn.core.model.SecretRef
 import com.pathfinder.vpn.core.model.SplitTunnel
+import com.pathfinder.vpn.core.model.Transport
 import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.tunnel.api.EngineRegistry
 import com.pathfinder.vpn.tunnel.api.EngineState
@@ -26,6 +27,7 @@ import com.pathfinder.vpn.tunnel.api.TunnelEngine
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,9 +70,13 @@ class DefaultConnectionManagerTest {
         val started: MutableList<String> = mutableListOf(),
     ) : TunnelEngine {
         var stops = 0
+        override var transportLoss: CompletableDeferred<String>? = null
+        var stallStart = false
         override val state = MutableStateFlow<EngineState>(EngineState.Idle)
         override suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit> {
             started += profile.id
+            transportLoss = if (profile.usesRelay) CompletableDeferred() else null
+            if (stallStart) awaitCancellation()
             return if (profile.id in failing) Result.failure(IllegalStateException("handshake timed out")) else Result.success(Unit)
         }
         override suspend fun stop() { stops++ }
@@ -106,6 +112,8 @@ class DefaultConnectionManagerTest {
         var canHold = false
         var awaitedRoutes = 0
         var routesReady = true
+        var dataPath = CompletableDeferred(true)
+        override suspend fun awaitDataPath() = dataPath.await()
         override suspend fun awaitRoutes() = routesReady.also { awaitedRoutes++ }
         override fun hold() = canHold.also { if (it) events += "hold" }
     }
@@ -134,8 +142,145 @@ class DefaultConnectionManagerTest {
     private var policy = TunnelPolicy(allowedProtocols = setOf(Protocol.WIREGUARD))
 
     private fun manager(engine: TunnelEngine) = DefaultConnectionManager(
-        EngineRegistry(mapOf(Protocol.WIREGUARD to engine)), profiles, groups, host, defaults, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts(), systemVpn,
+        EngineRegistry(mapOf(engine.protocol to engine)), profiles, groups, host, defaults, { policy }, healthy, network, { _, _, _, _ -> }, SignInPrompts(), systemVpn,
     )
+
+    private fun relayEngine(): StubEngine {
+        policy = TunnelPolicy()
+        all = listOf(profile("ike", Protocol.IKEV2).copy(
+            network = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com")),
+            settings = ProtocolSettings.Ikev2("vpn.example.com", auth = ProtocolSettings.Ikev2.Auth.Psk(SecretRef("k"))),
+        ))
+        return StubEngine(protocol = Protocol.IKEV2)
+    }
+
+    @Test
+    fun `WireGuard waits for traffic after a new handshake on the replacement relay`() = runTest {
+        verifyRelayRestart(Protocol.WIREGUARD, profile("wg").settings)
+    }
+
+    @Test
+    fun `OpenVPN waits for traffic after a new connection on the replacement relay`() = runTest {
+        verifyRelayRestart(Protocol.OPENVPN, ProtocolSettings.OpenVpn("remote vpn.example.com 443 tcp"))
+    }
+
+    private fun TestScope.verifyRelayRestart(protocol: Protocol, settings: ProtocolSettings) {
+        policy = TunnelPolicy()
+        val networkOptions = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com"))
+        all = listOf(profile("vpn", protocol).copy(network = networkOptions, settings = settings))
+        val engine = StubEngine(protocol = protocol)
+        val manager = manager(engine)
+        val config = TunConfig("vpn", listOf("10.1.0.2/32"))
+        assertEquals(true, config.merge(networkOptions).verifyDataPath)
+        assertEquals(false, blockingConfig(networkOptions, policy).verifyDataPath)
+        assertEquals(false, config.merge(NetworkOptions()).verifyDataPath)
+        manager.connect(ConnectTarget.Single("vpn"))
+        tun.dataPath = CompletableDeferred()
+        startInBackground(manager)
+        assertInstanceOf(TunnelState.Connecting::class.java, manager.state.value)
+        tun.dataPath.complete(true)
+        runCurrent()
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+        tun.events.clear()
+
+        tun.dataPath = CompletableDeferred(false)
+        engine.transportLoss!!.complete("WebSocket closed")
+        runCurrent()
+        assertEquals(true, (manager.state.value as TunnelState.Connecting).reconnecting)
+        assertEquals(true, "block" in tun.events)
+        assertEquals(2, engine.stops)
+        tun.dataPath = CompletableDeferred(true)
+        advanceTimeBy(6.seconds)
+        runCurrent()
+        assertEquals(3, verifications)
+        assertEquals(listOf("vpn", "vpn", "vpn"), engine.started)
+        assertEquals(false, "release" in tun.events)
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+    }
+
+    @Test
+    fun `a timed out relayed OpenVPN restart stops the attempt before backoff and keeps routes held`() = runTest {
+        policy = TunnelPolicy(connectTimeoutSec = 2)
+        val engine = StubEngine(protocol = Protocol.OPENVPN)
+        all = listOf(profile("vpn", Protocol.OPENVPN).copy(
+            network = NetworkOptions(transport = Transport.WebSocket("wss://relay.example.com")),
+            settings = ProtocolSettings.OpenVpn("remote vpn.example.com 1194 udp"),
+        ))
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Single("vpn"))
+        startInBackground(manager)
+        tun.events.clear()
+        engine.stallStart = true
+        engine.transportLoss!!.complete("WebSocket EOF")
+        advanceTimeBy(3.seconds)
+        runCurrent()
+        assertEquals(2, engine.stops)
+        assertEquals(true, tun.hasTun)
+        assertEquals(false, "release" in tun.events)
+        assertEquals(true, (manager.state.value as TunnelState.Connecting).reconnecting)
+    }
+
+    @Test
+    fun `relay loss holds the tun offline and waits for decrypted traffic after renegotiation`() = runTest {
+        val engine = relayEngine()
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Single("ike"))
+        startInBackground(manager)
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+        tun.events.clear()
+        tun.canHold = true
+        tun.dataPath = CompletableDeferred()
+        network.available.value = false
+        engine.transportLoss!!.complete("WebSocket EOF")
+        runCurrent()
+        assertEquals(true, (manager.state.value as TunnelState.Connecting).reconnecting)
+        assertEquals(listOf("hold"), tun.events)
+        assertEquals(1, engine.stops)
+
+        network.available.value = true
+        runCurrent()
+        assertEquals(listOf("ike", "ike"), engine.started)
+        assertEquals(2, verifications)
+        assertEquals(true, (manager.state.value as TunnelState.Connecting).reconnecting)
+        assertEquals(false, "release" in tun.events)
+        tun.dataPath.complete(true)
+        runCurrent()
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+    }
+
+    @Test
+    fun `another loss while checking the replacement cannot restore Connected or release traffic`() = runTest {
+        val engine = relayEngine()
+        val manager = manager(engine)
+        manager.connect(ConnectTarget.Single("ike"))
+        startInBackground(manager)
+        tun.events.clear()
+        tun.dataPath = CompletableDeferred()
+        engine.transportLoss!!.complete("WebSocket EOF")
+        runCurrent()
+        engine.transportLoss!!.complete("WebSocket EOF again")
+        runCurrent()
+        tun.dataPath.complete(true)
+        runCurrent()
+        assertInstanceOf(TunnelState.Connecting::class.java, manager.state.value)
+        assertEquals(false, "release" in tun.events)
+        assertEquals(true, "block" in tun.events)
+        advanceTimeBy(6.seconds)
+        runCurrent()
+        assertEquals(3, engine.started.size)
+        assertInstanceOf(TunnelState.Connected::class.java, manager.state.value)
+    }
+
+    @Test
+    fun `a WebSocket and a live SA alone cannot pass IPsec verification`() = runTest {
+        val engine = relayEngine()
+        val manager = manager(engine)
+        tun.dataPath = CompletableDeferred(false)
+        manager.connect(ConnectTarget.Single("ike"))
+        startInBackground(manager)
+        assertInstanceOf(TunnelState.Error::class.java, manager.state.value)
+        assertEquals(1, verifications)
+    }
 
     @Test
     fun `always-on with nothing to connect to yet waits for the managed profiles`() = runTest {

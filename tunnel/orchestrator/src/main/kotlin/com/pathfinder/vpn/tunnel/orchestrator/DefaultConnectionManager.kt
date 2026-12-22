@@ -11,8 +11,10 @@ import com.pathfinder.vpn.core.model.Profile
 import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.label
 import com.pathfinder.vpn.tunnel.api.EngineRegistry
+import com.pathfinder.vpn.tunnel.api.EngineState
 import com.pathfinder.vpn.tunnel.api.SignInPrompts
 import com.pathfinder.vpn.tunnel.api.TunnelEngine
+import com.pathfinder.vpn.tunnel.api.untilTransportLoss
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -107,6 +109,7 @@ internal class DefaultConnectionManager @Inject constructor(
         }
         var lastProfileId = (target as? ConnectTarget.Single)?.profileId
         var holdUntilConnected = wasProtected
+        var requireRelay = false
         var retries = 0
         var plan: Result<Plan>
         var reason: String
@@ -119,7 +122,9 @@ internal class DefaultConnectionManager @Inject constructor(
                 onSuccess = {
                     val report = { state: TunnelState ->
                         lastProfileId = state.profileId() ?: lastProfileId
-                        _state.value = state
+                        _state.value = if (state is TunnelState.Connecting && requireRelay && holdUntilConnected) {
+                            state.copy(reconnecting = true)
+                        } else state
                     }
                     val events = { kind: ConnectionEvent.Kind, profile: String?, detail: String? ->
                         log.record(kind, profile, it.groupName.takeIf { kind == ConnectionEvent.Kind.CONNECTED }, detail)
@@ -130,13 +135,16 @@ internal class DefaultConnectionManager @Inject constructor(
                         alwaysOn -> it.policy.copy(loop = true)
                         else -> it.policy
                     }
-                    FailoverController(SessionLink(tun, policy, failover, holdUntilConnected).also { l -> link = l }, report, events = events)
+                    FailoverController(SessionLink(tun, policy, failover, holdUntilConnected, requireRelay).also { l -> link = l }, report, events = events)
                         .run(it.profiles, it.groupId, failover, it.check, keepTryingOnceConnected = !retrying && it.groupId == null)
                 },
                 onFailure = { it.message ?: "Cannot connect" },
             )
             stopEngine()
-            link?.let { holdUntilConnected = it.holdUntilConnected }
+            link?.let {
+                holdUntilConnected = it.holdUntilConnected
+                requireRelay = it.requireRelay
+            }
             if (!retrying) break
             retries++
             log.record(ConnectionEvent.Kind.RETRYING, null, null, reason)
@@ -146,16 +154,16 @@ internal class DefaultConnectionManager @Inject constructor(
                 tun.release()
             }
             val shown = lastProfileId ?: plan.getOrNull()?.profiles?.first()?.id ?: (target as? ConnectTarget.Single)?.profileId
-            _state.value = TunnelState.Connecting(shown.orEmpty(), retries, (target as? ConnectTarget.Group)?.groupId, "$reason (trying again in ${RETRY_DELAY.inWholeSeconds} s)")
+            _state.value = TunnelState.Connecting(shown.orEmpty(), retries, (target as? ConnectTarget.Group)?.groupId, "$reason (trying again in ${RETRY_DELAY.inWholeSeconds} s)", reconnecting = requireRelay)
             delay(RETRY_DELAY)
             // A new provisioning payload may have changed the profiles or the default target meanwhile.
             policy = policies.current()
-            target = defaults.defaultTarget() ?: target
+            if (!requireRelay) target = defaults.defaultTarget() ?: target
         }
         val profiles = plan.getOrNull()?.profiles
         // Stay blocked with the kill switch's "stay blocked", and when a switch from a working tunnel
         // never connected: the user asked for another tunnel, not for traffic to go out unprotected.
-        val switchFailed = wasProtected && holdUntilConnected
+        val switchFailed = (wasProtected || requireRelay) && holdUntilConnected
         val stayBlocked = (policy.killSwitch && policy.blockOnStop) || switchFailed || lockdown()
         if (stayBlocked && (tun.hold() || profiles?.let { tun.block(blockingConfig(it.first().network, policy)); tun.hasTun } == true)) {
             _state.value = TunnelState.Blocking(reason)
@@ -241,19 +249,29 @@ internal class DefaultConnectionManager @Inject constructor(
          * follow the kill switch setting; a final failure still releases the tun without it.
          */
         var holdUntilConnected: Boolean,
+        var requireRelay: Boolean,
     ) : Link {
         override fun networkAvailable() = network.available.value
 
         override fun waitingForUser() = prompts.pending.value != null
 
         // Kept out of the tunnel: unprotected sockets would go through it whenever a tun is up.
-        override suspend fun latencies(profiles: List<Profile>) = ServerTimer({ fd -> tun.protect(fd) || !tun.hasTun }, tun::resolve).time(profiles)
+        override suspend fun latencies(profiles: List<Profile>): List<Duration?> {
+            val eligible = if (requireRelay) profiles.filter { it.usesRelay } else profiles
+            val timer = ServerTimer({ fd -> tun.protect(fd) || !tun.hasTun }, tun::resolve)
+            val times = eligible.map { it.id }.zip(timer.time(eligible)).toMap()
+            return profiles.map { times[it.id] }
+        }
 
         override suspend fun awaitNetwork() {
             network.available.first { it }
         }
 
         override suspend fun connect(profile: Profile, check: HealthCheck): Result<Unit> {
+            if (requireRelay && !profile.usesRelay) {
+                return Result.failure(IllegalStateException("Recovery requires a WebSocket relay"))
+            }
+            if (requireRelay && tun.hasTun) holdUntilConnected = true
             stopEngine()
             // The old tun has no engine behind it any more. Either way, the next engine resolves
             // and reaches its server outside the tunnel.
@@ -267,31 +285,57 @@ internal class DefaultConnectionManager @Inject constructor(
             }
             val engine = engines[profile.protocol] ?: return Result.failure(IllegalStateException("No engine for ${profile.protocol.label()}"))
             this@DefaultConnectionManager.engine = engine
-            engine.start(profile, ProfileTun(tun, profile.network, policy)).onFailure {
-                stopEngine()
-                return Result.failure(it)
-            }
+            if (profile.usesRelay) requireRelay = true
             return try {
+                engine.start(profile, ProfileTun(tun, profile.network, policy)).onFailure {
+                    stopEngine()
+                    return Result.failure(it)
+                }
                 // Probes sent before the new routes are in place may go out over Wi-Fi or mobile data.
-                check(tun.awaitRoutes()) { "Android did not confirm the VPN routes" }
-                health.verify(engine, check)
+                check(!profile.usesRelay || engine.transportLoss != null) { "Missing WebSocket loss monitor" }
+                engine.untilTransportLoss({ error(it) }) {
+                    check(tun.awaitRoutes()) { "Android did not confirm the VPN routes" }
+                    health.verify(engine, check)
+                    if (profile.usesRelay) {
+                        check(tun.awaitDataPath()) { "No return traffic through the VPN tunnel" }
+                        (engine.state.value as? EngineState.Failed)?.let { error(it.reason) }
+                    }
+                }
                 holdUntilConnected = false
                 Result.success(Unit)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Result.failure(e)
+            } finally {
+                if (profile.usesRelay && holdUntilConnected) {
+                    // A failed or timed-out replacement must not carry packets during backoff.
+                    if (!tun.hold()) tun.block(blockingConfig(profile.network, policy))
+                    stopEngine()
+                }
             }
         }
 
-        override suspend fun monitor(profile: Profile, check: HealthCheck): String =
-            health.watch(
-                engine ?: return "The tunnel stopped",
-                check,
-                every = failover.checkIntervalSec.coerceAtLeast(MIN_CHECK_INTERVAL_SEC).seconds,
-                failuresAllowed = failover.failuresBeforeLost.coerceAtLeast(1),
-                failed = { log.record(ConnectionEvent.Kind.HEALTH_CHECK_FAILED, profile.name, null, it) },
-            )
+        override suspend fun monitor(profile: Profile, check: HealthCheck): String {
+            val active = engine ?: return "The tunnel stopped"
+            val reason = active.untilTransportLoss({ it }) {
+                health.watch(
+                    active, check,
+                    every = failover.checkIntervalSec.coerceAtLeast(MIN_CHECK_INTERVAL_SEC).seconds,
+                    failuresAllowed = failover.failuresBeforeLost.coerceAtLeast(1),
+                    failed = { log.record(ConnectionEvent.Kind.HEALTH_CHECK_FAILED, profile.name, null, it) },
+                )
+            }
+            if (profile.usesRelay) {
+                holdUntilConnected = true
+                val previous = _state.value as? TunnelState.Connected
+                _state.value = TunnelState.Connecting(profile.id, 0, previous?.groupId, reason, reconnecting = true)
+                // Keep the VPN routes even if the network is down and the controller has to wait.
+                if (!tun.hold()) tun.block(blockingConfig(profile.network, policy))
+                stopEngine()
+            }
+            return reason
+        }
     }
 }
 

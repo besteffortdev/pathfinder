@@ -83,6 +83,18 @@ class TransportTest {
     }
 
     @Test
+    fun `a relayed OpenVPN process only receives its local endpoint`() {
+        val local = "remote 127.0.0.1 40000"
+        val source = "$local\n--remote other.example 443\nfloat\nconfig external.ovpn\nsocks-proxy proxy.example 1080"
+        assertFalse(TransportEndpoints.isLocalOpenVpnRelay(source))
+        assertFalse(TransportEndpoints.isLocalOpenVpnRelay("$local\nremote other.example 1194"))
+        assertFalse(TransportEndpoints.isLocalOpenVpnRelay("$local\n<connection>\nremote other 1194\n</connection>"))
+        val rewritten = TransportEndpoints.openVpnThroughRelay(source, 40000, Mode.TCP)
+        assertTrue(TransportEndpoints.isLocalOpenVpnRelay(rewritten))
+        assertFalse("other.example" in rewritten || "proxy.example" in rewritten || "external.ovpn" in rewritten)
+    }
+
+    @Test
     fun `openvpn connection blocks are dropped`() {
         val config = "client\n<connection>\nremote a 1\nhttp-proxy p 8080\n</connection>\n<ca>\nX\n</ca>\n"
         val out = TransportEndpoints.openVpnThroughRelay(config, 5, Mode.UDP)
@@ -108,6 +120,10 @@ class TransportTest {
     @Test
     fun `problems`() {
         assertNull(transportProblem(ws, wg))
+        // The provisioning format preserves an explicit mode. The engine checks it before dialing.
+        assertNull(transportProblem(ws.copy(mode = Transport.WebSocket.Mode.TCP), wg))
+        assertNull(transportProblem(ws.copy(mode = Transport.WebSocket.Mode.TCP), ike))
+        assertNull(transportProblem(ws.copy(mode = Transport.WebSocket.Mode.TCP), ProtocolSettings.OpenVpn(ovpn)))
         assertNotNull(transportProblem(ws.copy(url = "https://x"), wg))
         assertNotNull(transportProblem(ws.copy(url = "wss://"), wg))
         assertNotNull(transportProblem(ws.copy(url = "wss://x/p?q=1"), wg))

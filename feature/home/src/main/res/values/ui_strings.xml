@@ -72,6 +72,7 @@
     <string name="home_delete">Delete</string>
     <string name="home_disconnected">Disconnected</string>
     <string name="home_connecting_to">Connecting to %1$s…</string>
+    <string name="home_reconnecting_to">Reconnecting to %1$s…</string>
     <string name="home_connected_to">Connected to %1$s</string>
     <string name="home_switching_to">Switching to %1$s…</string>
     <string name="home_traffic_blocked_by_the_kill_switch">Traffic blocked by the kill switch</string>

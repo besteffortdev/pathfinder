@@ -26,6 +26,7 @@ internal fun TunConfig.merge(network: NetworkOptions, policy: TunnelPolicy = Tun
     val packages = if (policy.splitAppMode != null) policy.splitPackages else split.packages
     val lan = if (policy.allowLan || split.allowLan) RouteCalculator.LAN else emptyList()
     return copy(
+        verifyDataPath = network.transport != null && !sinkDns,
         dnsServers = network.dnsServers.ifEmpty { dnsServers },
         searchDomains = network.searchDomains.ifEmpty { searchDomains },
         mtu = network.mtu ?: mtu,

@@ -87,6 +87,8 @@ class GoRelayFactory @Inject constructor(
     ) : Relay {
         override val localPort = bridge.localPort()
 
+        override fun requireStableSession(onLoss: () -> Unit) = bridge.requireStableSession { onLoss() }
+
         override fun stats(): RelayStats {
             val values = Json.parseToJsonElement(bridge.stats()).jsonObject
             fun value(key: String) = values[key]?.jsonPrimitive?.long ?: 0

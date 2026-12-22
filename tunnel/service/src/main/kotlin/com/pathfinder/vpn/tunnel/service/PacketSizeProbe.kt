@@ -21,6 +21,27 @@ internal class PacketSizeProbe(private val target: InetAddress) {
     private val headers = if (v6) 48 else 28
     private var sequence = 0
 
+    /** Send a small request through the current VPN. The packet pipeline observes the reply. */
+    fun sendEcho() {
+        val fd = try {
+            Os.socket(if (v6) OsConstants.AF_INET6 else OsConstants.AF_INET, OsConstants.SOCK_DGRAM, if (v6) OsConstants.IPPROTO_ICMPV6 else OsConstants.IPPROTO_ICMP)
+        } catch (_: ErrnoException) {
+            return
+        }
+        try {
+            val request = byteArrayOf(if (v6) 128.toByte() else 8, 0, 0, 0, 0, 0, 0, 1)
+            Os.sendto(fd, request, 0, request.size, 0, target, 0)
+        } catch (_: ErrnoException) {
+            // Network change or ping blocked. Only a real inbound packet can pass the check.
+        } catch (_: java.net.SocketException) {
+        } finally {
+            try {
+                Os.close(fd)
+            } catch (_: ErrnoException) {
+            }
+        }
+    }
+
     /** See [PacketSizeSearch.find]; null also when no ping socket can be opened. */
     fun run(top: Int): Int? {
         val fd = try {

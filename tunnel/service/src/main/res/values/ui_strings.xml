@@ -5,6 +5,7 @@
     <string name="service_disconnect">Disconnect</string>
     <string name="service_disconnected">Disconnected</string>
     <string name="service_connecting">Connecting…</string>
+    <string name="service_reconnecting">Reconnecting…</string>
     <string name="service_connected">Connected</string>
     <string name="service_failing_over">Failing over…</string>
     <string name="service_blocked">Traffic blocked by kill switch</string>

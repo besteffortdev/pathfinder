@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.pathfinder.vpn.core.designsystem.PathfinderSwitch
 import com.pathfinder.vpn.core.designsystem.SecureDialogProperties
 import com.pathfinder.vpn.core.model.Profile
+import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.Transport
 import com.pathfinder.vpn.core.model.TransportEndpoints
 import com.pathfinder.vpn.core.model.transportProblem
@@ -118,10 +119,10 @@ internal fun RelayDialog(
                     placeholder = defaultTarget, help = stringResource(R.string.home_relay_target_help), enabled = editable,
                 )
                 Text(stringResource(R.string.home_relay_carries), style = MaterialTheme.typography.labelLarge)
-                listOf(
+                listOfNotNull(
                     Transport.WebSocket.Mode.AUTO to stringResource(R.string.home_relay_mode_auto),
                     Transport.WebSocket.Mode.UDP to "UDP",
-                    Transport.WebSocket.Mode.TCP to "TCP",
+                    (Transport.WebSocket.Mode.TCP to "TCP").takeIf { profile.protocol == Protocol.OPENVPN || mode == Transport.WebSocket.Mode.TCP },
                 ).forEach { (option, label) ->
                     Row(
                         Modifier.fillMaxWidth()

@@ -15,6 +15,7 @@ import com.pathfinder.vpn.core.model.Profile
 import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.ProtocolSettings
 import com.pathfinder.vpn.core.model.SecretRef
+import com.pathfinder.vpn.core.model.TransportEndpoints
 import com.pathfinder.vpn.core.secrets.SecretStore
 import com.pathfinder.vpn.tunnel.api.EngineState
 import com.pathfinder.vpn.tunnel.api.EngineStats
@@ -76,6 +77,11 @@ internal class OpenVpnEngine @Inject constructor(
         _state.value = EngineState.Connecting
         return try {
             val settings = profile.settings as? ProtocolSettings.OpenVpn ?: error("Not an OpenVPN profile")
+            if (profile.network.transport != null) {
+                check(TransportEndpoints.isLocalOpenVpnRelay(settings.ovpnConfig)) {
+                    "OpenVPN requires a single local WebSocket relay"
+                }
+            }
             val next = prepare(profile, settings, tun)
             synchronized(this) { run = next }
             val config = next.connect()
@@ -108,7 +114,7 @@ internal class OpenVpnEngine @Inject constructor(
         val keyMaterial = settings.keyMaterialRef?.let { secret(it, "key material") }
         val keyPassword = settings.keyPasswordRef?.let { secret(it, "key passphrase") }
         val credentials = username?.let { Credentials(it, password.orEmpty()) }
-        return Run(profile.name, settings.ovpnConfig, keyMaterial, credentials, keyPassword, credential, tun)
+        return Run(profile.name, settings.ovpnConfig, keyMaterial, credentials, keyPassword, credential, tun, profile.network.transport != null)
     }
 
     private suspend fun secret(ref: SecretRef, what: String): String =
@@ -127,6 +133,7 @@ internal class OpenVpnEngine @Inject constructor(
         keyPassword: String?,
         private val credential: ClientCredential?,
         private val tun: TunFdProvider,
+        private val relayed: Boolean,
     ) : ManagementHost {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val connected = CompletableDeferred<TunConfig>()
@@ -261,6 +268,13 @@ internal class OpenVpnEngine @Inject constructor(
                     if (!connected.complete(event.config)) report(this, EngineState.Connected(event.config))
                 }
                 is ManagementSession.Event.Reconnecting -> {
+                    // A process-level retry can replace the VPN session beneath a healthy
+                    // WebSocket. Let the controller verify the new data path as well.
+                    if (relayed && up) {
+                        finish("OpenVPN is reconnecting through the WebSocket relay")
+                        send("signal SIGTERM")
+                        return
+                    }
                     if (up) aliveAt = Instant.now()
                     up = false
                     dataCipher = null

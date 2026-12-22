@@ -56,7 +56,7 @@ internal fun widgetState(
     }
     val (status, label) = when (tunnel) {
         TunnelState.Disconnected -> WidgetStatus.OFF to appString(R.string.wgt_off)
-        is TunnelState.Connecting -> WidgetStatus.CONNECTING to appString(R.string.wgt_connecting)
+        is TunnelState.Connecting -> WidgetStatus.CONNECTING to appString(if (tunnel.reconnecting) R.string.wgt_reconnecting else R.string.wgt_connecting)
         is TunnelState.Connected -> WidgetStatus.CONNECTED to appString(R.string.wgt_connected)
         is TunnelState.FailingOver -> WidgetStatus.FAILING_OVER to appString(R.string.wgt_failing_over)
         is TunnelState.Blocking -> WidgetStatus.BLOCKED to appString(R.string.wgt_blocked)

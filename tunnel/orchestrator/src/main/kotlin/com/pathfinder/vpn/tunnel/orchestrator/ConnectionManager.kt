@@ -40,6 +40,9 @@ interface HostTun : TunFdProvider {
     /** Waits until Android reports the new tun's routes (false on timeout), so a health check can't pass over the open network. */
     suspend fun awaitRoutes(): Boolean = true
 
+    /** Require a real packet back from this attempt's VPN engine, never a relay ping. */
+    suspend fun awaitDataPath(): Boolean = false
+
     /** Closes the tun, so traffic flows outside the VPN again. */
     fun release()
 

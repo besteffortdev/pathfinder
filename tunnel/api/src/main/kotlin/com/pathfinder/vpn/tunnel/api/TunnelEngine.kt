@@ -5,11 +5,18 @@ import com.pathfinder.vpn.core.model.Profile
 import com.pathfinder.vpn.core.model.Protocol
 import java.net.InetAddress
 import java.time.Instant
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.selects.select
 
 interface TunnelEngine {
     val protocol: Protocol
     val state: StateFlow<EngineState>
+
+    /** Completed once if this attempt's transport breaks, even during negotiation. */
+    val transportLoss: Deferred<String>? get() = null
 
     /** Must stay cancellable: never swallow CancellationException into the Result. */
     suspend fun start(profile: Profile, tun: TunFdProvider): Result<Unit>
@@ -20,6 +27,23 @@ interface TunnelEngine {
 
     /** Most recently observed algorithm names for this session, if the engine reports them. */
     suspend fun algorithms(): List<String> = emptyList()
+}
+
+/** Race the current attempt only. A late callback from an old relay cannot cancel its successor. */
+suspend fun <T> TunnelEngine.untilTransportLoss(onLoss: (String) -> T, action: suspend () -> T): T {
+    val loss = transportLoss ?: return action()
+    if (loss.isCompleted) return onLoss(loss.await())
+    return coroutineScope {
+        val work = async { action() }
+        try {
+            select {
+                loss.onAwait { onLoss(it) }
+                work.onAwait { if (loss.isCompleted) onLoss(loss.await()) else it }
+            }
+        } finally {
+            work.cancel()
+        }
+    }
 }
 
 sealed interface EngineState {
@@ -62,6 +86,8 @@ data class TunConfig(
      * service can't put the packet filter's socket in between: no firewall or ad blocking.
      */
     val requiresTun: Boolean = false,
+    /** Observe decrypted return traffic before reporting a relayed VPN session connected. */
+    val verifyDataPath: Boolean = false,
 ) {
     /** Replaces the DNS servers with sink addresses routed into this tun, one per routed family. */
     fun withSinkDns(): TunConfig {

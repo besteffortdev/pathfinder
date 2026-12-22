@@ -27,6 +27,7 @@ git -C third_party/ics-openvpn submodule update --init --depth 1 \
 
 ```sh
 ./gradlew :core:model:test :config:parsers:test :config:format:test testDebugUnitTest assembleDebug
+./gradlew :tunnel:golib:testWsbridge
 ./gradlew lintDebug
 ```
 

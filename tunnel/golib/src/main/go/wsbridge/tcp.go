@@ -24,7 +24,7 @@ func (b *Bridge) runTCP(l net.Listener) {
 			return
 		}
 		src := c.RemoteAddr().(*net.TCPAddr).AddrPort()
-		if !b.guard.allow(true, src, int(b.tcpActive.Load())) {
+		if b.ctx.Err() != nil || !b.guard.allow(true, src, int(b.tcpActive.Load())) {
 			c.Close()
 			continue
 		}
@@ -56,6 +56,11 @@ func (b *Bridge) relayTCP(local net.Conn) {
 	go func() { errs <- copyCounting(local, remote, &b.rxBytes, &received) }()
 	go func() { errs <- keepAlive(ctx, conn, b.dialer.ping, &received, &b.pings) }()
 	err = <-errs
+	// A clean EOF also ends OpenVPN's stream. An explicit bridge shutdown
+	// cancels the parent context and must not schedule another session.
+	if err == nil && b.loss.Load() != nil {
+		err = io.EOF
+	}
 	if err != nil && b.ctx.Err() == nil {
 		b.failed(fmt.Errorf("WebSocket to %s closed: %v", b.dialer.target, err))
 	}

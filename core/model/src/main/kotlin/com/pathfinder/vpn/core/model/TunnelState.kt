@@ -26,7 +26,7 @@ sealed interface TunnelState {
     data object Disconnected : TunnelState
 
     /** [lastError] is why the previous attempt failed, while retries go on. */
-    data class Connecting(val profileId: String, val attempt: Int, val groupId: String?, val lastError: String? = null) : TunnelState
+    data class Connecting(val profileId: String, val attempt: Int, val groupId: String?, val lastError: String? = null, val reconnecting: Boolean = false) : TunnelState
     data class Connected(val profileId: String, val since: Instant, val groupId: String?) : TunnelState
     data class FailingOver(val fromProfileId: String, val toProfileId: String, val reason: String) : TunnelState
     data class Blocking(val reason: String) : TunnelState        // kill switch engaged, no tunnel

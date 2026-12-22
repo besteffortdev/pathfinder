@@ -31,6 +31,11 @@ class PacketPipeline(
     @Volatile private var running = true
     private val threads = mutableListOf<Thread>()
     private val malformed = AtomicInteger()
+
+    // Per pipeline (hence per tun). Local DNS replies and WebSocket control frames never count.
+    @Volatile private var sent = false
+    @Volatile var returnedTraffic = false
+        private set
     private val resolver: ExecutorService? = doh?.let {
         ThreadPoolExecutor(1, DOH_THREADS, 30, TimeUnit.SECONDS, LinkedBlockingQueue(DOH_QUEUE), ThreadPoolExecutor.DiscardPolicy())
     }
@@ -122,7 +127,11 @@ class PacketPipeline(
             Verdict.Forward -> {
                 val limit = mtuLimit
                 if (limit > 0) MssClamp.clamp(buf, n, limit)
-                if (outbound) send(ours, buf, n) else send(tun.fileDescriptor, buf, n)
+                if (outbound) {
+                    if (send(ours, buf, n) && !sent) sent = true
+                } else {
+                    if (send(tun.fileDescriptor, buf, n) && sent && !returnedTraffic) returnedTraffic = true
+                }
             }
             Verdict.Drop -> Unit
             is Verdict.Reply -> send(tun.fileDescriptor, verdict.packet, verdict.packet.size)
@@ -143,11 +152,13 @@ class PacketPipeline(
     }
 
     /** Never blocks the loop: a full engine queue or a closed engine end drops the packet. */
-    private fun send(to: FileDescriptor, data: ByteArray, length: Int) {
-        try {
-            Os.write(to, data, 0, if (length < 0) data.size else length)
+    private fun send(to: FileDescriptor, data: ByteArray, length: Int): Boolean {
+        val size = if (length < 0) data.size else length
+        return try {
+            Os.write(to, data, 0, size) == size
         } catch (_: ErrnoException) {
             // EAGAIN (queue full), ECONNREFUSED (engine gone), EIO (tun closing)
+            false
         }
     }
 

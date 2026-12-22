@@ -612,7 +612,7 @@ private fun ConfirmDelete(name: String, text: String, onConfirm: () -> Unit, onD
 
 private fun HomeUiState.headline(): String = when (val t = tunnel) {
     TunnelState.Disconnected -> appString(R.string.home_disconnected)
-    is TunnelState.Connecting -> appString(R.string.home_connecting_to, name(t.profileId))
+    is TunnelState.Connecting -> appString(if (t.reconnecting) R.string.home_reconnecting_to else R.string.home_connecting_to, name(t.profileId))
     is TunnelState.Connected -> appString(R.string.home_connected_to, name(t.profileId))
     is TunnelState.FailingOver -> appString(R.string.home_switching_to, name(t.toProfileId))
     is TunnelState.Blocking -> appString(R.string.home_traffic_blocked_by_the_kill_switch)

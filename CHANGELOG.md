@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.24.1 (2026-12-22)
+
+### Fixed
+- After a WebSocket relay drops, Pathfinder starts a fresh IKEv2/IPsec, OpenVPN or WireGuard
+  session. Home, the status notification and the widget show **Reconnecting** during recovery.
+- Pathfinder waits for traffic to return through the VPN before showing **Connected**. A relay
+  that responds to WebSocket pings can no longer make a stalled tunnel appear to have recovered.
+- Pathfinder keeps VPN routes in place during recovery and skips direct profiles when retrying,
+  failing over or switching back to a preferred server.
+
+### Changed
+- OpenVPN supports TCP and UDP relay modes. For WireGuard and IKEv2, choose **Auto** or **UDP**.
+  Existing profiles that force TCP still import and show an explanation when you try to connect.
+- If an idle tunnel has no routed DNS server or blocks ping, configure a health check for a
+  reachable service inside the VPN so Pathfinder can verify the connection.
+
 ## 1.24.0 (2026-12-16)
 
 ### Added

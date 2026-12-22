@@ -29,6 +29,7 @@ type fakeServer struct {
 	accepted atomic.Int32
 	claims   atomic.Pointer[map[string]any]
 	dropNext atomic.Bool
+	tcpConn  atomic.Pointer[websocket.Conn]
 }
 
 func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +69,7 @@ func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if _, udp := claims["p"].(map[string]any)["Udp"]; udp {
 		for {
 			typ, p, err := conn.Read(ctx)
-			if err != nil {
+			if err != nil || s.dropNext.Swap(false) {
 				return
 			}
 			if err := conn.Write(ctx, typ, append([]byte("echo:"), p...)); err != nil {
@@ -76,6 +77,7 @@ func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	s.tcpConn.Store(conn)
 	nc := websocket.NetConn(ctx, conn, websocket.MessageBinary)
 	io.Copy(nc, nc)
 }
@@ -217,6 +219,74 @@ func TestUntrustedCertificateFails(t *testing.T) {
 	_, srv := startFake(t, true)
 	if _, err := startJSON(map[string]any{"url": wsURL(srv, "/secret"), "target": "h:1", "mode": "udp"}); err == nil {
 		t.Fatal("self-signed certificate accepted")
+	}
+}
+
+type lossSignal chan struct{}
+
+func (s lossSignal) Lost() { close(s) }
+
+func TestStableTCPRequiresNewSessionAfterClose(t *testing.T) {
+	fake, srv := startFake(t, false)
+	b := mustStart(t, map[string]any{"url": wsURL(srv, "/secret"), "target": "h:1194", "mode": "tcp"})
+	lost := make(lossSignal)
+	if !b.RequireStableSession(lost) || b.RequireStableSession(make(lossSignal)) {
+		t.Fatal("expected exactly one loss listener")
+	}
+	c, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", b.LocalPort()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err := c.Write([]byte("before")); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 6)
+	if _, err := io.ReadFull(c, buf); err != nil || string(buf) != "before" {
+		t.Fatalf("echo %q: %v", buf, err)
+	}
+	fake.tcpConn.Load().Close(websocket.StatusNormalClosure, "restart")
+	select {
+	case <-lost:
+	case <-time.After(5 * time.Second):
+		t.Fatal("missing TCP loss notification")
+	}
+	if b.LastError() == "" || b.ctx.Err() == nil {
+		t.Fatal("TCP session survived a remote close")
+	}
+}
+
+func TestStableUDPRequiresNewSessionAfterDrop(t *testing.T) {
+	fake, srv := startFake(t, false)
+	b := mustStart(t, map[string]any{"url": wsURL(srv, "/secret"), "target": "h:4500", "mode": "udp"})
+	lost := make(lossSignal)
+	if !b.RequireStableSession(lost) {
+		t.Fatal("could not pin relay")
+	}
+	c, err := net.DialUDP("udp", nil, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(b.LocalPort())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if got := exchange(t, c, "before"); got != "echo:before" {
+		t.Fatal(got)
+	}
+	fake.dropNext.Store(true)
+	if _, err := c.Write([]byte("ike")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-lost:
+	case <-time.After(5 * time.Second):
+		t.Fatal("missing loss notification")
+	}
+	// Simulate the normal redial delay having elapsed.
+	b.udp.mu.Lock()
+	b.udp.retryAt = time.Time{}
+	b.udp.mu.Unlock()
+	if b.LastError() == "" || b.udp.flow(c.LocalAddr().(*net.UDPAddr).AddrPort()) != nil {
+		t.Fatal("lost relay allowed a new mapping")
 	}
 }
 

@@ -131,8 +131,14 @@ object TransportEndpoints {
 
     internal data class Remote(val host: String, val port: Int, val tcp: Boolean)
 
-    /** The first remote of a .ovpn: `remote host [port] [proto]`, global or in the first <connection>. */
-    internal fun openVpnRemote(config: String): Remote? {
+    private val disallowedRelayOptions = setOf("config", "float", "http-proxy", "socks-proxy", "remote-random-hostname")
+
+    /** The native client must only receive the relay's single local endpoint. */
+    fun isLocalOpenVpnRelay(config: String): Boolean =
+        openVpnRemote(config, relayOnly = true)?.host == LOOPBACK
+
+    /** The first remote of a .ovpn, global or in the first connection block. */
+    internal fun openVpnRemote(config: String, relayOnly: Boolean = false): Remote? {
         var globalPort: Int? = null
         var globalProto: String? = null
         var first: Triple<String, Int?, String?>? = null
@@ -145,7 +151,10 @@ object TransportEndpoints {
             val opening = Regex("^<([A-Za-z0-9-]+)>$").find(line)?.groupValues?.get(1)
             if (block == null && opening != null) {
                 block = opening
-                if (opening == "connection") inFirstConnection = connections++ == 0
+                if (opening == "connection") {
+                    if (relayOnly) return null
+                    inFirstConnection = connections++ == 0
+                }
                 continue
             }
             if (block != null && line == "</$block>") {
@@ -155,6 +164,8 @@ object TransportEndpoints {
             }
             if (block != null && block != "connection") continue
             val words = words(line) ?: continue
+            if (relayOnly && words[0] in disallowedRelayOptions) return null
+            if (relayOnly && words[0] == "remote" && first != null) return null
             when (words[0]) {
                 "remote" -> if (words.size >= 2 && (block == null || inFirstConnection)) {
                     if (first == null) first = Triple(words[1], words.getOrNull(2)?.toIntOrNull(), words.getOrNull(3))
@@ -170,9 +181,9 @@ object TransportEndpoints {
 
     /** The .ovpn with its remotes, connection blocks and proxies replaced by the relay; inline blocks are kept. */
     internal fun openVpnThroughRelay(config: String, port: Int, mode: Mode): String {
-        val dropped = setOf(
-            "remote", "remote-random", "remote-random-hostname", "proto", "port", "rport", "lport", "bind",
-            "http-proxy", "http-proxy-option", "http-proxy-user-pass", "socks-proxy", "socks-proxy-retry",
+        val dropped = disallowedRelayOptions + setOf(
+            "remote", "remote-random", "proto", "port", "rport", "lport", "bind",
+            "http-proxy-option", "http-proxy-user-pass", "socks-proxy-retry",
         ) + if (mode == Mode.TCP) setOf("explicit-exit-notify") else emptySet() // UDP only
         val out = StringBuilder()
         var block: String? = null
@@ -218,6 +229,8 @@ object TransportEndpoints {
 
     private fun words(line: String): List<String>? {
         if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) return null
-        return line.split(Regex("\\s+")).takeIf { it.isNotEmpty() && it[0].isNotEmpty() }
+        val parts = line.removePrefix("\uFEFF").trimStart().split(Regex("\\s+"))
+        val directive = parts[0].trim('"', '\'').removePrefix("--")
+        return if (directive == parts[0]) parts else listOf(directive) + parts.drop(1)
     }
 }

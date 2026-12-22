@@ -181,6 +181,27 @@ class AppVpnService : VpnService(), HostTun {
         stopSelf()
     }
 
+    private var verificationHosts = emptyList<InetAddress>() // guarded by this
+
+    override suspend fun awaitDataPath(): Boolean {
+        val (packets, hosts) = synchronized(this) { (pipeline ?: return false) to verificationHosts }
+        // Only decrypted traffic on this tun counts. Try the routed DNS servers to elicit
+        // traffic on a quiet device. A tunnel that filters ICMP can still pass on normal traffic.
+        return withTimeoutOrNull(6_000L) {
+            var attempt = 0
+            while (!packets.returnedTraffic) {
+                if (synchronized(this@AppVpnService) { pipeline !== packets }) return@withTimeoutOrNull false
+                if (hosts.isNotEmpty() && attempt % 10 == 0) {
+                    val host = hosts[(attempt / 10) % hosts.size]
+                    withContext(Dispatchers.IO) { PacketSizeProbe(host).sendEcho() }
+                }
+                delay(100)
+                attempt++
+            }
+            synchronized(this@AppVpnService) { pipeline === packets }
+        } == true
+    }
+
     /** Called on the engine's thread with [config] already merged with the profile and the managed policy. */
     override fun establish(config: TunConfig): ParcelFileDescriptor = open(config, filtered = true)
 
@@ -232,7 +253,7 @@ class AppVpnService : VpnService(), HostTun {
             }
             // The packet size check needs the pipeline too (its MSS clamp), even with nothing to filter.
             val adjust = settings.adjustPacketSize && !requested.requiresTun && !requested.sinkDns
-            if (!filter.usesPacketFilter && !adjust) return fd
+            if (!filter.usesPacketFilter && !adjust && !requested.verifyDataPath) return fd
             if (requested.requiresTun) {
                 Log.w(TAG, "${config.sessionName}: this engine needs the tun itself; firewall and ad blocking are off for this connection")
                 return fd
@@ -242,6 +263,9 @@ class AppVpnService : VpnService(), HostTun {
                 PacketFilter(compile(filter, blocklists.domains.value), ConnectivityUidResolver(this)),
                 filter.dohUrl?.let(::DohClient),
             )
+            verificationHosts = if (requested.verifyDataPath) {
+                pingTargets(dns + config.dnsServers, config.routes, config.excludedRoutes)
+            } else emptyList()
             pipeline = packets
             packets.start()
             if (filter.usesPacketFilter) {
@@ -511,7 +535,7 @@ internal fun Context.openAppIntent(): Intent = packageManager.getLaunchIntentFor
 
 internal fun TunnelState.label(context: Context): String = when (this) {
     TunnelState.Disconnected -> context.getString(R.string.service_disconnected)
-    is TunnelState.Connecting -> context.getString(R.string.service_connecting)
+    is TunnelState.Connecting -> context.getString(if (reconnecting) R.string.service_reconnecting else R.string.service_connecting)
     is TunnelState.Connected -> context.getString(R.string.service_connected)
     is TunnelState.FailingOver -> context.getString(R.string.service_failing_over)
     is TunnelState.Blocking -> context.getString(R.string.service_blocked)

@@ -94,6 +94,29 @@ type Bridge struct {
 	pings       atomic.Uint64 // keepalive pings we sent
 	serverPings atomic.Uint64
 	lastError   atomic.Pointer[string]
+	loss        atomic.Pointer[LossListener]
+}
+
+// LossListener tells the owner to negotiate a fresh VPN session.
+type LossListener interface {
+	Lost()
+}
+
+// RequireStableSession is called before the VPN starts. A failed WebSocket
+// invalidates this bridge, even if a replacement stream would open successfully.
+func (b *Bridge) RequireStableSession(listener LossListener) bool {
+	if r := b.udp; r != nil {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.closed || len(r.flows) != 0 {
+			return false
+		}
+	}
+	if listener == nil || b.ctx.Err() != nil || b.tcpActive.Load() != 0 ||
+		b.connects.Load() != 0 || b.failures.Load() != 0 || !b.loss.CompareAndSwap(nil, &listener) {
+		return false
+	}
+	return b.ctx.Err() == nil && b.failures.Load() == 0
 }
 
 // Start checks that the server accepts a WebSocket for the target, then relays on a random 127.0.0.1 port (nil certs/owners: none/anyone).
@@ -189,6 +212,15 @@ func (b *Bridge) failed(err error) {
 	b.failures.Add(1)
 	msg := err.Error()
 	b.lastError.Store(&msg)
+	if listener := b.loss.Swap(nil); listener != nil {
+		// Quiesce the old mapping before notifying Android. Close and join
+		// the workers on the owner's thread, never from the failing worker.
+		b.cancel()
+		if b.tcp != nil {
+			b.tcp.Close()
+		}
+		(*listener).Lost()
+	}
 	b.log.Log(logWarn, msg)
 }
 

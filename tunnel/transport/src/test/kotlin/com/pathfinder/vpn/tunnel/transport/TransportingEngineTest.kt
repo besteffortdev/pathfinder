@@ -50,6 +50,8 @@ class TransportingEngineTest {
         val opened = mutableListOf<Opened>()
         var closed = 0
         var error = ""
+        var onLoss: (() -> Unit)? = null
+        var canMonitor = true
         override suspend fun webSocket(
             transport: Transport.WebSocket,
             target: String,
@@ -65,6 +67,10 @@ class TransportingEngineTest {
                 override val mode = mode
                 override val server = "wss://relay.example.com"
                 override val target = target
+                override fun requireStableSession(onLoss: () -> Unit): Boolean {
+                    this@FakeRelays.onLoss = onLoss
+                    return canMonitor
+                }
                 override fun stats() = RelayStats(0, 0, 1, 0)
                 override fun lastError() = error
                 override fun close() { closed++ }
@@ -122,11 +128,87 @@ class TransportingEngineTest {
         val started = engine.started!!
         assertEquals("127.0.0.1:40001", (started.settings as ProtocolSettings.WireGuard).peers.single().endpoint)
         assertEquals(ws, started.network.transport)
+        val lost = requireNotNull(relays.onLoss)
+        lost()
+        assertTrue(wrapped.transportLoss!!.isCompleted)
         assertEquals(40001, status.active.value?.localPort)
         wrapped.stop()
         assertEquals(1, engine.stopped)
         assertEquals(1, relays.closed)
         assertNull(status.active.value)
+    }
+
+    @Test
+    fun `OpenVPN over TCP and UDP retires a dropped relay and starts on a new local port`() = runTest {
+        for (proto in listOf("tcp-client", "udp")) {
+            val engine = FakeEngine()
+            val relays = FakeRelays()
+            val wrapped = wrap(engine, relays)
+            val profile = profile(ws).copy(
+                protocol = Protocol.OPENVPN,
+                settings = ProtocolSettings.OpenVpn("proto $proto\nremote primary.example 1194\nremote backup.example 443"),
+            )
+            assertTrue(wrapped.start(profile, tun).isSuccess)
+            assertEquals(if (proto == "udp") TransportEndpoints.Mode.UDP else TransportEndpoints.Mode.TCP, relays.opened.single().mode)
+            val old = requireNotNull(relays.onLoss)
+            old()
+            assertTrue(wrapped.transportLoss!!.isCompleted)
+            wrapped.stop()
+            assertTrue(wrapped.start(profile, tun).isSuccess)
+            val config = (engine.started!!.settings as ProtocolSettings.OpenVpn).ovpnConfig
+            assertTrue("remote 127.0.0.1 40002" in config)
+            assertFalse(".example" in config)
+            old()
+            assertFalse(wrapped.transportLoss!!.isCompleted)
+            wrapped.stop()
+        }
+    }
+
+    @Test
+    fun `forcing TCP for a UDP-only engine fails before dialing and never falls back`() = runTest {
+        val engine = FakeEngine()
+        val relays = FakeRelays()
+        val wrapped = wrap(engine, relays)
+        val forced = profile(ws.copy(mode = Transport.WebSocket.Mode.TCP))
+        val result = wrapped.start(forced, tun)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("needs UDP"))
+        assertNull(engine.started)
+        assertTrue(relays.opened.isEmpty())
+    }
+
+    @Test
+    fun `an unmonitored relay never starts the VPN engine`() = runTest {
+        val engine = FakeEngine()
+        val relays = FakeRelays().apply { canMonitor = false }
+        assertTrue(wrap(engine, relays).start(profile(ws), tun).isFailure)
+        assertEquals(1, relays.closed)
+        assertNull(status.active.value)
+        assertNull(engine.started)
+    }
+
+    @Test
+    fun `IPsec pins each session to a new relay and ignores a stale loss callback`() = runTest {
+        val engine = FakeEngine()
+        val relays = FakeRelays()
+        val wrapped = wrap(engine, relays)
+        val ike = profile(ws).copy(
+            protocol = Protocol.IKEV2,
+            settings = ProtocolSettings.Ikev2("vpn.example.com", auth = ProtocolSettings.Ikev2.Auth.Psk(SecretRef("k"))),
+        )
+        assertTrue(wrapped.start(ike, tun).isSuccess)
+        val first = requireNotNull(relays.onLoss)
+        first()
+        assertTrue(wrapped.transportLoss!!.isCompleted)
+        wrapped.stop()
+        assertTrue(wrapped.start(ike, tun).isSuccess)
+        first()
+        assertFalse(wrapped.transportLoss!!.isCompleted)
+        val next = engine.started!!.settings as ProtocolSettings.Ikev2
+        assertEquals("127.0.0.1", next.server)
+        assertEquals(40002, next.port)
+        assertFalse(next.mobike)
+        assertEquals("vpn.example.com:4500", relays.opened.last().target)
+        wrapped.stop()
     }
 
     @Test
