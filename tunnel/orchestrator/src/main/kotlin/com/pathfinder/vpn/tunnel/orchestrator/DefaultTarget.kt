@@ -24,10 +24,12 @@ internal fun TunConfig.merge(network: NetworkOptions, policy: TunnelPolicy = Tun
     val split = network.splitTunnel
     val appMode = policy.splitAppMode ?: split.appMode
     val packages = if (policy.splitAppMode != null) policy.splitPackages else split.packages
-    val lan = if (policy.allowLan || split.allowLan) RouteCalculator.LAN else emptyList()
+    val dns = network.dnsServers.ifEmpty { dnsServers }
+    // The VPN's own DNS often has a private address (Proton 10.2.0.1): it must stay in the tunnel.
+    val lan = if (policy.allowLan || split.allowLan) RouteCalculator.without(RouteCalculator.LAN, dns) else emptyList()
     return copy(
         verifyDataPath = network.transport != null && !sinkDns,
-        dnsServers = network.dnsServers.ifEmpty { dnsServers },
+        dnsServers = dns,
         searchDomains = network.searchDomains.ifEmpty { searchDomains },
         mtu = network.mtu ?: mtu,
         routes = split.includedRoutes.ifEmpty { routes },

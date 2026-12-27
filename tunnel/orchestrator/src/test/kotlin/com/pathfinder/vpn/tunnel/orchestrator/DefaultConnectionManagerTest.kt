@@ -661,7 +661,8 @@ class DefaultConnectionManagerTest {
         val enforced = negotiated.merge(NetworkOptions(splitTunnel = split), managed)
         assertEquals(listOf("com.mail"), enforced.allowedApps)
         assertEquals(emptyList<String>(), enforced.disallowedApps)
-        assertEquals(listOf("192.0.2.0/24") + RouteCalculator.LAN, enforced.excludedRoutes)
+        // The LAN ranges, less the VPN's own DNS server.
+        assertEquals(listOf("192.0.2.0/24") + RouteCalculator.without(RouteCalculator.LAN, listOf("10.0.0.1")), enforced.excludedRoutes)
 
         val chosen = negotiated.merge(NetworkOptions(splitTunnel = SplitTunnel(includedRoutes = listOf("10.0.0.0/8"))))
         assertEquals(listOf("10.0.0.0/8"), chosen.routes)
@@ -709,5 +710,20 @@ class DefaultConnectionManagerTest {
 
         assertEquals(listOf("late"), engine.started)
         assertEquals("late", assertInstanceOf(TunnelState.Connected::class.java, manager.state.value).profileId)
+    }
+
+    @Test
+    fun `a restart for new filter settings keeps the running target when the default is another one`() = runTest {
+        defaultTarget = ConnectTarget.Single("p1")
+        val manager = manager(StubEngine())
+        manager.connect(ConnectTarget.Single("p2"))
+        val session = backgroundScope.launch { manager.start(tun) }
+        runCurrent()
+        assertEquals("p2", (manager.state.value as TunnelState.Connected).profileId)
+
+        manager.keepTarget()
+        session.cancel()
+        startInBackground(manager)
+        assertEquals("p2", (manager.state.value as TunnelState.Connected).profileId)
     }
 }

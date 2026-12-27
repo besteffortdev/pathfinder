@@ -231,6 +231,7 @@ internal fun globalProtectFields(html: String): List<Pair<String, String>> =
 class SignInNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prompts: SignInPrompts,
+    private val discretion: Discretion,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -244,10 +245,11 @@ class SignInNotifier @Inject constructor(
                     return@collect
                 }
                 val open = Intent(context, SignInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                val discreet = discretion.active()
                 val notification = Notification.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(com.pathfinder.vpn.tunnel.service.R.drawable.ic_stat_vpn)
-                    .setContentTitle(appString(R.string.main_sign_in_needed))
-                    .setContentText(appString(R.string.main_tap_to_continue, pending.request.profileName))
+                    .setSmallIcon(notificationIcon(discreet))
+                    .setContentTitle(appString(if (discreet) R.string.main_action_needed else R.string.main_sign_in_needed))
+                    .setContentText(if (discreet) appString(R.string.main_tap_to_open) else appString(R.string.main_tap_to_continue, pending.request.profileName))
                     .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                     .setCategory(Notification.CATEGORY_STATUS)
                     .setOngoing(true)
@@ -262,6 +264,6 @@ class SignInNotifier @Inject constructor(
 
     private companion object {
         const val CHANNEL_ID = "sign_in"
-        const val NOTIFICATION_ID = 8
+        const val NOTIFICATION_ID = 9 // 1, 7 and 8 are taken
     }
 }

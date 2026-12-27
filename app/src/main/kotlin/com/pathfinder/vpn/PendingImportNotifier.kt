@@ -26,6 +26,7 @@ class PendingImportNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val folder: ProvisioningFolder,
     private val pipeline: ImportPipeline,
+    private val discretion: Discretion,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val notified = mutableSetOf<String>()
@@ -60,13 +61,16 @@ class PendingImportNotifier @Inject constructor(
         }
     }
 
-    private fun post(manager: NotificationManager, id: Int, title: String, text: String) {
+    private suspend fun post(manager: NotificationManager, id: Int, fullTitle: String, fullText: String) {
+        val discreet = discretion.active()
+        val title = if (discreet) appString(R.string.main_action_needed) else fullTitle
+        val text = if (discreet) appString(R.string.main_tap_to_open) else fullText
         val open = (context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?: Intent(Intent.ACTION_APPLICATION_PREFERENCES).setPackage(context.packageName))
             .putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_IMPORT)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val notification = Notification.Builder(context, CHANNEL_ID)
-            .setSmallIcon(com.pathfinder.vpn.tunnel.service.R.drawable.ic_stat_vpn)
+            .setSmallIcon(notificationIcon(discreet))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

@@ -13,6 +13,28 @@
 - OpenVPN over a TCP WebSocket relay shows its own error, such as a wrong password, instead of
   "WebSocket lost".
 - Enterprise Pilot refuses IKE server identities that match any server, such as `%any`.
+- **Allow LAN access** no longer sends lookups for a VPN DNS server with a private address, such as
+  Proton's 10.2.0.1 or Mullvad's 10.64.0.1, outside the tunnel.
+- An export with a password is never saved in clear text when Android closes the app behind the
+  file picker; the export stops with a message instead.
+- An imported file can no longer replace your own or your organization's firewall rules that have
+  the same id.
+- A blocked incoming packet no longer makes the firewall block an allowed app's own traffic to the
+  same address.
+- Configuration changes that arrive while a group is failing over reach the running session.
+- A failover group leaves an SSL VPN whose server stopped answering without waiting 5 minutes.
+- With a discreet app icon, the sign-in and import notifications are neutral too.
+- Automatic connection on untrusted Wi-Fi or mobile data works again right after a restart.
+- Profiles refused by `allowed_protocols` are imported once the organization allows their protocol.
+- Switching ad blocking or the firewall on or off, and the widget's **Reconnect** during a failover,
+  keep the running connection instead of moving to the default one.
+- Editing a switched-off firewall rule leaves it off, and editing an imported group keeps the
+  status its web health check expects.
+- "Sign-in needed" and "Some profiles or groups were not imported" no longer replace each other.
+- `.ovpn` files with a comment at the end of a line are accepted.
+- WireGuard profiles that route only IPv6 start their handshake without waiting for app traffic.
+- ZeroTier traffic and the WebSocket relay box on Home use less battery.
+- `vpnconf` writes private keys and decrypted files readable only by their owner on Linux and macOS.
 
 ## 1.24.1 (2026-12-22)
 

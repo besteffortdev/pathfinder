@@ -252,7 +252,8 @@ class PacketFilter(
     }
 
     private fun decide(p: PacketView, policy: CompiledPolicy, outbound: Boolean): Decision {
-        val key = flowKey(p, outbound)
+        // Each direction has its own rules, so its own verdict: a blocked inbound packet says nothing about replies.
+        val key = flowKey(p, outbound).let { if (outbound) it else it.copy(ports = it.ports or INBOUND) }
         policy.verdicts[key]?.let { return if (it) Decision.ALLOW else Decision.BLOCK }
         val rules = if (outbound) policy.outboundRules else policy.inboundRules
         val remote = if (outbound) p.dstAddress() else p.srcAddress()
@@ -335,6 +336,8 @@ class PacketFilter(
 
     private companion object {
         const val UNKNOWN = Int.MIN_VALUE
+        /** Marks an inbound verdict's key, above the protocol and ports. */
+        const val INBOUND = 1L shl 40
         const val DOT_PORT = 853
         const val MAX_FLOWS = 65_536
         /** Covers a TCP SYN's first two retransmissions (1 s, then 2 s more). */

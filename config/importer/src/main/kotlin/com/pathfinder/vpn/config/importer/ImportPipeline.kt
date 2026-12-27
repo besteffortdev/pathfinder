@@ -96,18 +96,22 @@ class ImportPipeline @Inject internal constructor(
     /** Imports that left out profiles or groups because their name was taken, for a notification. */
     val ignoredNames: SharedFlow<IgnoredNames> = _ignoredNames.asSharedFlow()
 
-    /** [recordDuplicate] false: an unchanged re-delivery (managed config at every app start) leaves no history entry. */
+    /**
+     * [recordDuplicate] false: an unchanged re-delivery (managed config at every app start) leaves no history entry.
+     * [conditions] is what else decides the result (allowed protocols): the same bytes are imported again when it changes.
+     */
     suspend fun import(
         fileName: String,
         bytes: ByteArray,
         source: ProfileSource = ProfileSource.FILE_IMPORT,
         recordDuplicate: Boolean = true,
+        conditions: String = "",
     ): ImportRecord =
         mutex.withLock {
             val base = ImportRecord(
                 fileName = fileName,
                 source = source,
-                sha256 = sha256(bytes),
+                sha256 = sha256(bytes + conditions.toByteArray()),
                 importedAt = Instant.now(),
                 status = ImportStatus.FAILED,
             )
@@ -319,12 +323,15 @@ class ImportPipeline @Inject internal constructor(
         val active = when (state) {
             is TunnelState.Connected -> state.profileId
             is TunnelState.Connecting -> state.profileId
+            is TunnelState.FailingOver -> state.toProfileId
             else -> return
         }
         val group = state.groupId
+        // Still looking for a member that works: any of them may be tried next, with its old settings.
+        val tried = if (state is TunnelState.Connected || group == null) setOf(active) else groups.get(group)?.profileIds.orEmpty() + active
         when {
             group != null && group in removedGroups -> endOrReplace()
-            group != null && (group in changedGroups || active in changed || active in removed) -> connection.connect(ConnectTarget.Group(group))
+            group != null && (group in changedGroups || tried.any { it in changed || it in removed }) -> connection.connect(ConnectTarget.Group(group))
             group != null -> Unit
             active in removed -> endOrReplace()
             active in changed -> connection.connect(ConnectTarget.Single(active))

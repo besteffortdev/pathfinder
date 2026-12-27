@@ -188,7 +188,7 @@ class FailoverControllerTest {
         advanceTimeBy(60_001)
 
         assertEquals(listOf("a", "b"), link.attempts)
-        assertEquals(TunnelState.FailingOver("a", "b", "lost a"), states[states.size - 2])
+        assertEquals(TunnelState.FailingOver("a", "b", "lost a", "g"), states[states.size - 2])
         assertEquals("b", (states.last() as TunnelState.Connected).profileId)
     }
 

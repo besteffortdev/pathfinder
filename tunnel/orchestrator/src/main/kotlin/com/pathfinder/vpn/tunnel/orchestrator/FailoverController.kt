@@ -201,7 +201,7 @@ internal class FailoverController(
                 attempt++
                 report(
                     if (lost != null && lost.id != profile.id) {
-                        TunnelState.FailingOver(lost.id, profile.id, lastError.orEmpty())
+                        TunnelState.FailingOver(lost.id, profile.id, lastError.orEmpty(), groupId)
                     } else {
                         TunnelState.Connecting(profile.id, attempt, groupId, lastError, reconnecting = lost != null)
                     },

@@ -134,4 +134,12 @@ class OvpnParserTest {
     fun `tokens follow OpenVPN quoting`() {
         assertEquals(listOf("setenv", "A B", "c'd", "e\\f"), OvpnParser.tokens("""setenv "A B" c\'d 'e\f'"""))
     }
+
+    @Test
+    fun `a comment may follow the arguments, but not start inside a word or quotes`() {
+        assertEquals(listOf("remote", "vpn.example.com", "1194"), OvpnParser.tokens("remote vpn.example.com 1194 # main server"))
+        assertEquals(listOf("port", "1194"), OvpnParser.tokens("port 1194 ;old \"unclosed"))
+        assertEquals(listOf("a#b", "c;", "# d", "#e"), OvpnParser.tokens("a#b c; \"# d\" \\#e"))
+        assertEquals(emptyList<String>(), OvpnParser.tokens("  # only a comment"))
+    }
 }

@@ -36,6 +36,8 @@ data class RuleDraft(
     val destination: String = "",
     val ports: String = "",
     val priority: String = "100",
+    /** Not in the dialog: a switched-off rule stays off when edited. */
+    val enabled: Boolean = true,
     val error: String? = null,
 )
 
@@ -88,7 +90,7 @@ class FirewallViewModel @Inject constructor(
     fun edit(rule: FirewallRule?) {
         if (rule?.locked == true) return
         _draft.value = rule?.let {
-            RuleDraft(it.id, it.action, it.direction, it.appPackage.orEmpty(), it.protocol, it.destination.orEmpty(), it.ports.orEmpty(), it.priority.toString())
+            RuleDraft(it.id, it.action, it.direction, it.appPackage.orEmpty(), it.protocol, it.destination.orEmpty(), it.ports.orEmpty(), it.priority.toString(), it.enabled)
         } ?: RuleDraft()
     }
 
@@ -102,6 +104,7 @@ class FirewallViewModel @Inject constructor(
             ?: return _draft.update { it?.copy(error = appString(R.string.firewall_priority_must_be_a_number_from)) }
         val rule = FirewallRule(
             id = d.id ?: "user-${UUID.randomUUID()}",
+            enabled = d.enabled,
             action = d.action,
             direction = d.direction,
             appPackage = d.appPackage.trim().ifEmpty { null },

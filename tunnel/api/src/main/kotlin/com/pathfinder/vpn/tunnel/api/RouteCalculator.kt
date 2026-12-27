@@ -26,6 +26,15 @@ object RouteCalculator {
             .map(Prefix::toString)
     }
 
+    /** [ranges] with [addresses] cut out; ranges that hold none of them stay as they are. */
+    fun without(ranges: List<String>, addresses: List<String>): List<String> {
+        val cuts = addresses.mapNotNull(::parse)
+        return ranges.flatMap { range ->
+            val prefix = parse(range)
+            if (prefix == null || cuts.none { it in prefix }) listOf(range) else subtract(listOf(range), addresses)
+        }
+    }
+
     private fun parse(text: String): Prefix? {
         val address = text.substringBefore('/').trim()
         if (address.isEmpty() || address.any { !it.isLetterOrDigit() && it != '.' && it != ':' }) return null

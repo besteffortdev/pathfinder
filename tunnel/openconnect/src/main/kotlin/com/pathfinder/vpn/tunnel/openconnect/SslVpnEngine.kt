@@ -170,7 +170,6 @@ internal class SslVpnEngine @Inject constructor(
         @Volatile private var certError: String? = null
         @Volatile private var rx = 0L
         @Volatile private var tx = 0L
-        @Volatile private var aliveAt: Instant? = null
 
         suspend fun connect(): TunConfig {
             thread.start()
@@ -180,8 +179,9 @@ internal class SslVpnEngine @Inject constructor(
         fun stats(): EngineStats? {
             if (!connected.isCompleted) return null
             synchronized(lock) { client?.requestStats() } // answered on the session thread (onStatsUpdate)
-            // OpenConnect runs dead peer detection and reconnects itself: alive while the tun is up.
-            return EngineStats(rx, tx, if (up) Instant.now() else aliveAt)
+            // OpenConnect runs dead peer detection and reconnects itself: alive until it reports a loss, so a
+            // group can move on long before its main loop gives up.
+            return EngineStats(rx, tx, if (up) Instant.now() else null)
         }
 
         fun close() {
@@ -320,6 +320,7 @@ internal class SslVpnEngine @Inject constructor(
 
             override fun onProgress(level: Int, msg: String) {
                 val text = msg.trimEnd()
+                if (reportsLoss(text)) up = false // until onReconnected
                 if (level == PRG_ERR) {
                     lastError = text
                     Log.w(OC_TAG, text)
@@ -357,7 +358,6 @@ internal class SslVpnEngine @Inject constructor(
                     val fd = tun.establish(config).dup().detachFd()
                     if (setupTunFD(fd) != 0) error("OpenConnect did not accept the tun")
                     up = true
-                    aliveAt = Instant.now()
                     lastError = null // a later end of the session reports its own reason
                     if (!connected.complete(config)) report(this@Run, EngineState.Connected(config))
                 } catch (e: Exception) { // consent revoked, the service is gone, or no address
@@ -369,13 +369,17 @@ internal class SslVpnEngine @Inject constructor(
 
             override fun onReconnected() {
                 up = true
-                aliveAt = Instant.now()
             }
         }
     }
 
-    private companion object {
-        const val LOG_TAG = "SslVpnEngine"
+    internal companion object {
+        /** OpenConnect's log line says the session is lost; it has no callback for that. A dead UDP channel only falls back to TLS. */
+        fun reportsLoss(message: String): Boolean =
+            message.startsWith("sleep ") && "remaining timeout" in message ||
+                message.endsWith("Dead Peer Detection detected dead peer!") && !message.startsWith("DTLS")
+
+        private const val LOG_TAG = "SslVpnEngine"
         /** libopenconnect's own messages (PRG_INFO and PRG_ERR: no secrets). */
         const val OC_TAG = "openconnect"
         const val CA_FILE = "openconnect-ca.pem"

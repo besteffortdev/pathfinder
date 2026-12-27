@@ -434,4 +434,42 @@ class ImportPipelineTest {
         override suspend fun stop() = Unit
         override suspend fun statistics(): EngineStats? = null
     }
+
+    @Test
+    fun `newly allowed protocols import the same managed payload again`() = runTest {
+        val ovpn = """{"id":"o","name":"o","protocol":"openvpn","openvpn":{"config":"client\ndev tun\nremote h\nremote-cert-tls server\nauth-user-pass","username":"u","password":"p"}}"""
+        val payload = file(wireGuard("wg1"), ovpn)
+        suspend fun deliver() = pipeline.import(
+            "Managed configuration", payload, ProfileSource.MANAGED_CONFIG, recordDuplicate = false, conditions = allowed.joinToString(),
+        )
+
+        allowed = setOf(Protocol.WIREGUARD)
+        assertEquals(ImportStatus.PARTIAL, deliver().status)
+        assertEquals(ImportStatus.DUPLICATE, deliver().status)
+        assertEquals(setOf("wg1"), profiles.all.keys)
+
+        allowed = setOf(Protocol.WIREGUARD, Protocol.OPENVPN)
+        val again = deliver()
+        assertEquals(ImportStatus.SUCCESS to emptyList<String>(), again.status to again.errors)
+        assertEquals(setOf("wg1", "o"), profiles.all.keys)
+    }
+
+    @Test
+    fun `a group that is failing over restarts when any member changes, and ends when it is removed`() = runTest {
+        val groupsJson = """[{"id":"auto","name":"Auto","profiles":["wg1","wg2","wg3"]}]"""
+        pipeline.import("1", file(wireGuard("wg1"), wireGuard("wg2"), wireGuard("wg3"), groups = groupsJson))
+        connection.state.value = TunnelState.FailingOver("wg1", "wg2", "lost", "auto")
+
+        pipeline.import("2", file(wireGuard("wg3", privateKey = key(9))))
+        assertEquals(listOf<ConnectTarget>(ConnectTarget.Group("auto")), connection.connects)
+
+        // Connected through another member: that one's change can wait.
+        connection.state.value = TunnelState.Connected("wg2", Instant.EPOCH, "auto")
+        pipeline.import("3", file(wireGuard("wg3", privateKey = key(8))))
+        assertEquals(1, connection.connects.size)
+
+        connection.state.value = TunnelState.FailingOver("wg2", "wg3", "lost", "auto")
+        pipeline.import("4", file(wireGuard("wg1"), wireGuard("wg2"), wireGuard("wg3", privateKey = key(8)), mode = "replace"))
+        assertEquals(1, connection.disconnects)
+    }
 }

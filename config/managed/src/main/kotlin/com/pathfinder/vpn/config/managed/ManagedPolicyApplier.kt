@@ -20,6 +20,7 @@ import com.pathfinder.vpn.core.model.effectiveRules
 import com.pathfinder.vpn.core.model.filterPolicy
 import com.pathfinder.vpn.tunnel.packet.FilterPolicySource
 import com.pathfinder.vpn.core.model.ProfileSource
+import com.pathfinder.vpn.core.model.Protocol
 import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.effectiveDefaultTarget
 import com.pathfinder.vpn.core.model.resolveTarget
@@ -65,11 +66,11 @@ class ManagedPolicyApplier @Inject internal constructor(
     fun start() {
         scope.launch {
             repository.policy
-                .map { it.provisioningPayload to it.killSwitch }
+                .map { Triple(it.provisioningPayload, it.killSwitch, it.allowedProtocols) }
                 .distinctUntilChanged()
-                .collect { (payload, killSwitch) ->
+                .collect { (payload, killSwitch, protocols) ->
                     guarded {
-                        applyPayload(payload)
+                        applyPayload(payload, protocols)
                         applyKillSwitch(killSwitch)
                     }
                 }
@@ -96,12 +97,13 @@ class ManagedPolicyApplier @Inject internal constructor(
         }
     }
 
-    /** Runs at every app start too: unchanged payloads leave no history entry. */
-    private suspend fun applyPayload(payload: String?) {
+    /** Runs at every app start too: unchanged payloads leave no history entry. Newly allowed [protocols] import it again. */
+    private suspend fun applyPayload(payload: String?, protocols: Set<Protocol>?) {
         if (payload == null) {
             pipeline.removeAll(ProfileSource.MANAGED_CONFIG, LABEL)
         } else {
-            pipeline.import(LABEL, payload.toByteArray(), ProfileSource.MANAGED_CONFIG, recordDuplicate = false)
+            val conditions = protocols?.map { it.name }?.sorted()?.joinToString(",").orEmpty()
+            pipeline.import(LABEL, payload.toByteArray(), ProfileSource.MANAGED_CONFIG, recordDuplicate = false, conditions = conditions)
         }
     }
 

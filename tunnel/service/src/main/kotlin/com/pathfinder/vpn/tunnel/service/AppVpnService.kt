@@ -312,6 +312,7 @@ class AppVpnService : VpnService(), HostTun {
                 }
                 if (restart) {
                     Log.i(TAG, "Filter settings changed: reconnecting")
+                    session.keepTarget()
                     startSession()
                 }
             }

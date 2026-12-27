@@ -222,7 +222,7 @@ object OvpnParser {
         else -> fail("'$p' is not a protocol OpenVPN knows")
     }
 
-    /** OpenVPN's own quoting: whitespace separates, "double" and 'single' quotes group, \ escapes. */
+    /** OpenVPN's own quoting: whitespace separates, "double" and 'single' quotes group, \ escapes, # or ; before a word starts a comment. */
     internal fun tokens(line: String): List<String> {
         val out = mutableListOf<String>()
         val current = StringBuilder()
@@ -235,6 +235,7 @@ object OvpnParser {
                 c == '\\' && quote != '\'' && i + 1 < line.length -> { current.append(line[++i]); inToken = true }
                 quote != null && c == quote -> quote = null
                 quote != null -> current.append(c)
+                !inToken && (c == '#' || c == ';') -> break
                 c == '"' || c == '\'' -> { quote = c; inToken = true }
                 c.isWhitespace() -> if (inToken) { out += current.toString(); current.clear(); inToken = false }
                 else -> { current.append(c); inToken = true }

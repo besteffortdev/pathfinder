@@ -79,7 +79,8 @@ Search the list and tick apps. **Show system apps** adds preinstalled ones.
 
 **Which addresses use the VPN**
 
-- **Allow LAN access**: printers, casting and local servers stay reachable outside the VPN.
+- **Allow LAN access**: printers, casting and local servers stay reachable outside the VPN. The
+  VPN's own DNS servers stay in the tunnel, even with a private address.
 - **Only these addresses**: send only these ranges through the VPN. Leave empty to use what the
   server sends.
 - **Never these addresses**: ranges that always bypass the VPN.

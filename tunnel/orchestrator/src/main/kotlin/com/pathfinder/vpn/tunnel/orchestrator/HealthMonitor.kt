@@ -11,7 +11,9 @@ import com.pathfinder.vpn.core.model.HealthCheck
 import com.pathfinder.vpn.tunnel.api.EngineState
 import com.pathfinder.vpn.tunnel.api.TunConfig
 import com.pathfinder.vpn.tunnel.api.TunnelEngine
+import com.pathfinder.vpn.tunnel.api.RouteCalculator
 import java.io.IOException
+import java.math.BigInteger
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
@@ -283,15 +285,16 @@ private fun HealthCheck.failureMessage() = when (this) {
     is HealthCheck.Ping -> "$host did not answer a ping"
 }
 
-/** A DNS server inside the tunnel, else an address in its first IPv4 route. */
+/** A DNS server inside the tunnel, else an address in its first route, IPv4 before IPv6. */
 internal fun TunConfig.nudgeTarget(): String? {
     dnsServers.firstOrNull()?.let { return it }
-    val route = routes.firstOrNull { ':' !in it } ?: return null
-    val prefix = route.substringAfter('/', "32").toIntOrNull() ?: return null
-    if (prefix == 0) return "1.1.1.1"
-    val parts = route.substringBefore('/').split('.').mapNotNull { it.toIntOrNull() }
-    if (parts.size != 4) return null
-    val network = parts.fold(0L) { acc, part -> (acc shl 8) or part.toLong() } and (0xFFFFFFFFL shl (32 - prefix))
-    val host = if (prefix >= 31) network else network + 1
-    return (3 downTo 0).joinToString(".") { ((host shr (it * 8)) and 0xFF).toString() }
+    val route = routes.firstOrNull { ':' !in it } ?: routes.firstOrNull() ?: return null
+    if (!RouteCalculator.isCidr(route)) return null // also keeps getByName from looking up a name
+    val address = InetAddress.getByName(route.substringBefore('/').trim()).address
+    val bits = address.size * 8
+    val prefix = route.substringAfter('/', "$bits").trim().toInt()
+    if (prefix == 0) return if (bits == 32) "1.1.1.1" else "2606:4700:4700::1111"
+    val network = BigInteger(1, address).shiftRight(bits - prefix).shiftLeft(bits - prefix)
+    val host = (if (prefix >= bits - 1) network else network + BigInteger.ONE).toByteArray()
+    return InetAddress.getByAddress(ByteArray(address.size) { host.getOrElse(host.size - address.size + it) { 0 } }).hostAddress
 }

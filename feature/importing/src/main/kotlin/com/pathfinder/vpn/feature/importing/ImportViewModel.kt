@@ -4,6 +4,7 @@ import com.pathfinder.vpn.core.designsystem.appString
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pathfinder.vpn.config.format.ProvisioningCrypto
@@ -58,6 +59,7 @@ class PasswordPrompt internal constructor(
 
 @HiltViewModel
 class ImportViewModel @Inject constructor(
+    private val savedState: SavedStateHandle,
     private val folder: ProvisioningFolder,
     private val watcher: ProvisioningWatcher,
     private val pipeline: ImportPipeline,
@@ -181,6 +183,7 @@ class ImportViewModel @Inject constructor(
     fun setExportPassword(password: CharArray?) {
         exportPassword?.fill(' ')
         exportPassword = password?.takeIf { it.isNotEmpty() }
+        savedState[EXPORT_IN_CLEAR] = exportPassword == null
     }
 
     /** Writes the user's profiles to a file the user picked, in the format "Import a file" reads. */
@@ -189,6 +192,11 @@ class ImportViewModel @Inject constructor(
         exportPassword = null
         try {
             if (uri == null) return@run
+            // Android may end the process behind the file picker: the password is gone then, the wish for one isn't.
+            if (password == null && savedState.get<Boolean>(EXPORT_IN_CLEAR) != true) {
+                message.value = appString(R.string.import_export_password_lost)
+                return@run
+            }
             val file = exporter.export()
             val text = password?.let { withContext(Dispatchers.Default) { ProvisioningCrypto.encrypt(file.text, it) } } ?: file.text
             withContext(Dispatchers.IO) {
@@ -256,3 +264,6 @@ private fun ContentResolver.read(uri: Uri): Pair<String, ByteArray?> {
     }
     return name to buffer.copyOf(size).takeIf { size <= MAX_BYTES }
 }
+
+/** Saved with the screen: the user chose an export without a password. */
+private const val EXPORT_IN_CLEAR = "export_in_clear"

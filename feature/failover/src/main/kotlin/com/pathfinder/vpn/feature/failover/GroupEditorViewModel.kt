@@ -153,7 +153,7 @@ class GroupEditorViewModel @Inject constructor(
                 connectTimeoutSec = state.connectTimeout.toInt(),
                 healthCheck = when (state.check) {
                     CheckType.HANDSHAKE -> HealthCheck.Handshake
-                    CheckType.HTTP -> HealthCheck.HttpProbe(state.url.trim())
+                    CheckType.HTTP -> httpProbe(base.healthCheck, state.url.trim())
                     CheckType.DNS -> HealthCheck.DnsProbe(state.hostname.trim())
                     CheckType.PING -> HealthCheck.Ping(state.pingHost.trim())
                 },
@@ -183,3 +183,7 @@ class GroupEditorViewModel @Inject constructor(
         const val NEW = "new"
     }
 }
+
+/** The web check for [url]: an unchanged address keeps the status its file set, which the editor doesn't show. */
+internal fun httpProbe(old: HealthCheck, url: String): HealthCheck.HttpProbe =
+    (old as? HealthCheck.HttpProbe)?.takeIf { it.url == url } ?: HealthCheck.HttpProbe(url)

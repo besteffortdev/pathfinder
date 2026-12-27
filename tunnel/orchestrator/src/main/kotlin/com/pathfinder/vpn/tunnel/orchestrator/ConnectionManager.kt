@@ -55,6 +55,9 @@ interface TunnelSession {
     /** The service is up and in the foreground: bring up the pending target on its tun. */
     suspend fun start(tun: HostTun)
 
+    /** Before a restart that isn't the user's (new filter settings): the next [start] runs the current target, not the default. */
+    fun keepTarget()
+
     /** Android took the VPN away (onRevoke): end the session. */
     fun revoked()
 

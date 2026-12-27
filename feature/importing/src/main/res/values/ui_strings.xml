@@ -62,4 +62,5 @@
     <string name="import_something_went_wrong">Something went wrong</string>
     <string name="import_picked_file">picked file</string>
     <string name="import_the_file_could_not_be_opened">The file could not be opened</string>
+    <string name="import_export_password_lost">Nothing was exported: Android closed the app and the password was lost. Delete the empty file and export again.</string>
 </resources>

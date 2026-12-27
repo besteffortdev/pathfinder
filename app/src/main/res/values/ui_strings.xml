@@ -24,4 +24,6 @@
     <string name="main_sign_in">Sign-in</string>
     <string name="main_sign_in_needed">Sign-in needed</string>
     <string name="main_tap_to_continue">%1$s: tap to continue</string>
+    <string name="main_action_needed">Action needed</string>
+    <string name="main_tap_to_open">Tap to open</string>
 </resources>

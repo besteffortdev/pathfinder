@@ -10,6 +10,7 @@ import com.pathfinder.vpn.core.model.NetworkOptions
 import com.pathfinder.vpn.core.model.Profile
 import com.pathfinder.vpn.core.model.TunnelState
 import com.pathfinder.vpn.core.model.label
+import com.pathfinder.vpn.core.model.target
 import com.pathfinder.vpn.tunnel.api.EngineRegistry
 import com.pathfinder.vpn.tunnel.api.EngineState
 import com.pathfinder.vpn.tunnel.api.SignInPrompts
@@ -75,6 +76,10 @@ internal class DefaultConnectionManager @Inject constructor(
     override fun connectDefault() {
         pending = null
         host.start()
+    }
+
+    override fun keepTarget() {
+        if (pending == null) pending = _state.value.target
     }
 
     override fun disconnect() = end(null)

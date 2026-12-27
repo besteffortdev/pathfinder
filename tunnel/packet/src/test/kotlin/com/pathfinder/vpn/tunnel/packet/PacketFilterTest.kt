@@ -380,4 +380,16 @@ class PacketFilterTest {
         val notDns = ip4("10.0.0.2", "10.0.0.1", Proto.UDP, udp(40000, 53, byteArrayOf(1, 2, 3)))
         assertEquals(Verdict.Forward, f.outbound(notDns, notDns.size))
     }
+
+    @Test
+    fun `a blocked inbound packet does not block the app's own packets to that peer`() {
+        val policy = FilterPolicy(blockByDefault = true, rules = listOf(rule("calls", ALLOW) { copy(appPackage = "com.example.browser") }))
+        val f = PacketFilter(CompiledPolicy(policy, DomainSet.EMPTY, 10_999, listOf("10.0.0.1")) { apps[it] }, uids, now = { clock })
+
+        val early = ip4("93.184.216.34", "10.0.0.2", Proto.UDP, udp(3478, 40000, ByteArray(20)))
+        assertEquals(Verdict.Drop, f.inbound(early, early.size))
+        val own = ip4("10.0.0.2", "93.184.216.34", Proto.UDP, udp(40000, 3478, ByteArray(20)))
+        assertEquals(Verdict.Forward, f.outbound(own, own.size))
+        assertEquals(Verdict.Forward, f.inbound(early, early.size)) // now a reply
+    }
 }

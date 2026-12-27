@@ -8,9 +8,8 @@ import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import com.pathfinder.vpn.core.model.ConnectTarget
-import com.pathfinder.vpn.core.model.groupId
+import com.pathfinder.vpn.core.model.target
 import com.pathfinder.vpn.core.model.isActive
-import com.pathfinder.vpn.core.model.TunnelState
 
 /*
  * Widget buttons (design section 10.3). The widgets only offer these while VPN consent is granted
@@ -40,11 +39,7 @@ internal class ReconnectAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         if (!context.hasConsent()) return context.openApp()
         val manager = context.widgetData().connectionManager
-        when (val state = manager.state.value) {
-            is TunnelState.Connected -> manager.connect(state.groupId?.let(ConnectTarget::Group) ?: ConnectTarget.Single(state.profileId))
-            is TunnelState.Connecting -> manager.connect(state.groupId?.let(ConnectTarget::Group) ?: ConnectTarget.Single(state.profileId))
-            else -> manager.connectDefault()
-        }
+        manager.state.value.target?.let(manager::connect) ?: manager.connectDefault()
     }
 }
 

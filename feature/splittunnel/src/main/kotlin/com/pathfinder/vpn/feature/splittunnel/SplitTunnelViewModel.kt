@@ -128,6 +128,7 @@ class SplitTunnelViewModel @Inject constructor(
     private fun reconnectIfActive(id: String) {
         val tunnel = connection.state.value
         val active = (tunnel as? TunnelState.Connected)?.profileId ?: (tunnel as? TunnelState.Connecting)?.profileId
+            ?: (tunnel as? TunnelState.FailingOver)?.toProfileId
         if (active != id) return
         connection.connect(tunnel.groupId?.let(ConnectTarget::Group) ?: ConnectTarget.Single(id))
     }

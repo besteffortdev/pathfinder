@@ -9,6 +9,8 @@ import com.pathfinder.vpn.config.format.ProvisioningSignature
 import com.pathfinder.vpn.config.format.ProvisioningSummary
 import com.pathfinder.vpn.core.model.ProfileSource
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.PrivateKey
@@ -67,14 +69,14 @@ private fun run(a: Args) {
             if (password.size < 8) throw Failure("Use a password of at least 8 characters")
             a.write(ProvisioningCrypto.encrypt(text, password, iterations))
         }
-        "decrypt" -> a.write(open(a.input().readText(), a) ?: throw Failure("The file is not encrypted"))
+        "decrypt" -> a.write(open(a.input().readText(), a) ?: throw Failure("The file is not encrypted"), private = true)
         "check" -> check(a)
         "keygen" -> {
             if (a.flag("--encryption")) {
                 val out = File(a.option("-o") ?: "provisioning-key.pem")
                 if (out.exists()) throw Failure("$out exists: not overwriting a key")
                 val pair = ProvisioningKeys.generate()
-                out.writeText(pair.privatePem)
+                writePrivate(out, pair.privatePem)
                 val pub = File(out.path.removeSuffix(".pem") + ".pub.pem")
                 pub.writeText(pair.publicPem)
                 System.err.println("Private key: $out (paste it into provisioning_decryption_key; keep it secret)\nPublic key: $pub (encrypt --to it)\nKey id: ${pair.kid}")
@@ -83,7 +85,7 @@ private fun run(a: Args) {
             val out = File(a.option("-o") ?: "signing-key.pem")
             if (out.exists()) throw Failure("$out exists: not overwriting a key")
             val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-            out.writeText(pem("PRIVATE KEY", pair.private.encoded))
+            writePrivate(out, pem("PRIVATE KEY", pair.private.encoded))
             val pub = File(out.path.removeSuffix(".pem") + ".pub.pem")
             pub.writeText(pem("PUBLIC KEY", pair.public.encoded))
             System.err.println("Private key: $out (keep it secret)\nPublic key: $pub (paste it into provisioning_signing_key)")
@@ -159,10 +161,27 @@ private class Args(private val all: List<String>) {
         return first
     }
 
-    fun write(text: String) {
-        val out = option("-o")
-        if (out == null) print(text) else File(out).writeText(text).also { System.err.println("Wrote $out") }
+    /** [private]: the text holds keys in clear. */
+    fun write(text: String, private: Boolean = false) {
+        val out = option("-o") ?: return print(text)
+        if (private) writePrivate(File(out), text) else File(out).writeText(text)
+        System.err.println("Wrote $out")
     }
+}
+
+/** Writes [text] so that only the owner can read it (Linux, macOS; Windows applies the folder's permissions). */
+internal fun writePrivate(file: File, text: String) {
+    val path = file.toPath()
+    if ("posix" in path.fileSystem.supportedFileAttributeViews()) {
+        val ownerOnly = PosixFilePermissions.fromString("rw-------")
+        // Before the content is written; something like /dev/stdout is left alone.
+        if (!file.exists()) {
+            Files.createFile(path, PosixFilePermissions.asFileAttribute(ownerOnly))
+        } else if (file.isFile) {
+            Files.setPosixFilePermissions(path, ownerOnly)
+        }
+    }
+    file.writeText(text)
 }
 
 private fun pem(type: String, der: ByteArray) =

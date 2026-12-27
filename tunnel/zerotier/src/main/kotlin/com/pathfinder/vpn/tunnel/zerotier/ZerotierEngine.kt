@@ -342,6 +342,7 @@ internal class ZerotierEngine @Inject constructor(
 
         private fun onDeadline(value: Long) {
             if (value < 0) return fail("ZeroTier stopped (internal error ${-value})")
+            if (value == 0L) return // packets and frames don't move the core's timer
             val earlier = value < deadline
             deadline = value
             if (earlier) synchronized(wake) { wake.notifyAll() }

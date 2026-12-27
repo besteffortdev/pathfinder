@@ -7,7 +7,7 @@ How Pathfinder VPN protects traffic, keys and settings, and what Android does no
 | Risk | How the app handles it |
 |---|---|
 | **Routes from the local network** pulling traffic out of the tunnel. | Android ignores routes pushed by DHCP, so they can't bypass the VPN. |
-| **"Allow LAN access" exempting too much.** | It exempts only fixed private, link-local and multicast ranges (`10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `224/4`, `fc00::/7`, `fe80::/10`, `ff00::/8`), never the network's own prefix. |
+| **"Allow LAN access" exempting too much.** | It exempts only fixed private, link-local and multicast ranges (`10/8`, `172.16/12`, `192.168/16`, `169.254/16`, `224/4`, `fc00::/7`, `fe80::/10`, `ff00::/8`), never the network's own prefix. The VPN's own DNS servers are kept in the tunnel, even with an address in these ranges. |
 | **Traffic to the VPN server's address** going outside the tunnel. | Engines reach their servers through protected sockets, so no route ever exempts the server address. |
 | **IPv6 leaks** from a tunnel that only carries IPv4. | Android blocks an address family the VPN doesn't configure. Only a profile that routes part of the traffic (WireGuard `AllowedIPs` that aren't a full tunnel, or **Only these addresses**) lets the other family use the normal network, as intended. |
 | **DNS leaks** during reconnects, failover and blocking. | Blocking tunnels answer DNS themselves, and a switch keeps the running tunnel in place until the new one is up. See [Kill switch](settings.md#kill-switch). |

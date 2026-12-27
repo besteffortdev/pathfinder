@@ -21,6 +21,7 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import com.pathfinder.vpn.config.managed.ManagedPolicyRepository
 import com.pathfinder.vpn.core.datastore.SettingsRepository
@@ -123,7 +124,9 @@ class NetworkRulesWatcher @Inject constructor(
 
     private fun act(inputs: Inputs, key: String, network: UnderlyingNetwork) {
         // Persisted, so a restart of the process (e.g. by the PendingIntent) does not act twice.
-        val acted = "${inputs.rules.hashCode()}|$key"
+        // The boot count, because Android hands out the same network numbers again after a restart.
+        val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0)
+        val acted = "$boot|${inputs.rules.hashCode()}|$key"
         if (prefs.getString(LAST, null) == acted) return
         prefs.edit().putString(LAST, acted).apply()
         val where = when (network) {

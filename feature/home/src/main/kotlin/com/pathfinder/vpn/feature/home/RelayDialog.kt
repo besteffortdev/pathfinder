@@ -44,6 +44,9 @@ import com.pathfinder.vpn.core.model.transportProblem
 import com.pathfinder.vpn.tunnel.api.Relay
 import com.pathfinder.vpn.tunnel.api.RelayStats
 import kotlinx.coroutines.Job
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -275,11 +278,15 @@ internal fun parseHeaders(text: String): Map<String, String>? {
 internal fun RelayBox(relay: Relay, modifier: Modifier = Modifier) {
     var stats by remember(relay) { mutableStateOf<RelayStats?>(null) }
     var error by remember(relay) { mutableStateOf("") }
-    LaunchedEffect(relay) {
-        while (true) {
-            stats = runCatching { relay.stats() }.getOrNull()
-            error = runCatching { relay.lastError() }.getOrDefault("")
-            delay(2_000)
+    // Only while the screen is visible, as in HealthBox: delay() doesn't pause with the activity.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(relay, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                stats = runCatching { relay.stats() }.getOrNull()
+                error = runCatching { relay.lastError() }.getOrDefault("")
+                delay(2_000)
+            }
         }
     }
     val colors = MaterialTheme.colorScheme

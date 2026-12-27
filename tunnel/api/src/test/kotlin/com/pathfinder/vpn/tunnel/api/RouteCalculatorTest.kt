@@ -44,4 +44,13 @@ class RouteCalculatorTest {
         assertEquals(false, RouteCalculator.isCidr("example.com/24"))
         assertEquals(false, RouteCalculator.isCidr("10.0.0.0/x"))
     }
+
+    @Test
+    fun `without cuts an address out of the range that holds it and leaves the others as written`() {
+        val kept = RouteCalculator.without(RouteCalculator.LAN, listOf("10.2.0.1", "1.1.1.1", "not an address"))
+        assertEquals(RouteCalculator.LAN.drop(1), kept.takeLast(RouteCalculator.LAN.size - 1))
+        assertEquals(24, kept.size - (RouteCalculator.LAN.size - 1)) // 10.0.0.0/8 without one /32
+        assertEquals(emptyList<String>(), RouteCalculator.subtract(listOf("10.0.0.0/8"), kept + "10.2.0.1/32"))
+        assertEquals(listOf("10.2.0.1/32"), RouteCalculator.subtract(listOf("10.2.0.1/32"), kept))
+    }
 }
