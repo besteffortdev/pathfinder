@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.24.2 (2026-12-26)
 
 ### Fixed
 - A failover group that mixes direct and WebSocket relay profiles tries its direct profiles again
